@@ -524,25 +524,29 @@ it('protects production operator access and leaves database console unavailable'
         Route::get('/operator-production-'.$index, fn () => response()->noContent())->middleware(['web', LocalOperatorAccess::class.':'.$ability]);
     }
     config(['operator-tools.horizon' => true, 'operator-tools.logs' => true]);
-    $previousEnv = app()->environment();
-    app()->detectEnvironment(fn () => 'production');
-    try {
-        ($this->send)('GET', '/operator-production-0')->assertUnauthorized();
-        ($this->login)(($this->staff)('admin')->givePermissionTo(StaffAccess::OPERATOR_TOOLS));
-        ($this->send)('GET', '/operator-production-0')->assertForbidden();
-        ($this->login)(($this->staff)(StaffAccess::SUPER));
-        ($this->send)('GET', '/operator-production-0')->assertNoContent()->assertHeaderContains('Cache-Control', 'no-store');
-        ($this->send)('GET', '/operator-production-1')->assertNotFound();
-        ($this->send)('GET', '/operator-production-2')->assertNoContent();
-        ($this->send)('GET', '/operator-production-2', origin: 'http://localhost')->assertNotFound();
-        ($this->send)('GET', '/horizon/api/stats')->assertOk();
-        ($this->send)('GET', '/horizon/api/jobs/failed')->assertForbidden();
-        ($this->send)('GET', '/horizon/api/batches')->assertForbidden();
-        ($this->send)('GET', '/horizon/api/monitoring')->assertForbidden();
-        config(['operator-tools.horizon' => false, 'operator-tools.logs' => false]);
-        ($this->send)('GET', '/operator-production-0')->assertNotFound();
-        ($this->send)('GET', '/horizon/api/stats')->assertNotFound();
-    } finally {
-        app()->detectEnvironment(fn () => $previousEnv);
-    }
+    $read = function (string $path, string $origin = 'http://admin.localhost') {
+        $previousEnv = app()->environment();
+        app()->detectEnvironment(fn () => 'production');
+        try {
+            return ($this->send)('GET', $path, origin: $origin);
+        } finally {
+            app()->detectEnvironment(fn () => $previousEnv);
+        }
+    };
+
+    $read('/operator-production-0')->assertUnauthorized();
+    ($this->login)(($this->staff)('admin')->givePermissionTo(StaffAccess::OPERATOR_TOOLS));
+    $read('/operator-production-0')->assertForbidden();
+    ($this->login)(($this->staff)(StaffAccess::SUPER));
+    $read('/operator-production-0')->assertNoContent()->assertHeaderContains('Cache-Control', 'no-store');
+    $read('/operator-production-1')->assertNotFound();
+    $read('/operator-production-2')->assertNoContent();
+    $read('/operator-production-2', 'http://localhost')->assertNotFound();
+    $read('/horizon/api/stats')->assertOk();
+    $read('/horizon/api/jobs/failed')->assertForbidden();
+    $read('/horizon/api/batches')->assertForbidden();
+    $read('/horizon/api/monitoring')->assertForbidden();
+    config(['operator-tools.horizon' => false, 'operator-tools.logs' => false]);
+    $read('/operator-production-0')->assertNotFound();
+    $read('/horizon/api/stats')->assertNotFound();
 });
