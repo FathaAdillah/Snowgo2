@@ -51,7 +51,7 @@ TC-CHK-001 menyiapkan 100 keranjang dan quote sebelum melepas worker melalui bar
 | TC-NTF-001 | Queue/email | Crash sesudah publish, duplikat job, SMTP delay dan ambiguous send | Inbox sekali, retry delivery sesuai kebijakan, Mailpit menerima template QA |
 | TC-SRC-001 | Load/API/SEO | 10 ribu SKU terbit + draft, search dan filter pada 50 RPS, cek sitemap/canonical | Draft tidak bocor, p95 ≤ 400 ms dan markup valid |
 | TC-RPT-001 | Feature/API | Dataset campur capture/refund/pending, role laporan | Agregasi tepat dan akses non-finance dibatasi |
-| TC-RPT-002 | API/admin · direncanakan | Capture DP di akhir bulan WIB, refund selesai bulan berikutnya, bukti belum diverifikasi, invoice jatuh tempo dan invoice void/diganti | Grafik memakai tanggal transaksi masing-masing; total per jalur sama dengan total periode, piutang hanya menghitung sisa tagihan yang berlaku; izin dashboard umum tidak membuka data finance |
+| TC-RPT-002 | API/admin · `FinanceDashboardTest` dan tes SSR admin | Capture DP di akhir bulan WIB, refund selesai bulan berikutnya, bukti belum diverifikasi, invoice jatuh tempo dan invoice void/diganti | Grafik memakai tanggal transaksi masing-masing; total per jalur sama dengan total periode, piutang hanya menghitung sisa tagihan yang berlaku; izin dashboard umum tidak membuka data finance |
 | TC-RPT-003 | API/admin · direncanakan | Penerimaan DP sebelum pengakuan, penjualan Rp100.000 dengan HPP Rp60.000 dan biaya Rp10.000; ulangi dengan HPP kosong, retur/refund dan role hanya-baca | DP tidak menjadi laba; laba kotor Rp40.000 dan laba operasional Rp30.000; HPP kosong tidak menghasilkan laba final; koreksi tidak ganda, perubahan biaya tanpa izin ditolak |
 | TC-ADM-001 | Security/API | Setiap permission route smoke CRUD, revoke dan administrator terakhir | Route 403 tanpa permission; privilege escalation dan last-admin removal ditolak |
 | TC-FND-001 | Integration/ops | Health failure, Redis/DB restart, outbox recovery, restore terisolasi | Readiness 503 saat gagal, backlog pulih, RPO/RTO tercatat |
@@ -61,11 +61,37 @@ TC-CHK-001 menyiapkan 100 keranjang dan quote sebelum melepas worker melalui bar
 
 Checkout load case memisahkan conflict bisnis dari error teknis. Threshold tambahan awal P95 checkout ≤ 1.500 ms di staging tanpa pemanggilan provider eksternal dalam lock (ASSUMPTION). Test outbox dan SMTP mengakui semantik at-least-once; gunakan status AMBIGUOUS dan rekonsiliasi bila provider tidak memberikan dedup key.
 
+Untuk TC-CHK-001, jalankan [benchmark HTTP checkout](../infrastructure/qa/checkout-http/README.md) pada host uji setara staging. Laporkan integritas transaksi dan p95 secara terpisah.
+
 Untuk merge: Pint, Larastan, web lint/typecheck dan unit, feature/API/PostgreSQL integration, OpenAPI drift, dependency/image checks dan build container. Untuk promote staging: E2E, storage/email/provider mock, concurrency dan smoke migration/rollback. Untuk rilis: load baseline, review akses/permission dan restore exercise. Task hanya DONE setelah test requirement dan dokumen terkait lulus. Traceability menghubungkan tiap TC ke requirement dan task.
 
 **TASK-015 / TC-ORD-001** · Jalankan `php artisan test --filter=OrderCoreTest` pada database PostgreSQL testing. Checkout nyata membentuk fixture RTS/PO; dua proses pembatalan PO hanya menghasilkan satu pelepasan. Guard completion diuji dengan proyeksi delivery, invoice dan dispute yang disiapkan sebagai fixture, bukan integrasi kurir atau bank. Akses staf diuji terpisah untuk lihat, lihat PII, cancel, complete, dan replay setelah izin dicabut.
 
 **TASK-016 / TC-RTS-001, TC-CHK-002** · `php artisan test --filter=CheckoutTest` pada PostgreSQL testing. Dua pembeli, dua koneksi dan satu unit terakhir: satu order menunggu pembayaran, satu invoice, satu reservasi aktif; pihak lain mendapat `409 OUT_OF_STOCK` dan keranjangnya tetap aktif. Uji rollback juga mencakup kegagalan konversi cart sesudah konsumsi quote: pilihan kirim tetap bisa dipakai saat retry. Mengubah master kurir, layanan atau tarif tidak mengubah detail kirim historis.
+
+## Verifikasi TASK-036
+
+- `AdminPermissionsTest` membuat sesi staf yang aktif tanpa grant, lalu memverifikasi penolakan di setiap rute bisnis admin, termasuk perubahan profil. `ApiCachePolicyTest` dan `OperatorSafeLogTest` memeriksa penyimpanan respons API serta sanitasi log pada kedua pengaturan Log Viewer.
+- Jalankan suite `StoredFilesTest`, `GoogleIdentityTest`, dan `StaffLoginTest` pada stack uji untuk memeriksa karantina, MinIO, OAuth, dan step-up.
+- Di browser desktop dan ponsel, jalankan checkout dengan keyboard dari alamat hingga konfirmasi. Periksa fokus saat menghitung ulang ongkir, error terhubung ke field, dan fokus setelah order dibuat. Periksa pula urutan fokus dan Escape pada dialog admin, serta WCAG 2.2 AA dengan axe dan pemeriksaan kontras manual.
+
+**Hasil 30 November 2026, Chromium lokal:** setelah distrik dinonaktifkan di antara preview dan konfirmasi, POST checkout mengembalikan 422. Fokus menuju alamat yang terlihat dan terhubung ke pesan; tidak ada order. Setelah distrik diaktifkan, retry menghasilkan satu order (201) dan fokus menuju “Pesanan dibuat”. Perubahan ongkir bisa dilakukan dengan keyboard. Tidak ada overflow di 320/390 px. Tab, Shift+Tab, Escape, dan pengembalian fokus dialog admin lulus. Kontras teks tombol terendah 7,51:1; indikator fokus 17,83:1. Axe tidak menemukan pelanggaran otomatis pada alur yang diuji. Ini bukan sertifikasi seluruh aplikasi, pengujian pembaca layar, atau uji perangkat fisik.
+
+**Review teknis TASK-036, 30 November 2026.** Pada stack lokal dengan PostgreSQL, Redis, ClamAV dan MinIO, 69 tes identitas pelanggan/staf, OAuth, izin admin, file privat, cache, log dan kebijakan browser lulus. `BrowserRequestPolicyTest` memeriksa respons biasa dan preflight tanpa izin CORS lintas origin. Ia juga memakai pasangan cookie dari Sanctum untuk login tanpa metadata `Sec-Fetch-Site`: token yang tidak dikirim menghasilkan 419, token yang cocok menghasilkan sesi pelanggan.
+
+Seluruh 52 tes admin/storefront lulus. Hasil browser di atas berasal dari [uji checkout dan dialog admin](https://github.com/FathaAdillah/Snowgo2/pull/70); kode kedua UI tidak berubah sejak uji tersebut. [CI revisi dasar](https://github.com/FathaAdillah/Snowgo2/actions/runs/46375565847) memverifikasi audit dependensi terkunci dan pemindaian image API, admin dan storefront. Review ini menutup lingkup teknis TASK-036, bukan persetujuan go-live TASK-039 atau aktivasi konsol operator di produksi.
+
+## Baseline lokal TASK-037
+
+Docker, 8 vCPU, RAM sekitar 31 GiB, PostgreSQL 16.10 (`max_connections=160`), provider eksternal nonaktif, satu gudang. Bukan pengukuran VPS staging. Gunakan **hanya DB disposable**; suite checkout membersihkan tabel.
+
+| Skenario | Hasil |
+|---|---|
+| Konfirmasi serentak TC-CHK-001 | 100 proses PHP, masing-masing sudah terhubung ke `snowego_test` sebelum barrier. Pada setiap run: 12 sukses dan 88 `409 OUT_OF_STOCK`, tanpa error teknis. Tepat 12 order/invoice/reservasi aktif dan event masing-masing `InvoiceIssued`/`StockReserved`; available 0, reserved 12. |
+| Durasi transaksi | p95 submit pada tiga pengulangan terakhir: 1.261,2 / 1.508,5 / 1.329,9 ms. Target awal 1.500 ms belum konsisten. Sampling PostgreSQL menunjukkan antrean lock baris `inventory_levels` pada SKU yang sama. Jangan buang lock reservasi untuk mengejar angka. Verifikasi HTTP pada ukuran pool dan kapasitas staging sebelum promosi. |
+| Katalog TC-SRC-001 | 10.000 produk terbit/10.000 SKU terbit, satu draf. HTTP loopback, 8 worker PHP CLI dengan OPcache, tanpa proxy/TLS. Pada 50 RPS selama 15 detik, 750 respons valid, p95 **101,8 ms** (batas 400 ms). Termasuk waktu menunggu worker; kueri draf menghasilkan nol. Ini baseline singkat, bukan soak test. |
+
+Untuk mengulang: di container API uji jalankan `CHECKOUT_STRESS_100=1 php artisan test tests/Feature/Checkout/CheckoutTest.php --filter='RTS contention'`. Untuk katalog, migrasikan DB kosong bernama `qa_catalog_load`, muat [`catalog-fixture.sql`](../infrastructure/qa/catalog-fixture.sql) menggunakan `psql`, lalu arahkan **API lokal** ke DB tersebut. Bind port ke loopback. Jalankan `python3 infrastructure/qa/catalog-baseline.py --port <port>` dari host. Script memeriksa isi respons, melakukan pemanasan 10/25 RPS, lalu keluar nonzero bila p95 50 RPS melewati batas.
 
 ## Regression: production operator tools
 

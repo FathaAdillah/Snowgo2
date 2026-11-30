@@ -469,6 +469,38 @@ export interface paths {
         patch: operations["content.update"];
         trace?: never;
     };
+    "/admin/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["coupons.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/coupons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["coupons.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/courier-master-syncs": {
         parameters: {
             query?: never;
@@ -669,6 +701,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["staff.files.download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/finance-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reporting.finance"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1251,6 +1299,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["catalog.products.update"];
+        trace?: never;
+    };
+    "/admin/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["promotions.index"];
+        put?: never;
+        post: operations["promotions.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/promotions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["promotions.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["promotions.update"];
         trace?: never;
     };
     "/admin/reason-codes": {
@@ -6508,6 +6588,111 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "coupons.index": {
+        parameters: {
+            query?: {
+                active?: "0" | "1" | "true" | "false";
+                page?: number;
+                per_page?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            code: string;
+                            held_qty: number;
+                            id: number;
+                            per_user_limit: number;
+                            promotion_id: number;
+                            quota: number;
+                            used_qty: number;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            per_page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "coupons.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            code: string;
+                            held_qty: number;
+                            id: number;
+                            per_user_limit: number;
+                            promotion_id: number;
+                            quota: number;
+                            used_qty: number;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Coupon not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
     "shipping.provider.sync": {
         parameters: {
             query?: never;
@@ -7173,19 +7358,19 @@ export interface operations {
                             by_method: {
                                 method: string;
                                 orders_count: number;
-                                paid_amount: number;
+                                paid_amount: number | null;
                             }[];
                             low_stock_count: number;
-                            net_amount: number;
+                            net_amount: number | null;
                             open_refunds: number;
                             open_returns: number;
                             orders_count: number;
-                            paid_amount: number;
+                            paid_amount: number | null;
                             pending_payments: number;
-                            refund_amount: number;
+                            refund_amount: number | null;
                             shipment_failures: number;
                             trend: {
-                                amount: number;
+                                amount: number | null;
                                 date: string;
                                 orders: number;
                             }[];
@@ -7496,6 +7681,62 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+        };
+    };
+    "reporting.finance": {
+        parameters: {
+            query?: {
+                from?: string;
+                interval?: "day" | "month";
+                method?: "ready_stock" | "preorder" | "request_order";
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            by_method: {
+                                method: string;
+                                net_amount: number;
+                                paid_amount: number;
+                                refund_amount: number;
+                            }[];
+                            net_amount: number;
+                            paid_amount: number;
+                            receivables: {
+                                as_of: string;
+                                overdue_amount: number;
+                                upcoming_amount: number;
+                            };
+                            refund_amount: number;
+                            trend: {
+                                net_amount: number;
+                                paid_amount: number;
+                                period: string;
+                                refund_amount: number;
+                            }[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "invoices.staff.index": {
@@ -11609,6 +11850,378 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "promotions.index": {
+        parameters: {
+            query?: {
+                active?: "0" | "1" | "true" | "false";
+                page?: number;
+                per_page?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            automatic: boolean;
+                            ends_at: string;
+                            fixed_amount: number | null;
+                            id: number;
+                            kind: string;
+                            max_discount_amount: number | null;
+                            min_spend_amount: number;
+                            name: string;
+                            percent_bps: number | null;
+                            priority: number;
+                            starts_at: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            per_page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "promotions.create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    active?: boolean;
+                    automatic?: boolean;
+                    /** Format: date-time */
+                    ends_at: string;
+                    fixed_amount?: number | null;
+                    /** @enum {string} */
+                    kind: "FIXED" | "PERCENT";
+                    max_discount_amount?: number | null;
+                    min_spend_amount?: number;
+                    name: string;
+                    percent_bps?: number | null;
+                    priority?: number;
+                    /** Format: date-time */
+                    starts_at: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Promotion created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            automatic: boolean;
+                            ends_at: string;
+                            fixed_amount: number | null;
+                            id: number;
+                            kind: string;
+                            max_discount_amount: number | null;
+                            min_spend_amount: number;
+                            name: string;
+                            percent_bps: number | null;
+                            priority: number;
+                            starts_at: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Request in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description CSRF mismatch */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Invalid input or key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED";
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
+    "promotions.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            automatic: boolean;
+                            ends_at: string;
+                            fixed_amount: number | null;
+                            id: number;
+                            kind: string;
+                            max_discount_amount: number | null;
+                            min_spend_amount: number;
+                            name: string;
+                            percent_bps: number | null;
+                            priority: number;
+                            starts_at: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Promotion not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
+    "promotions.update": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    active?: boolean;
+                    automatic?: boolean;
+                    /** Format: date-time */
+                    ends_at?: string;
+                    fixed_amount?: number | null;
+                    /** @enum {string} */
+                    kind?: "FIXED" | "PERCENT";
+                    max_discount_amount?: number | null;
+                    min_spend_amount?: number;
+                    name?: string;
+                    percent_bps?: number | null;
+                    priority?: number;
+                    /** Format: date-time */
+                    starts_at?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Promotion updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            automatic: boolean;
+                            ends_at: string;
+                            fixed_amount: number | null;
+                            id: number;
+                            kind: string;
+                            max_discount_amount: number | null;
+                            min_spend_amount: number;
+                            name: string;
+                            percent_bps: number | null;
+                            priority: number;
+                            starts_at: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Promotion not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Request in progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description CSRF mismatch */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Invalid input or key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED";
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
         };
     };
     "geography.reason-codes.index": {

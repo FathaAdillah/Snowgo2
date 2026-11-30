@@ -59,6 +59,8 @@ jobs:
               SELECT l.id,'INITIAL','ci-opening',1,r.id,r.code FROM inventory_levels l,reason_codes r WHERE r.domain='inventory' AND r.code='opening';
           SQL
           CONTRACT_REGION_CODE=11 CONTRACT_PRODUCT_SLUG=ci-fixture make test-contract
+      - name: Verify trial-to-clean database preparation on disposable databases
+        run: sh infrastructure/qa/test-clean-trial.sh
       - name: Verify storefront forwards the Google redirect to the browser
         env:
           GOOGLE_CLIENT_ID: ci-placeholder

@@ -59,6 +59,7 @@ async function submit() {
     :open="true"
     :dismissible="!busy"
     title="Konfirmasi perubahan"
+    :ui="{ content: 'confirm-admin-dialog' }"
     :description="action.label"
     @update:open="open => { if (!open && !busy) emit('cancel') }"
   >

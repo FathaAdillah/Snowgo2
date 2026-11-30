@@ -72,6 +72,19 @@
   }
 }
 
+@utility confirm-admin-dialog {
+  --ui-primary: var(--ui-color-primary-800);
+
+  &:where(.dark, .dark *) {
+    --ui-primary: var(--ui-color-primary-300);
+  }
+
+  & button:focus-visible {
+    outline: 2px solid var(--ui-text-highlighted);
+    outline-offset: 2px;
+  }
+}
+
 @utility nav-link-disabled {
   opacity: 0.45;
   cursor: not-allowed;

@@ -1,6 +1,6 @@
 # Deployment dan operasi
 
-Untuk rilis lewat Dokploy, gunakan [runbook produksi: env, Docker commands, smoke test dan rollback](DEPLOY-DOKPLOY.md). Perintah Compose tanpa `-f` pada contoh lokal di bawah **bukan** perintah deploy produksi.
+Untuk rilis lewat Dokploy, gunakan [runbook produksi: env, Docker commands, smoke test dan rollback](DEPLOY-DOKPLOY.md). Perintah Compose tanpa `-f` pada contoh lokal di bawah **bukan** perintah deploy produksi. Daftar perintah artisan produksi ada di [perintah operasi produksi](PRODUCTION-COMMANDS.md).
 
 ## Environment dan network
 
@@ -128,6 +128,35 @@ Baseline usulan RPO 24 jam dan RTO 4 jam. Snapshot/pg_dump konsisten harian dan 
 - Validasi FK, ledger versus inventory balance, allocations versus payment/refund bank records, private object checksum/signed access dan smoke seluruh cara beli.
 - Cocokkan transaksi manual/provider sejak restore point sebelum menerima traffic. Pulihkan antrean dari outbox/failed delivery dengan dedup dan aktifkan worker bertahap.
 - Alihkan traffic setelah rekonsiliasi dan review; catat waktu RTO, data gap RPO dan tindakan follow-up. Uji restore tiap kuartal dan sebelum go-live.
+
+### Hasil latihan disposable
+
+30 November 2026, data sintetis, tanpa akses VPS live. Sumber dibekukan sebelum `pg_dump -Fc` dan snapshot volume MinIO single-node yang dihentikan. Arsip cold disimpan terpisah dari volume sumber; checksum SHA-256 keduanya diverifikasi. PostgreSQL dipulihkan dengan `pg_restore --exit-on-error --single-transaction` ke database kosong; MinIO ke **volume kosong** dengan image yang sama. Redis tidak dipulihkan dari backup. Kunci dan izin di sini hanya untuk QA.
+
+| Pemeriksaan | Bukti latihan |
+|---|---|
+| Titik pemulihan | Umur checkpoint pada insiden simulasi **0,97 detik**. Marker yang ditulis sesudah backup tidak ikut kembali; tidak ada kehilangan pesanan sebelum checkpoint. |
+| Waktu pemulihan | **15,92 detik** dari insiden simulasi sampai restore, rekonsiliasi, replay dan smoke selesai. Target sudah dipersiapkan. Ini bukan SLA produksi, tidak mencakup penyediaan host, pengambilan kunci atau transfer backup off-host. |
+| Data dan akses | FK tervalidasi; saldo stok sama dengan ledger; alokasi preorder selesai dan dibayar. Total capture Rp1.275.150 dan refund Rp5.000. Snapshot pembayaran bisa didekripsi. SHA-256 22 objek privat dan 8 sampul cocok, dua versi objek uji dengan ID dan ETag yang sama pulih. Bukti transfer: URL tanpa tanda tangan 403, URL bertanda tangan 200 dan checksum cocok. |
+| Antrean dan transaksi | Satu event belum terbit dan satu failed job dipulihkan lewat `outbox:relay` dan `queue:retry <uuid>`. Setelah worker, 19 receipt selesai, 9 invoice menghasilkan tepat 9 PDF, tidak ada failed job. Pada DB hasil restore, buat checkout RTS, checkout PO, dan request order sampai pengiriman di transaksi uji yang di-rollback. Tidak ada transfer, email atau pengiriman nyata. |
+| Health dan migrasi | Readiness berubah 200→503→200 saat Redis dihentikan/dijalankan dan saat database menolak/menerima koneksi. Rekonsiliasi lulus lagi setelah restart PostgreSQL terpisah dengan volume persisten. Rollback/re-apply satu migrasi notifikasi diuji **di DB katalog terpisah dengan tabel notifikasi kosong**, bukan strategi rollback data produksi. |
+
+Untuk memeriksa ulang dataset `TrialOperationsSeeder`, bandingkan output [`check-trial-restore.php`](../infrastructure/qa/check-trial-restore.php) sebelum dan sesudah restore (sebelum melanjutkan worker). Contoh: `docker compose exec -T api php < infrastructure/qa/check-trial-restore.php` dari root repo, dengan API QA berada di direktori kerja Laravel. Script hanya menerima `APP_ENV=testing`, DB `qa_trial_source` atau `qa_trial_restore`, memakai transaksi read-only, dan keluar nonzero bila data berbeda dari ekspektasi. Arahkan DB, Redis, kedua bucket, dan signing endpoint ke **lingkungan disposable**; signing endpoint harus dapat dijangkau dari API QA.
+
+Jangan salin isi container MinIO yang berjalan sebagai backup produksi: periksa bahwa **volume persisten yang benar** terambil, beserta versi, metadata, IAM, dan marker readiness. Dalam latihan, arsip dari container dengan `/data` berupa tmpfs menjadi kosong setelah stop. Checksum arsip saja tidak membuktikan arsip berisi data. Gunakan mekanisme backup konsisten sesuai topologi object store; buktikan dengan restore terisolasi. Backup off-host terenkripsi, pemulihan kunci melalui prosedur operator dan pengiriman alert ke PIC belum diverifikasi pada infrastruktur rilis.
+
+### Keputusan go-live
+
+**Persetujuan PO tercatat; cutover produksi masih ditahan.** Pada 1 Desember 2026 pukul 05.10 WIB, Fatharoni (PO) menyatakan “untuk golive saya setujui” dalam [sesi review](https://app.devin.ai/sessions/563df3d8a1714b25856729ee2df0b242). Persetujuan ini tidak menutup keputusan kebijakan transaksi, menggantikan bukti staging, atau mengizinkan perubahan pada VPS live yang terpisah.
+
+**Keputusan 30 November 2026 — TASK-038:** verifikasi staging dilewati untuk iterasi ini karena tidak ada host QA terpisah. Hanya latihan lokal di atas yang lulus; kemampuan memulihkan backup staging terenkripsi dari luar host belum terbukti. Keputusan ini tidak mengubah syarat go-live TASK-039 atau hasil uji kapasitas checkout TASK-037.
+
+| Pemilik keputusan | Bukti yang harus diarsipkan sebelum go-live | Status |
+|---|---|---|
+| PO & Finance | Rekening dan mata uang, pajak/invoice, reservasi/SLA verifikasi dan pembayaran terlambat, DP/kurs/biaya impor, retur/refund ([Q-01–Q-04](01-BRD.md#asumsi-dan-pertanyaan-terbuka)). Cocokkan satu siklus simulasi dengan laporan. | Menunggu |
+| Gudang | Lokasi asal, tarif dan SLA dispatch, packing/tracking serta pemeriksaan retur dari satu gudang. | Menunggu |
+| Platform | Uji kapasitas staging, alarm yang diterima PIC, restore dari salinan off-host, RPO/RTO, retensi dan pemilik insiden. | Menunggu |
+| PO | Persetujuan bisnis untuk go-live. Sebelum cutover, lengkapi bukti per gate, revisi image yang akan dirilis dan PIC rollback. | Disetujui Fatharoni, 1 Desember 2026; revisi rilis dan PIC rollback belum ditetapkan |
 
 [Arsitektur](03-TECH-STACK-ARCHITECTURE.md) · [Testing](09-TESTING-STRATEGY.md) · [Task tracker](11-TASK-PROGRESS-TRACKER.md)
 

@@ -12,7 +12,8 @@ Threat model mencakup penyalahgunaan sesi customer/staff, akses lintas order, bu
 - Staf mengaktifkan authenticator lewat undangan; MFA saat login aktif secara default dan **selalu wajib bagi superadmin**. Staf biasa dengan izin `admin.profile.manage_mfa` boleh mematikan atau mengaktifkan MFA saat login sendiri. Simpan authenticator: opsi ini tidak menghapus faktor untuk konfirmasi tindakan sensitif. Promosi ke superadmin mewajibkan MFA, termasuk pada sesi yang sebelumnya dibuat hanya dengan password. Recovery codes disimpan sebagai hash terenkripsi dan ditampilkan sekali. Operator recovery memverifikasi identitas, mencabut seluruh sesi, dan melakukan enrollment ulang.
 - **Profil → Setting:** perubahan password, email login, dan preferensi MFA memerlukan password saat ini serta TOTP segar. Email lama tetap berlaku sampai akun yang sama mengonfirmasi kode sekali pakai dari email baru (15 menit). Perubahan keamanan yang selesai mencabut seluruh sesi dan membatalkan permintaan email tertunda. Nama tampilan bukan identitas login. Permission Spatie dan policy tetap diperiksa di API; menu hanya refleksi izin.
 - Step-up dengan password dan kode TOTP segar melalui endpoint staff; re-auth/MFA berlaku maksimal 10 menit untuk role, bank, refund, stock correction berisiko dan recovery. Maker-checker untuk settlement manual exception dan refund, reviewer/capturer berbeda dari eksekutor/finalizer kecuali tim bisnis menyetujui prosedur darurat ter-audit melalui operator. Finance cocokkan mutasi rekening. Review biasa pun menyimpan actor/reason dan nilai transaksi.
-- CORS hanya exact origins dev yang terdaftar jika mode transisi membutuhkan; produksi same-origin, tanpa wildcard credentials. Edge rate limit burst dan Laravel keyed threshold lebih spesifik. Baseline upload 10/menit per akun dan checkout 10/menit per akun (ASSUMPTION). Expose Retry-After.
+- Storefront dan admin memakai proxy same-origin di dev maupun produksi. Laravel tidak memberikan izin baca CORS ke origin lain pada `/api/*` atau `/sanctum/csrf-cookie`, termasuk saat preflight. CORS mengatur apakah browser boleh membaca respons; otorisasi dan CSRF tetap diperiksa oleh aplikasi. Edge rate limit burst dan Laravel keyed threshold lebih spesifik. Baseline upload 10/menit per akun dan checkout 10/menit per akun (ASSUMPTION). Expose Retry-After.
+- Seluruh respons dinamis `/api/v1` dan `/sanctum/csrf-cookie` memakai `Cache-Control: private, no-store`. Ini berlaku untuk respons berhasil, redirect autentikasi dan error. Aset publik dilayani melalui jalur terpisah.
 - Request Order: batas per akun per menit terpisah untuk pengajuan (5), pesan pelanggan (20), dan pembatalan (10). `429 THROTTLED` menyertakan `Retry-After`; daftar dan detail tidak memakai kuota aksi tulis.
 
 ## Input, content dan file
@@ -36,6 +37,8 @@ Threat model mencakup penyalahgunaan sesi customer/staff, akses lintas order, bu
 | Incident | Isolasi surface/provider, revoke tokens, rotate secret, pertahankan audit redacted, rekonsiliasi order/dana/stok, dan gunakan prosedur restore bila perlu. |
 
 Operator memberi alert pada brute-force spike, outbox lag, invalid webhook signatures, role change, duplicate bank reference dan percobaan unduh tanpa izin. Rilis melewati SCA untuk dependensi/image, lint, test authorization/CSRF, smoke private bucket, pembatasan CORS, dan review perubahan permission.
+
+Stack logging produksi menulis JSON ke stderr dengan daftar metadata yang diizinkan, termasuk level, timestamp, kelas exception, serta ID korelasi berbentuk UUID atau hex. Pesan bebas, stack trace, dan context mentah dibuang. Log Viewer opsional menyimpan level dan timestamp di volume tersendiri.
 
 ## Checklist rilis TASK-036
 

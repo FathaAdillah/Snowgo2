@@ -7,6 +7,7 @@ use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
 use App\Modules\Inventory\StockReservations;
 use App\Modules\Invoicing\OrderInvoices;
+use App\Modules\Preorders\AllocationLifecycle;
 use App\Modules\Preorders\CheckoutAllocations;
 use App\Support\Http\ApiProblem;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,9 @@ final class OrderLifecycle
                     throw $this->invalid();
                 }
                 $status = 'COMPLETED';
+                if ($order->selling_method === 'PREORDER') {
+                    AllocationLifecycle::fulfill($id, $actor);
+                }
                 $event = 'OrderCompleted';
             } else {
                 throw $this->invalid();

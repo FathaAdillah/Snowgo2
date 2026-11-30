@@ -12,7 +12,7 @@ const summary = computed(() => data.value?.data)
 
 const stats = computed(() => summary.value
   ? [
-      { label: 'Penjualan Bersih', value: formatCompactRupiah(summary.value.net_amount), sub: `Dibayar ${formatCompactRupiah(summary.value.paid_amount)}`, icon: 'i-lucide-banknote', accent: 'bg-primary', iconClass: 'bg-primary/10 text-primary' },
+      ...(summary.value.net_amount !== null && summary.value.paid_amount !== null ? [{ label: 'Penerimaan Bersih', value: formatCompactRupiah(summary.value.net_amount), sub: `Dibayar ${formatCompactRupiah(summary.value.paid_amount)}`, icon: 'i-lucide-banknote', accent: 'bg-primary', iconClass: 'bg-primary/10 text-primary' }] : []),
       { label: 'Total Pesanan', value: summary.value.orders_count.toLocaleString('id-ID'), sub: 'pada periode ini', icon: 'i-lucide-shopping-cart', accent: 'bg-secondary', iconClass: 'bg-secondary/15 text-secondary' },
       { label: 'Pembayaran Pending', value: summary.value.pending_payments.toLocaleString('id-ID'), sub: 'menunggu verifikasi', icon: 'i-lucide-clock', accent: 'bg-warning', iconClass: 'bg-warning/15 text-warning' },
       { label: 'Stok Menipis', value: summary.value.low_stock_count.toLocaleString('id-ID'), sub: 'SKU di bawah batas', icon: 'i-lucide-package-minus', accent: 'bg-error', iconClass: 'bg-error/10 text-error' }
@@ -96,7 +96,10 @@ const methods = computed(() => {
               <div class="flex flex-wrap items-center gap-4">
                 <DashboardDateRangePicker v-model="range" />
                 <div class="flex items-center gap-4 text-xs text-muted">
-                  <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-primary" />Capture (Rp)</span>
+                  <span
+                    v-if="summary.paid_amount !== null"
+                    class="flex items-center gap-1.5"
+                  ><span class="size-2.5 rounded-full bg-primary" />Capture (Rp)</span>
                   <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-secondary" />Jumlah Pesanan</span>
                 </div>
               </div>
@@ -129,7 +132,7 @@ const methods = computed(() => {
               >
                 <div class="flex items-center justify-between text-sm">
                   <span class="font-medium text-highlighted">{{ method.label }}</span>
-                  <span class="text-muted">{{ method.orders_count }} pesanan · {{ formatCompactRupiah(method.paid_amount) }}</span>
+                  <span class="text-muted">{{ method.orders_count }} pesanan<span v-if="method.paid_amount !== null"> · {{ formatCompactRupiah(method.paid_amount) }}</span></span>
                 </div>
                 <div class="h-2.5 overflow-hidden rounded-full bg-elevated">
                   <div
@@ -171,7 +174,10 @@ const methods = computed(() => {
                 <span class="text-xs text-muted">{{ queue.label }}</span>
               </div>
             </div>
-            <p class="mt-4 flex items-center justify-between border-t border-default pt-3 text-sm">
+            <p
+              v-if="summary.refund_amount !== null"
+              class="mt-4 flex items-center justify-between border-t border-default pt-3 text-sm"
+            >
               <span class="text-muted">Total refund periode ini</span>
               <span class="font-semibold text-highlighted">{{ formatRupiah(summary.refund_amount) }}</span>
             </p>

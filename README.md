@@ -29,14 +29,20 @@ Ketiganya memakai **transfer bank manual**. Mengunggah bukti tidak mengubah invo
 
 ## Progres pengembangan
 
-**34 dari 46 task selesai dan 12 belum dimulai.**
+**37 dari 46 task selesai.** [PO telah menyetujui go-live](docs/10-DEPLOYMENT.md#keputusan-go-live); cutover produksi masih menunggu gate operasional.
 
 | Status | Cakupan |
 |---|---|
 | Selesai · TASK-001–032 | Fondasi, identitas, katalog, stok, tiga jalur transaksi, operasi staf, konten dan pencarian. |
 | Selesai · TASK-033–034 | Akun, katalog, tiga jalur pembelian, dan purnajual di storefront. Tampilan desktop dan ponsel serta checkout Ready Stock dengan keyboard sudah diuji di browser. |
-| Belum dimulai · TASK-000, 035–039 | Persetujuan keputusan bisnis; notifikasi transaksi dan inbox; pemeriksaan keamanan/aksesibilitas dan uji beban menyeluruh; latihan pemulihan di staging serta persetujuan go-live. Adanya runbook deploy belum menutup pekerjaan staging. |
-| Direncanakan · TASK-040–045 | Promosi/kupon, payment gateway, pelacakan kurir otomatis dan integrasi Shopee, keranjang tamu, transfer stok antargudang, serta laporan lanjutan. **Dashboard penerimaan/piutang dan laporan laba rugi berbasis HPP serta biaya operasional belum tersedia.** |
+| Selesai · TASK-035 | Email transaksi dan inbox pelanggan. |
+| Selesai · TASK-036 | [Review keamanan dan aksesibilitas MVP](docs/09-TESTING-STRATEGY.md#verifikasi-task-036): izin admin, sesi, file privat, dan navigasi keyboard checkout serta dialog admin. |
+| Verifikasi · TASK-037 | Baseline checkout/katalog lokal tersedia. Kapasitas checkout di staging belum terukur. |
+| Dilewati untuk iterasi ini · TASK-038 | Latihan pemulihan lokal lulus. Restore backup staging tidak diuji karena tidak ada host QA terpisah; ini bukan persetujuan go-live. |
+| Menunggu keputusan · TASK-000, 039 | Satu badan usaha tanpa cabang dan satu gudang sudah dikonfirmasi. Signoff PO untuk go-live sudah tercatat; kebijakan transaksi, bukti staging dan signoff Finance, Gudang dan Platform masih terbuka. |
+| Selesai · TASK-044 | Keuangan → Dashboard Keuangan menampilkan penerimaan, refund, tren dan piutang saat ini. |
+| Dalam pengerjaan · TASK-040 | **Konten & Promo → Promo & Kupon** menampilkan direktori dan editor promosi umum sesuai izin. Pengelolaan kupon dan integrasi diskon ke checkout belum selesai. |
+| Direncanakan · TASK-041–043, 045 | Payment gateway, pelacakan kurir otomatis dan integrasi Shopee, keranjang tamu, transfer stok antargudang, serta laporan laba rugi berbasis HPP dan biaya operasional. |
 
 Lihat [tracker terkini beserta kriteria selesai per task](docs/11-TASK-PROGRESS-TRACKER.md) dan [keputusan bisnis yang masih terbuka](docs/01-BRD.md#asumsi-dan-pertanyaan-terbuka).
 

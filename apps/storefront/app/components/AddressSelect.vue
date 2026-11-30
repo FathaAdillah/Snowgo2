@@ -1,5 +1,7 @@
 <script setup lang="ts">
+defineProps<{ error?: string }>()
 const model = defineModel<string>({ required: true })
+const errorId = useId()
 const page = ref(1)
 const { data, status, refresh } = await useFetch<StoreRead<'/addresses'>>('/api/v1/addresses', { server: false, query: { page, per_page: 100 } })
 watch(data, (rows) => {
@@ -11,10 +13,14 @@ watch(data, (rows) => {
   <div>
     <StoreResult
       :status="status"
+      :empty="!data?.data.length"
+      empty-label="Tambahkan alamat pengiriman untuk melanjutkan."
       @retry="refresh()"
     >
       <label>Alamat pengiriman<select
         v-model="model"
+        :aria-invalid="error ? true : undefined"
+        :aria-describedby="error ? errorId : undefined"
         required
       >
         <option
@@ -28,23 +34,30 @@ watch(data, (rows) => {
         >{{ a.recipient }} · {{ a.line1 }}, {{ a.postal_code }}</option>
       </select>
       </label>
-      <div class="actions">
-        <button
-          v-if="page > 1"
-          type="button"
-          @click="page--"
-        >
-          Alamat sebelumnya
-        </button>
-        <button
-          v-if="data && page < data.meta.last_page"
-          type="button"
-          @click="page++"
-        >
-          Alamat berikutnya
-        </button>
-      </div>
+      <small
+        v-if="error"
+        :id="errorId"
+      >{{ error }}</small>
     </StoreResult>
+    <div
+      v-if="status === 'success' && data"
+      class="actions"
+    >
+      <button
+        v-if="page > 1"
+        type="button"
+        @click="page--"
+      >
+        Alamat sebelumnya
+      </button>
+      <button
+        v-if="page < data.meta.last_page"
+        type="button"
+        @click="page++"
+      >
+        Alamat berikutnya
+      </button>
+    </div>
     <NuxtLink
       class="address-manage-link"
       to="/akun/alamat"

@@ -1,5 +1,11 @@
 import type { ApiError } from '@snowego/api-types'
 
+export function focusCheckoutError(origin: Element | null, panel: HTMLElement | null, summary: HTMLElement | null) {
+  if (document.activeElement !== origin && !(origin && !origin.isConnected && document.activeElement === document.body)) return
+  const target = panel?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? summary
+  target?.focus()
+}
+
 export async function customerWrite<T = unknown>(path: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body?: Record<string, unknown> | FormData, key = crypto.randomUUID()): Promise<T> {
   await $fetch('/sanctum/csrf-cookie', { credentials: 'same-origin', retry: 0 })
   const token = decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
@@ -27,20 +33,23 @@ export function useCustomerAction() {
   const busy = ref(false)
   const notice = ref('')
   const problem = ref('')
+  const fieldErrors = ref<NonNullable<ApiError['errors']>>({})
   async function run(action: () => Promise<unknown>, message = '') {
     if (busy.value) return
     busy.value = true
     problem.value = ''
     notice.value = ''
+    fieldErrors.value = {}
     try {
       await action()
       notice.value = message
     } catch (err) {
       const data = (err as { data?: Partial<ApiError> }).data
-      problem.value = Object.values(data?.errors ?? {}).flat().join(' ') || data?.message || 'Permintaan gagal. Periksa koneksi dan coba lagi.'
+      fieldErrors.value = data?.errors ?? {}
+      problem.value = Object.values(fieldErrors.value).flat().join(' ') || data?.message || 'Permintaan gagal. Periksa koneksi dan coba lagi.'
     } finally {
       busy.value = false
     }
   }
-  return { busy, notice, problem, run }
+  return { busy, notice, problem, fieldErrors, run }
 }

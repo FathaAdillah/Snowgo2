@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CalendarDate } from '@internationalized/date'
-import { getLocalTimeZone, parseDate, today } from '@internationalized/date'
-import { MAX_RANGE_DAYS, type DateRange } from '~/composables/useDashboard'
+import { parseDate, today } from '@internationalized/date'
+import { defaultRange, MAX_RANGE_DAYS, REPORT_TIME_ZONE, type DateRange } from '~/composables/useDashboard'
 
 const model = defineModel<DateRange>({ required: true })
 
@@ -19,8 +19,8 @@ watch(open, (isOpen) => {
   }
 })
 
-const formatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
-const label = (date: CalendarDate) => formatter.format(date.toDate(getLocalTimeZone()))
+const formatter = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: REPORT_TIME_ZONE })
+const label = (date: CalendarDate) => formatter.format(date.toDate(REPORT_TIME_ZONE))
 
 const presets = [
   { label: '7 hari terakhir', days: 7 },
@@ -30,9 +30,8 @@ const presets = [
 ]
 
 function applyPreset(days: number) {
-  const end = today(getLocalTimeZone())
-  pending.value = { start: end.subtract({ days: days - 1 }), end }
-  apply()
+  model.value = defaultRange(days)
+  open.value = false
 }
 
 const tooLong = computed(() => !!pending.value?.start && !!pending.value.end
@@ -87,7 +86,7 @@ function onCalendarUpdate(value: any) {
             :model-value="calendarModel"
             range
             :number-of-months="2"
-            :max-value="today(getLocalTimeZone())"
+            :max-value="today(REPORT_TIME_ZONE)"
             @update:model-value="onCalendarUpdate"
           />
           <div class="mt-2 flex items-center justify-end gap-2">

@@ -28,6 +28,9 @@ return [
 
     'env' => env('APP_ENV', 'production'),
 
+    // Lets TrialDataSeeder write sample catalog rows into a production-mode staging database.
+    'allow_trial_seed' => (bool) env('ALLOW_TRIAL_SEED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode

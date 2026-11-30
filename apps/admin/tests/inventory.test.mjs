@@ -16,12 +16,62 @@ const inventory = await server.ssrLoadModule('/app/composables/useInventory.ts')
 const procurement = await server.ssrLoadModule('/app/composables/useProcurement.ts')
 const requestOrders = await server.ssrLoadModule('/app/composables/useRequestOrders.ts')
 const { adminNavigation, hasPageAccess } = await server.ssrLoadModule('/app/composables/useAdminNavigation.ts')
+const { directorySources } = await server.ssrLoadModule('/app/composables/useDirectories.ts')
 const caseActions = await server.ssrLoadModule('/app/composables/useCaseAction.ts')
 const components = {}
-for (const name of ['AdminRowAction', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker']) {
+for (const name of ['AdminRowAction', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'ShippingPackageList']) {
   components[name] = await load(`components/${name}.vue`)
 }
 const wh = { id: 9, code: 'BDG', name: 'Bandung', active: true, is_default: false, district_code: '11.01.01', address: 'Jalan A' }
+
+test('directory links accept the individual view permissions of their resources', () => {
+  const links = adminNavigation.flatMap(entry => entry.children ?? []).filter(row => row.to?.startsWith('/directory/'))
+  assert.equal(links.length, 11)
+  for (const link of links) {
+    const sources = directorySources(link.to.split('/').pop())
+    assert.ok(sources.length)
+    assert.equal(hasPageAccess(link.permission, () => false), false)
+    for (const resource of sources) {
+      const can = grant => grant === resource.permission
+      assert.equal(hasPageAccess(link.permission, can), true)
+      assert.deepEqual(sources.filter(s => can(s.permission)), [resource])
+    }
+  }
+  assert.deepEqual(directorySources('constructor'), [])
+})
+
+test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
+  const fixture = { params: { group: 'taxonomy' }, rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
+  const { html, requests } = await render('pages/directory/[group]', ['catalog.brand.view'], fixture)
+  assert.deepEqual(requests.map(r => r.url()), ['/api/v1/admin/brands'])
+  assert.match(html, /Aurora Records/)
+  assert.doesNotMatch(html, /Kategori/)
+})
+
+test('coupon readers see quota counters without fetching promotion rules', async () => {
+  const fixture = { params: { group: 'promotions' }, rows: [{ id: 1, code: 'HEMAT', quota: 8, held_qty: 2, used_qty: 1 }] }
+  const { html, requests } = await render('pages/directory/[group]', ['promotions.coupon.view'], fixture)
+  assert.deepEqual(requests.map(r => r.url()), ['/api/v1/admin/coupons'])
+  assert.match(html, /HEMAT/)
+  assert.doesNotMatch(html, />Promosi</)
+})
+
+test('promotion actions require manage plus the action grant and send only edited fields', async () => {
+  const row = { id: 4, name: 'Hemat', kind: 'PERCENT', percent_bps: 300, starts_at: '2026-12-01T17:00:00.123456Z', ends_at: '2026-12-02T17:00:00Z', active: true }
+  const show = (...actions) => render('components/PromotionManager', actions.map(a => `promotions.promotion.${a}`), { rows: [row] })
+  assert.deepEqual((await show('view', 'update')).buttons, {})
+  const editor = await show('view', 'manage', 'update')
+  assert.deepEqual(Object.keys(editor.buttons), ['Edit promosi Hemat'])
+  editor.buttons['Edit promosi Hemat'].onClick()
+  assert.equal(editor.state.form.value.start, '2026-12-02T00:00:00')
+  editor.state.form.value.name = 'Hemat Mingguan'
+  editor.state.save()
+  assert.deepEqual(editor.state.action.value.body, { name: 'Hemat Mingguan' })
+  const admin = await show('view', 'manage', 'create', 'update', 'archive')
+  admin.buttons['Arsipkan promosi Hemat'].onClick()
+  assert.deepEqual(admin.state.action.value.body, { active: false })
+  assert.ok(admin.buttons['Tambah promosi'])
+})
 
 test('shipping master actions have no visible text and keep tooltip, target, permissions and confirmation', async () => {
   const show = (active, ...actions) => render('components/ShippingMasterTable', actions.map(a => `shipping.courier.${a}`),
@@ -144,6 +194,8 @@ async function render(path, grants, fixture = {}, props = {}) {
   const component = await load(`${path}.vue`)
   const app = createSSRApp({ ...component, setup: (p, ctx) => (state = component.setup(p, ctx)) }, props)
   for (const [name, value] of Object.entries(components)) app.component(name, value)
+  app.component('DashboardDateRangePicker', () => h('span'))
+  app.component('DashboardFinanceTrend', () => h('svg'))
   app.component('UTooltip', (_, { attrs, slots }) => h('span', { 'data-tooltip': attrs.text }, slots.default()))
   for (const name of ['UCard', 'UFormField', 'UBadge', 'UInput', 'USelect', 'USelectMenu', 'UCheckbox', 'UTextarea', 'ConfirmAdminAction', 'ShippingMasterTable', 'ProcurementCreate', 'CaseEvidence', 'CaseCreate']) {
     app.component(name, (_, { attrs, slots }) => h('div', [attrs.label, slots.header?.(), slots.default?.()]))
@@ -170,6 +222,32 @@ async function render(path, grants, fixture = {}, props = {}) {
   const html = await renderToString(app)
   return { html, buttons, requests, state, pager, retry, meta }
 }
+
+test('report presets use the new WIB day at the UTC month boundary', async (t) => {
+  const { defaultRange } = await server.ssrLoadModule('/app/composables/useDashboard.ts')
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-30T17:00:00Z') })
+  assert.deepEqual(defaultRange(7), { from: '2026-11-25', to: '2026-12-01' })
+})
+
+test('finance page and menu require the same dedicated grant; filters and cash/aging totals stay distinct', async () => {
+  const url = '/finance/dashboard'
+  const permission = 'reporting.finance.view'
+  const link = adminNavigation.flatMap(e => e.children ?? []).find(e => e.to === url)
+  assert.equal(link.permission, permission)
+  assert.equal(hasPageAccess(link.permission, p => p === 'reporting.dashboard.view'), false)
+  const row = { paid_amount: 15000, refund_amount: 5000, net_amount: 10000 }
+  const { html, state, requests, meta } = await render(`pages${url}`, [permission], { rows: { ...row,
+    trend: [{ period: '2026-11-01', ...row }], by_method: [{ method: 'preorder', ...row }],
+    receivables: { as_of: '2026-11-30T01:00:00Z', upcoming_amount: 8000, overdue_amount: 6000 } } })
+  assert.equal(meta.permission, permission)
+  assert.equal(requests[0].url, '/api/v1/admin/finance-dashboard')
+  assert.equal(requests[0].query.value.method, undefined)
+  state.method.value = 'preorder'
+  state.interval.value = 'month'
+  assert.equal(requests[0].query.value.method, 'preorder')
+  assert.equal(requests[0].query.value.interval, 'month')
+  for (const expected of ['15.000', '5.000', '10.000', '8.000', '6.000', 'Preorder', '2026-11-01', 'bukan laba']) assert.ok(html.includes(expected))
+})
 
 test('inventory navigation matches page permissions and only offers implemented destinations', async () => {
   const entries = adminNavigation.find(entry => entry.label === 'Inventori').children
@@ -432,6 +510,12 @@ test('shipping readers see packages but cannot plan without action grants', asyn
   const show = grants => render('pages/shipping/packages', grants, { rows: [], total: 0 })
   const reader = await show(['shipping.shipment.view'])
   assert.equal(reader.meta.permission, 'shipping.shipment.view')
+  assert.equal(reader.meta.alias, undefined)
+  assert.equal(reader.requests[0].query.value.status, undefined)
+  const tracker = await render('pages/shipping/tracking', ['shipping.shipment.view'], { rows: [] })
+  assert.equal(tracker.meta.permission, 'shipping.shipment.view')
+  assert.equal(tracker.requests[0].query.value.status, 'FAILED')
+  assert.match(tracker.html, /Tracking pengiriman/)
   assert.doesNotMatch(reader.html, /Tinjau paket/)
   assert.match((await show(['shipping.shipment.view', 'shipping.shipment.manage', 'shipping.shipment.create'])).html, /Tinjau paket/)
   const links = adminNavigation.find(e => e.label === 'Pengiriman').children

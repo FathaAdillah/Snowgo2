@@ -27,26 +27,26 @@ final class FinanceReport
     }
 
     /** @return array<string,mixed> */
-    public static function dashboard(string $from, string $until, ?string $method): array
+    public static function dashboard(string $from, string $until, ?string $method, bool $includeAmounts = true): array
     {
         $orders = DB::table('orders as o')->when($method, fn ($q) => $q->where('o.selling_method', $method));
         $new = (clone $orders)->where('o.created_at', '>=', $from)->where('o.created_at', '<', $until);
         $dailyOrders = $new->selectRaw("selling_method, (created_at AT TIME ZONE 'Asia/Jakarta')::date as day, count(*) as orders")->groupBy('selling_method', 'day')->get();
-        $dailyLedger = self::ledger($from, $until, $method)->selectRaw("selling_method, (posted_at AT TIME ZONE 'Asia/Jakarta')::date as day,
-            sum(greatest(amount,0)) as paid, -sum(least(amount,0)) as refunded")->groupBy('selling_method', 'day')->get();
+        $dailyLedger = $includeAmounts ? self::ledger($from, $until, $method)->selectRaw("selling_method, (posted_at AT TIME ZONE 'Asia/Jakarta')::date as day,
+            sum(greatest(amount,0)) as paid, -sum(least(amount,0)) as refunded")->groupBy('selling_method', 'day')->get() : collect();
         $byMethod = [];
         foreach (self::METHODS as $slug => $dbMethod) {
             if (! $method || $dbMethod === $method) {
                 $byMethod[] = ['method' => $slug, 'orders_count' => (int) $dailyOrders->where('selling_method', $dbMethod)->sum('orders'),
-                    'paid_amount' => (int) $dailyLedger->where('selling_method', $dbMethod)->sum('paid')];
+                    'paid_amount' => $includeAmounts ? (int) $dailyLedger->where('selling_method', $dbMethod)->sum('paid') : null];
             }
         }
         $trend = [];
-        $start = CarbonImmutable::parse($from)->setTimezone('Asia/Jakarta');
+        $start = CarbonImmutable::parse($from)->setTimezone('Asia/Jakarta')->startOfDay();
         $end = CarbonImmutable::parse($until);
         for ($day = $start; $day->lt($end); $day = $day->addDay()) {
             $date = $day->toDateString();
-            $trend[] = ['date' => $date, 'orders' => (int) $dailyOrders->where('day', $date)->sum('orders'), 'amount' => (int) $dailyLedger->where('day', $date)->sum('paid')];
+            $trend[] = ['date' => $date, 'orders' => (int) $dailyOrders->where('day', $date)->sum('orders'), 'amount' => $includeAmounts ? (int) $dailyLedger->where('day', $date)->sum('paid') : null];
         }
         $paid = (int) $dailyLedger->sum('paid');
         $refunded = (int) $dailyLedger->sum('refunded');
@@ -54,7 +54,7 @@ final class FinanceReport
         $pending = DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')
             ->join('payments as p', 'p.id', '=', 'a.payment_id')->whereIn('i.order_id', $scope)->whereIn('p.status', ['WAITING_CONFIRMATION', 'UNDER_REVIEW'])->distinct()->count('p.id');
 
-        return ['orders_count' => (int) $dailyOrders->sum('orders'), 'by_method' => $byMethod, 'paid_amount' => $paid, 'refund_amount' => $refunded, 'net_amount' => $paid - $refunded,
+        return ['orders_count' => (int) $dailyOrders->sum('orders'), 'by_method' => $byMethod, 'paid_amount' => $includeAmounts ? $paid : null, 'refund_amount' => $includeAmounts ? $refunded : null, 'net_amount' => $includeAmounts ? $paid - $refunded : null,
             'pending_payments' => $pending, 'shipment_failures' => DB::table('shipments')->whereIn('order_id', $scope)->where('status', 'FAILED')->count(),
             'open_returns' => DB::table('returns')->whereIn('order_id', $scope)->whereNotIn('status', ['RESOLVED', 'CANCELLED', 'REJECTED'])->count(),
             'open_refunds' => DB::table('refunds')->whereIn('order_id', $scope)->whereNotIn('status', ['COMPLETED', 'CANCELLED', 'REJECTED'])->count(),

@@ -1,3 +1,18 @@
 <?php
 
-// Module routes are mounted under /api/v1 by the module service provider.
+use App\Modules\Identity\Http\Middleware\EnsureIdentity;
+use App\Modules\Identity\Http\Middleware\StaffOrigin;
+use App\Modules\Promotions\Http\PromotionDirectoryController;
+use App\Modules\Promotions\Http\PromotionEditorController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdentity::class.':staff'])->group(function () {
+    Route::get('promotions', [PromotionDirectoryController::class, 'promotionList'])->middleware('can:promotions.promotion.view')->name('promotions.index');
+    Route::get('promotions/{id}', [PromotionDirectoryController::class, 'promotion'])->whereNumber('id')->middleware('can:promotions.promotion.view')->name('promotions.show');
+    Route::middleware(['can:promotions.promotion.view', 'can:promotions.promotion.manage'])->group(function () {
+        Route::post('promotions', [PromotionEditorController::class, 'create'])->middleware('can:promotions.promotion.create')->name('promotions.create');
+        Route::patch('promotions/{id}', [PromotionEditorController::class, 'update'])->whereNumber('id')->middleware('can:promotions.promotion.update')->name('promotions.update');
+    });
+    Route::get('coupons', [PromotionDirectoryController::class, 'couponList'])->middleware('can:promotions.coupon.view')->name('coupons.index');
+    Route::get('coupons/{id}', [PromotionDirectoryController::class, 'coupon'])->whereNumber('id')->middleware('can:promotions.coupon.view')->name('coupons.show');
+});
