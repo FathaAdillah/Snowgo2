@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { today } from '@internationalized/date'
-import { formatRupiah } from '~/composables/useDashboard'
+import { defaultRange, formatRupiah } from '~/composables/useDashboard'
 import { inventoryTime } from '~/composables/useInventory'
 import type { paths } from '@snowego/api-types'
 
 definePageMeta({ permission: 'reporting.finance.view' })
 useHead({ title: 'Dashboard Keuangan · Snowego Admin' })
 type Report = paths['/admin/finance-dashboard']['get']['responses'][200]['content']['application/json']
-const end = today('Asia/Jakarta')
-const range = ref({ from: end.subtract({ days: 13 }).toString(), to: end.toString() })
+const range = ref(defaultRange())
 const method = ref('all')
 const interval = ref('day')
 const methods = [

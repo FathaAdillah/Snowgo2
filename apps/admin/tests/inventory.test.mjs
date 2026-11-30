@@ -198,6 +198,12 @@ async function render(path, grants, fixture = {}, props = {}) {
   return { html, buttons, requests, state, pager, retry, meta }
 }
 
+test('report presets use the new WIB day at the UTC month boundary', async (t) => {
+  const { defaultRange } = await server.ssrLoadModule('/app/composables/useDashboard.ts')
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-30T17:00:00Z') })
+  assert.deepEqual(defaultRange(7), { from: '2026-11-25', to: '2026-12-01' })
+})
+
 test('finance page and menu require the same dedicated grant; filters and cash/aging totals stay distinct', async () => {
   const url = '/finance/dashboard'
   const permission = 'reporting.finance.view'

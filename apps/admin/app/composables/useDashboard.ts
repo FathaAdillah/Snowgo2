@@ -1,4 +1,5 @@
 import type { paths } from '@snowego/api-types'
+import { today } from '@internationalized/date'
 
 export interface DateRange {
   from: string
@@ -14,16 +15,11 @@ export interface TrendPoint {
   orders: number
 }
 
-function isoDate(date: Date) {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
+export const REPORT_TIME_ZONE = 'Asia/Jakarta'
 
 export function defaultRange(days = 14): DateRange {
-  const to = new Date()
-  const from = new Date(to)
-  from.setDate(to.getDate() - (days - 1))
-  return { from: isoDate(from), to: isoDate(to) }
+  const to = today(REPORT_TIME_ZONE)
+  return { from: to.subtract({ days: days - 1 }).toString(), to: to.toString() }
 }
 
 type DashboardResponse = paths['/admin/dashboard']['get']['responses'][200]['content']['application/json']
