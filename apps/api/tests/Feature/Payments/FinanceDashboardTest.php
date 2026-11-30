@@ -2,12 +2,25 @@
 
 use App\Models\User;
 use App\Modules\Identity\Sessions\DeviceSessions;
+use App\Modules\Reporting\FinanceReport;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 uses(DatabaseTruncation::class);
+
+it('includes the final partial Jakarta day of a UTC window without including the upper bound', function () {
+    $buyer = User::factory()->create();
+    foreach (['2026-11-30T23:59:59Z', '2026-12-01T00:00:00Z'] as $index => $at) {
+        DB::table('orders')->insert(['number' => "ORD-$index", 'user_id' => $buyer->id,
+            'selling_method' => 'READY_TO_SHIP', 'payment_due_at' => now(), 'created_at' => $at]);
+    }
+    $report = FinanceReport::dashboard('2026-11-30T00:00:00Z', '2026-12-01T00:00:00Z', null);
+    expect(array_column($report['trend'], 'date'))->toBe(['2026-11-30', '2026-12-01'])
+        ->and(array_column($report['trend'], 'orders'))->toBe([0, 1])
+        ->and($report['orders_count'])->toBe(1);
+});
 
 it('separates WIB cash periods from current collectible balances and enforces the finance grant', function () {
     $this->travelTo(now()->parse('2026-12-02 10:00:00+07'));
