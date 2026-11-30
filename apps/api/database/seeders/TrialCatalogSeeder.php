@@ -6,6 +6,7 @@ use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
 use Illuminate\Database\Seeder;
+use App\Modules\Catalog\ProductDirectory;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -58,7 +59,7 @@ final class TrialCatalogSeeder extends Seeder
                     continue;
                 }
                 $product = DB::table('products')->insertGetId(['slug' => $slug, 'name' => $name, 'description' => $description, 'status' => 'PUBLISHED',
-                    'published_at' => now(), 'brand_id' => $this->id('brands', 'slug', $brand), 'tax_class_id' => $this->id('tax_classes', 'code', 'PPN11'),
+                    'published_at' => now(), 'brand_id' => $this->id('brands', 'slug', $brand), 'tax_class_id' => ProductDirectory::activeTaxClasses()->where('code', 'PPN11')->value('id'),
                     'authenticity' => 'OFFICIAL', 'seo_description' => $description]);
                 foreach (['categories' => [$categories, 'category_id'], 'collections' => [$collections, 'collection_id'], 'tags' => [$tags, 'tag_id']] as $table => [$slugs, $fk]) {
                     DB::table("product_$table")->insert(array_map(fn ($s) => ['product_id' => $product, $fk => $this->id($table, 'slug', $s)], $slugs));
