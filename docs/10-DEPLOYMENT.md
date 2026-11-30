@@ -1,6 +1,6 @@
 # Deployment dan operasi
 
-Untuk rilis lewat Dokploy, gunakan [runbook produksi: env, Docker commands, smoke test dan rollback](DEPLOY-DOKPLOY.md). Perintah Compose tanpa `-f` pada contoh lokal di bawah **bukan** perintah deploy produksi.
+Untuk rilis lewat Dokploy, gunakan [runbook produksi: env, Docker commands, smoke test dan rollback](DEPLOY-DOKPLOY.md). Perintah Compose tanpa `-f` pada contoh lokal di bawah **bukan** perintah deploy produksi. Daftar perintah artisan produksi ada di [perintah operasi produksi](PRODUCTION-COMMANDS.md).
 
 ## Environment dan network
 
