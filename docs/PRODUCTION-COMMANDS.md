@@ -1,0 +1,161 @@
+# Perintah operasi produksi
+
+Kumpulan perintah untuk setup, rilis, sinkronisasi data dan pemulihan stack produksi Dokploy. Urutan rilis lengkap, env dan smoke test tetap mengikuti [runbook Dokploy](DEPLOY-DOKPLOY.md).
+
+## Cara image sampai ke produksi
+
+| Tahap | Yang terjadi |
+|---|---|
+| PR dibuka/diperbarui | [Foundation CI](../.github/workflows/ci.yml) menjalankan test, lint, kontrak dan build + scan image. **Tidak ada image yang di-push** dari PR. |
+| Merge ke `master` | [Publish Production Images](../.github/workflows/publish-images.yml) membangun `api`, `admin`, `storefront` dari commit merge dan push ke GHCR dengan dua tag: `ghcr.io/fathaadillah/snowgo2/<app>:master` (bergerak) dan `:<sha commit>` (tetap). Digest tercatat di summary run. Workflow ini berjalan **paralel** dengan Foundation CI pada `master`, tidak menunggunya lulus. |
+| Deploy Dokploy | Dokploy hanya memakai image yang ditulis di `SNOWEGO_API_IMAGE`, `SNOWEGO_ADMIN_IMAGE`, `SNOWEGO_STOREFRONT_IMAGE`. Perintah default Dokploy adalah `compose … up -d --build --remove-orphans`; image baru hanya ditarik bila opsi pull image aktif (`--pull always`). Deploy juga **tidak** menjalankan migrasi atau `PermissionSeeder` karena service `migrate` berada di profil `release`. |
+
+Akibatnya:
+
+- Jika env memakai `@sha256:…` atau `:<sha>`, AutoDeploy setelah merge hanya mengambil ulang file Compose. Container tetap memakai image lama sampai env diganti ke digest/SHA baru.
+- Jika env memakai `:master` tanpa pull, Docker memakai image `:master` yang sudah tersimpan di host. Itu bisa berasal dari merge sebelumnya. Webhook Git juga bisa berjalan sebelum publish image selesai (sekitar 1 menit).
+- Commit image yang sedang berjalan dapat dicek dengan `docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' <image>` di host. Bandingkan dengan SHA merge di GitHub.
+
+Rilis yang disarankan: tunggu **kedua** workflow pada commit merge lulus, isi ketiga variabel image dengan tag `:<sha>` atau digest dari summary Publish, lalu jalankan tahap rilis di [runbook Dokploy](DEPLOY-DOKPLOY.md#4-perintah-docker-dan-urutan-rilis-di-dokploy). Host perlu login pull ke GHCR karena package bersifat privat.
+
+## Cara menjalankan perintah
+
+Pilih salah satu:
+
+- **Dokploy → Docker / Containers → container `api` → Terminal**, lalu jalankan `php artisan …` langsung.
+- **SSH host** dengan helper yang sama seperti runbook Dokploy:
+
+```sh
+dc() { docker compose -p "$PROJECT" --env-file "$RELEASE_ENV" -f "$COMPOSE_FILE_PATH" "$@"; }
+dc exec -T api php artisan migrate:status
+```
+
+Contoh di bawah memakai bentuk `dc exec api php artisan …`. Container `api`, `horizon`, `scheduler` dan `migrate` memakai image dan env yang sama. Jangan jalankan perintah tulis dari dua tempat sekaligus.
+
+## Setup pertama
+
+```sh
+dc --profile release config --quiet
+dc --profile release pull
+dc up -d --wait postgres redis
+dc --profile release run --rm --no-deps migrate
+dc --profile release run --rm --no-deps migrate php artisan db:seed --class=PermissionSeeder --force --no-interaction
+dc up -d --wait
+dc exec api php artisan staff:invite owner@domain-toko --role=super_admin
+```
+
+Lalu, lewat admin atau CLI:
+
+1. Buka email undangan, buat password dan daftarkan TOTP. Tidak ada password bawaan.
+2. Sinkronkan wilayah ([bagian data master](#sinkronisasi-data-master)) minimal untuk kecamatan gudang dan pelanggan.
+3. Di admin, buat gudang, kategori/produk/SKU, rekening tujuan, tarif manual atau master kurir, serta kode alasan aktif per domain (`inventory`, `payments`, `refunds`, dll.).
+4. Undang staf lain dan atur grant di **Administrasi → Role & Izin**.
+
+Migrasi juga mengisi pengaturan operasional bawaan (`OperationalDefaultsSeeder`) tanpa menimpa nilai yang sudah ada.
+
+## Setiap rilis
+
+```sh
+dc --profile release pull
+dc --profile release run --rm --no-deps migrate
+dc --profile release run --rm --no-deps migrate php artisan db:seed --class=PermissionSeeder --force --no-interaction
+dc up -d --wait
+dc exec api php artisan migrate:status
+dc exec api php artisan horizon:status
+dc exec api-nginx wget -qO- http://127.0.0.1:8000/api/v1/internal/readiness
+```
+
+Ambil backup sebelum migrasi. `up -d` dengan digest baru membuat ulang `horizon` dan `scheduler`, sehingga worker memakai kode baru. Jika hanya env yang berubah, buat ulang service terkait: `dc up -d --force-recreate --no-deps api horizon scheduler`.
+
+## Seeder
+
+| Seeder | Produksi | Fungsi |
+|---|---|---|
+| `PermissionSeeder` | **Ya**, setiap rilis | Membuat izin Spatie baru, role `super_admin` dan role bawaan (`admin`, `product_manager`, `inventory_staff`, `order_staff`, `finance`, `customer_service`, `warehouse`, `content_manager`). Grant awal hanya diberikan saat role pertama kali dibuat; grant role lama tidak diubah. |
+| `OperatorToolsPermissionsSeeder` | Sudah termasuk di `PermissionSeeder` | Izin Horizon/Log Viewer. Akses tetap memerlukan flag `OPERATOR_*_ENABLED`. |
+| `OperationalDefaultsSeeder` | Otomatis lewat migrasi | Nilai awal TTL reservasi, hold verifikasi, jendela retur, auto-complete. |
+| `DatabaseSeeder` (`db:seed` tanpa `--class`) | **Ditolak** | Data demo pelanggan; melempar error di produksi. |
+| `StaffDemoUsersSeeder` | **Ditolak** | Akun demo staf, hanya `local`/`testing`. |
+
+Setelah mengubah grant lewat database atau seeder, jalankan `dc exec api php artisan permission:cache-reset`.
+
+## Akun staf
+
+| Kebutuhan | Perintah / langkah |
+|---|---|
+| Super admin baru | `dc exec api php artisan staff:invite email@domain --role=super_admin` |
+| Staf dengan role lain | `dc exec api php artisan staff:invite email@domain --role=finance` (nama role harus ada), atau **Administrasi → Pengguna → Undang** |
+| Undangan kedaluwarsa (1 jam) | Jalankan ulang `staff:invite` dengan email yang sama. Undangan tertunda diterbitkan ulang tanpa mengubah role. |
+| Email tidak sampai | `dc exec api php artisan notifications:status`, cek SMTP dan `horizon:status`. |
+| Ganti role, nonaktifkan, cabut sesi | **Administrasi → Pengguna** oleh staf dengan izin `admin.staff.*` dan sesi MFA. |
+
+`staff:invite` hanya untuk email yang belum menjadi akun aktif. Tidak ada perintah untuk mengatur password atau mematikan MFA dari CLI. Simpan kode pemulihan, dan pastikan selalu ada lebih dari satu super admin aktif.
+
+## Queue, Horizon dan scheduler
+
+| Situasi | Perintah |
+|---|---|
+| Cek status | `dc exec api php artisan horizon:status` · `dc exec api php artisan schedule:list` |
+| Restart worker dengan aman (sesudah ganti env/kode) | `dc exec horizon php artisan horizon:terminate`. Container berhenti setelah job berjalan selesai lalu di-restart Docker. Alternatif: `dc restart horizon scheduler`. |
+| Tahan pemrosesan sementara | `dc exec horizon php artisan horizon:pause`, lanjutkan dengan `horizon:continue` |
+| Lihat job gagal | `dc exec api php artisan queue:failed` |
+| Ulangi job gagal setelah penyebab diperbaiki | `dc exec api php artisan queue:retry <uuid>`. Hindari `queue:retry all` sebelum memeriksa job pembayaran/email. |
+| Hapus satu job gagal yang sudah ditangani | `dc exec api php artisan queue:forget <uuid>` |
+| Uji satu tugas terjadwal | `dc exec api php artisan schedule:test` lalu pilih tugas |
+
+Scheduler hanya satu instance (`schedule:work`). Jangan menambah cron host yang memanggil `schedule:run`.
+
+## Outbox, notifikasi, file dan invoice
+
+Semua perintah ini juga dijalankan scheduler tiap menit. Panggil manual hanya untuk mempercepat setelah gangguan.
+
+| Perintah | Fungsi |
+|---|---|
+| `outbox:relay` | Kirim event outbox yang sudah commit ke queue. |
+| `outbox:reconcile` | Pulihkan delivery yang hilang dari Redis. |
+| `notifications:dispatch` | Antrekan email notifikasi yang jatuh tempo. |
+| `notifications:status [id]` | Jumlah per status, atau detail satu delivery tanpa alamat/isi. |
+| `notifications:reconcile <id> sent\|retry` | Tutup delivery `AMBIGUOUS` setelah cek Message-ID di provider SMTP. |
+| `files:dispatch-scans` | Antrekan scan ClamAV untuk file di quarantine. |
+| `files:prune` | Hapus objek privat tak terpakai >24 jam (harian). |
+| `invoices:dispatch-pdfs` | Antrekan render PDF invoice tertunda. |
+
+Cek backlog outbox: `dc exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*), min(occurred_at) FROM outbox_events WHERE published_at IS NULL"'`. Jangan mengubah status file ke `READY` secara manual.
+
+## Siklus pesanan dan stok
+
+Dijalankan otomatis tiap menit. Panggil manual bila scheduler sempat mati.
+
+| Perintah | Fungsi |
+|---|---|
+| `inventory:expire-holds` | Lepas hold stok RTS yang kedaluwarsa. |
+| `preorders:advance-windows` | Buka/tutup jendela kampanye preorder sesuai jadwal. |
+| `preorders:expire-holds` | Kedaluwarsakan pesanan preorder yang belum dibayar. |
+| `quotations:expire` | Kedaluwarsakan penawaran Request Order. |
+| `orders:reconcile-expired-stock` | Satu kali sesudah upgrade lama: tutup checkout yang stoknya kedaluwarsa sebelum lifecycle order ada. |
+
+## Sinkronisasi data master
+
+| Data | Perintah |
+|---|---|
+| Wilayah (provinsi → kab/kota → kecamatan) | `geography:sync-wilayah --parent=ID`, lalu `--parent=<kode provinsi>` dan `--parent=<kode kab/kota>` |
+| Wilayah seluruh Indonesia | `dc cp ./v2 api:/tmp/wilayah-v2` lalu `geography:sync-wilayah --snapshot=/tmp/wilayah-v2` |
+| Kurir API.co.id (perlu `API_CO_ID_KEY`) | `shipping:sync-master couriers` |
+| Master wilayah API.co.id | `shipping:sync-master provinces` · `shipping:sync-master cities <kode provinsi>` · `shipping:sync-master districts <kode kota>` |
+| Nama provider berbeda dari wilayah lokal | `shipping:sync-master districts 3174 --bind=317405:31.74.05` hanya setelah memastikan identitas wilayah |
+
+Semua sinkronisasi idempoten, tidak menghapus data lokal dan tidak mengubah flag aktif. Detail: [wilayah](10-DEPLOYMENT.md#sinkronisasi-wilayah-indonesia) · [ongkir](10-DEPLOYMENT.md#mengaktifkan-ongkir-apicoid).
+
+## Diagnosis cepat
+
+| Gejala | Perintah pertama |
+|---|---|
+| Halaman 502/5xx | `dc ps -a` · `dc logs --tail=100 api api-nginx edge` |
+| Readiness 503 | `dc exec api-nginx wget -qO- http://127.0.0.1:8000/api/v1/internal/readiness` lalu cek DB, Redis, S3 `.readiness` |
+| Fitur baru 403 untuk semua staf | Jalankan `PermissionSeeder`, `permission:cache-reset`, lalu beri izin baru lewat Role & Izin |
+| Error setelah ganti env | `dc exec api php artisan optimize:clear` lalu buat ulang `api horizon scheduler` |
+| Migrasi belum diterapkan | `dc exec api php artisan migrate:status` |
+
+## Jangan dijalankan di produksi
+
+`migrate:fresh`, `migrate:rollback`, `db:wipe`, `db:seed` tanpa `--class`, `make fresh`/`make seed`, `down -v`, `queue:flush`, `horizon:clear`, serta `php artisan down` sebagai pengganti maintenance di ingress (mode maintenance tidak dibagi antar container).
