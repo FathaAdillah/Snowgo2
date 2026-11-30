@@ -4,11 +4,15 @@ namespace Database\Seeders;
 
 final class ReportPermissionsSeeder extends FeaturePermissions
 {
-    protected const ACTIONS = ['reporting.transaction.view'];
+    protected const ACTIONS = ['reporting.transaction.view', 'reporting.finance.view'];
 
     /** @return list<string> */
     public static function initialGrants(string $role): array
     {
-        return in_array($role, ['finance', 'admin'], true) ? self::ACTIONS : [];
+        return match ($role) {
+            'finance' => self::ACTIONS,
+            'admin' => ['reporting.transaction.view'],
+            default => [],
+        };
     }
 }

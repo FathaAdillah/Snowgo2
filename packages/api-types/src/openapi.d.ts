@@ -677,6 +677,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/finance-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reporting.finance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/invoices": {
         parameters: {
             query?: never;
@@ -7173,19 +7189,19 @@ export interface operations {
                             by_method: {
                                 method: string;
                                 orders_count: number;
-                                paid_amount: number;
+                                paid_amount: number | null;
                             }[];
                             low_stock_count: number;
-                            net_amount: number;
+                            net_amount: number | null;
                             open_refunds: number;
                             open_returns: number;
                             orders_count: number;
-                            paid_amount: number;
+                            paid_amount: number | null;
                             pending_payments: number;
-                            refund_amount: number;
+                            refund_amount: number | null;
                             shipment_failures: number;
                             trend: {
-                                amount: number;
+                                amount: number | null;
                                 date: string;
                                 orders: number;
                             }[];
@@ -7496,6 +7512,62 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+        };
+    };
+    "reporting.finance": {
+        parameters: {
+            query?: {
+                from?: string;
+                interval?: "day" | "month";
+                method?: "ready_stock" | "preorder" | "request_order";
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            by_method: {
+                                method: string;
+                                net_amount: number;
+                                paid_amount: number;
+                                refund_amount: number;
+                            }[];
+                            net_amount: number;
+                            paid_amount: number;
+                            receivables: {
+                                as_of: string;
+                                overdue_amount: number;
+                                upcoming_amount: number;
+                            };
+                            refund_amount: number;
+                            trend: {
+                                net_amount: number;
+                                paid_amount: number;
+                                period: string;
+                                refund_amount: number;
+                            }[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "invoices.staff.index": {
