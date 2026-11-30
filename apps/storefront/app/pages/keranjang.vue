@@ -257,3 +257,14 @@ async function checkout() {
     <NuxtLink to="/shop">Lanjut belanja →</NuxtLink>
   </section>
 </template>
+
+<style scoped>
+.stack, :deep(label:has(select)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:deep(select) {
+  width: 100%;
+  min-width: 0;
+}
+</style>
