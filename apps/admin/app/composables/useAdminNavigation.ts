@@ -50,9 +50,10 @@ export const adminNavigation: NavEntry[] = [
   },
   {
     type: 'group',
-    label: 'Finance',
+    label: 'Keuangan',
     icon: 'i-lucide-wallet',
     children: [
+      { label: 'Dashboard Keuangan', icon: 'i-lucide-chart-line', to: '/finance/dashboard', permission: 'reporting.finance.view' },
       { label: 'Pembayaran', icon: 'i-lucide-credit-card', to: '/finance/payments', permission: 'payments.payment.view' },
       { label: 'Rekonsiliasi', icon: 'i-lucide-clipboard-check', to: '/finance/reconciliations', permission: 'payments.reconciliation.view' },
       { label: 'Refund', icon: 'i-lucide-hand-coins', to: '/finance/refunds', permission: 'refunds.refund.view' },

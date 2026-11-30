@@ -81,6 +81,8 @@ Ambil backup sebelum migrasi. `up -d` dengan digest baru membuat ulang `horizon`
 
 Setelah mengubah grant lewat database atau seeder, jalankan `dc exec api php artisan permission:cache-reset`.
 
+Saat upgrade TASK-044, aktifkan `reporting.finance.view` lewat **Administrasi → Role & Izin** untuk role Finance lama yang disetujui. `PermissionSeeder` mendaftarkan izin tanpa menimpa grant lama. Izin dashboard operasional saja tetap menampilkan volume pesanan dan antrean, tetapi tidak menampilkan nominal.
+
 ## Data uji coba (staging)
 
 `TrialDataSeeder` mengisi database staging dengan data yang cukup untuk mencoba checkout RTS dan preorder:

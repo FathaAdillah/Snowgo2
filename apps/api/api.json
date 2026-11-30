@@ -34756,7 +34756,10 @@
                                                                 "type": "integer"
                                                             },
                                                             "paid_amount": {
-                                                                "type": "integer"
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -34767,13 +34770,22 @@
                                                     }
                                                 },
                                                 "paid_amount": {
-                                                    "type": "integer"
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "refund_amount": {
-                                                    "type": "integer"
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "net_amount": {
-                                                    "type": "integer"
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "pending_payments": {
                                                     "type": "integer"
@@ -34802,7 +34814,10 @@
                                                                 "type": "integer"
                                                             },
                                                             "amount": {
-                                                                "type": "integer"
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
@@ -34825,6 +34840,195 @@
                                                 "open_refunds",
                                                 "low_stock_count",
                                                 "trend"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/finance-dashboard": {
+            "get": {
+                "operationId": "reporting.finance",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "method",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "ready_stock",
+                                "preorder",
+                                "request_order"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "interval",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "day",
+                                "month"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "paid_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "refund_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "net_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "by_method": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "method": {
+                                                                "type": "string"
+                                                            },
+                                                            "paid_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "refund_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "net_amount": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "method",
+                                                            "paid_amount",
+                                                            "refund_amount",
+                                                            "net_amount"
+                                                        ]
+                                                    }
+                                                },
+                                                "trend": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "period": {
+                                                                "type": "string"
+                                                            },
+                                                            "paid_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "refund_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "net_amount": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "period",
+                                                            "paid_amount",
+                                                            "refund_amount",
+                                                            "net_amount"
+                                                        ]
+                                                    }
+                                                },
+                                                "receivables": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "as_of": {
+                                                            "type": "string"
+                                                        },
+                                                        "upcoming_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "overdue_amount": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "as_of",
+                                                        "upcoming_amount",
+                                                        "overdue_amount"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "paid_amount",
+                                                "refund_amount",
+                                                "net_amount",
+                                                "by_method",
+                                                "trend",
+                                                "receivables"
                                             ]
                                         },
                                         "meta": {

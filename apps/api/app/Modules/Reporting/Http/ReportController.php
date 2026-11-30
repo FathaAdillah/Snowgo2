@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reporting\Http;
 
+use App\Modules\Reporting\FinanceDashboard;
 use App\Modules\Reporting\FinanceReport;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiResponse;
@@ -15,9 +16,13 @@ final class ReportController
 {
     public const FILTERS = ['method' => 'sometimes|required|string|in:ready_stock,preorder,request_order'];
 
-    private const DASHBOARD = 'array{orders_count:int,by_method:list<array{method:string,orders_count:int,paid_amount:int}>,paid_amount:int,refund_amount:int,net_amount:int,pending_payments:int,shipment_failures:int,open_returns:int,open_refunds:int,low_stock_count:int,trend:list<array{date:string,orders:int,amount:int}>}';
+    private const DASHBOARD = 'array{orders_count:int,by_method:list<array{method:string,orders_count:int,paid_amount:int|null}>,paid_amount:int|null,refund_amount:int|null,net_amount:int|null,pending_payments:int,shipment_failures:int,open_returns:int,open_refunds:int,low_stock_count:int,trend:list<array{date:string,orders:int,amount:int|null}>}';
 
     private const TRANSACTION = 'array{reference:string,order_numbers:list<string>,status:string,occurred_at:string,kind:string,order_number:string,invoice_number:string,payment_number:string,refund_number:string|null,method:string,posted_at:string,amount:int}';
+
+    private const AMOUNTS = 'paid_amount:int,refund_amount:int,net_amount:int';
+
+    private const FINANCE = 'array{'.self::AMOUNTS.',by_method:list<array{method:string,'.self::AMOUNTS.'}>,trend:list<array{period:string,'.self::AMOUNTS.'}>,receivables:array{as_of:string,upcoming_amount:int,overdue_amount:int}}';
 
     /** @param array<string,mixed> $d
      * @return array{string,string,?string} */
@@ -38,7 +43,18 @@ final class ReportController
         $d = $request->validate([...self::FILTERS, 'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d']);
         ApiInput::fields($request, $d);
 
-        return ApiResponse::success(FinanceReport::dashboard(...$this->range($d)));
+        return ApiResponse::success(FinanceReport::dashboard(...$this->range($d), includeAmounts: $request->user()->can('reporting.finance.view')));
+    }
+
+    #[Response(200, type: 'array{success:bool,message:string,data:'.self::FINANCE.',meta:array{request_id:string}}')]
+    public function finance(Request $request): JsonResponse
+    {
+        $d = $request->validate([...self::FILTERS, 'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d',
+            'interval' => 'sometimes|required|string|in:day,month']);
+        ApiInput::fields($request, $d);
+        [$from, $until, $method] = $this->range($d);
+
+        return ApiResponse::success(FinanceDashboard::summary($from, $until, $method, $d['interval'] ?? 'day'));
     }
 
     #[Response(200, type: 'array{success:bool,message:string,data:list<'.self::TRANSACTION.'>,meta:array{request_id:string,page:int,per_page:int,last_page:int,total:int}}')]
