@@ -67,6 +67,12 @@ Untuk merge: Pint, Larastan, web lint/typecheck dan unit, feature/API/PostgreSQL
 
 **TASK-016 / TC-RTS-001, TC-CHK-002** · `php artisan test --filter=CheckoutTest` pada PostgreSQL testing. Dua pembeli, dua koneksi dan satu unit terakhir: satu order menunggu pembayaran, satu invoice, satu reservasi aktif; pihak lain mendapat `409 OUT_OF_STOCK` dan keranjangnya tetap aktif. Uji rollback juga mencakup kegagalan konversi cart sesudah konsumsi quote: pilihan kirim tetap bisa dipakai saat retry. Mengubah master kurir, layanan atau tarif tidak mengubah detail kirim historis.
 
+## Verifikasi TASK-036
+
+- `AdminPermissionsTest` membuat sesi staf yang aktif tanpa grant, lalu memverifikasi penolakan di setiap rute bisnis admin, termasuk perubahan profil. `ApiCachePolicyTest` dan `OperatorSafeLogTest` memeriksa penyimpanan respons API serta sanitasi log pada kedua pengaturan Log Viewer.
+- Jalankan suite `StoredFilesTest`, `GoogleIdentityTest`, dan `StaffLoginTest` pada stack uji untuk memeriksa karantina, MinIO, OAuth, dan step-up.
+- Di browser desktop dan ponsel, jalankan checkout dengan keyboard dari alamat hingga konfirmasi. Periksa fokus saat menghitung ulang ongkir, error terhubung ke field, dan fokus setelah order dibuat. Periksa pula urutan fokus dan Escape pada dialog admin, serta WCAG 2.2 AA dengan axe dan pemeriksaan kontras manual.
+
 ## Regression: production operator tools
 
 TC-ADM-001 / TC-SEC-001 / TC-SEC-002: uji kedua feature flag secara independen, guest, staf biasa dengan explicit grant, superadmin dengan MFA, sesi dicabut/kedaluwarsa, host storefront, OmniDB, mutasi/unduh, penolakan detail payload Horizon, cache-control dan sanitization file log. Jalankan smoke staging lewat HTTPS/Cloudflare Access dan pastikan asset UI tersedia; jangan gunakan data pelanggan nyata.

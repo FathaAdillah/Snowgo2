@@ -1,6 +1,8 @@
 <?php
 
 use App\Support\Logging\OperatorSafeLog;
+use App\Support\Logging\ProductionLog;
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -61,8 +63,17 @@ return [
 
         'production' => [
             'driver' => 'stack',
-            'channels' => env('OPERATOR_LOG_VIEWER_ENABLED', false) === true ? ['stderr', 'operator_daily'] : ['stderr'],
+            'channels' => env('OPERATOR_LOG_VIEWER_ENABLED', false) === true ? ['production_stderr', 'operator_daily'] : ['production_stderr'],
             'ignore_exceptions' => false,
+        ],
+
+        'production_stderr' => [
+            'driver' => 'monolog',
+            'level' => env('LOG_LEVEL', 'info'),
+            'handler' => StreamHandler::class,
+            'handler_with' => ['stream' => 'php://stderr'],
+            'formatter' => JsonFormatter::class,
+            'processors' => [ProductionLog::class],
         ],
 
         'operator_daily' => [
