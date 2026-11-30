@@ -6,10 +6,10 @@ Sumber status pengerjaan development. Setiap epic di bawah memiliki feature PRD,
 
 | Status | Jumlah task | Cakupan |
 |---|---:|---|
-| `DONE` | 36 | TASK-001–036. [Review teknis keamanan dan aksesibilitas MVP](09-TESTING-STRATEGY.md#verifikasi-task-036) selesai. |
+| `DONE` | 37 | TASK-001–036 dan TASK-044. Dashboard keuangan didahulukan untuk trial; bukan signoff go-live. |
 | `TESTING` | 1 | TASK-037: [baseline lokal](09-TESTING-STRATEGY.md#baseline-lokal-task-037) tersedia; kapasitas staging belum terukur. |
 | `BLOCKED` | 3 | TASK-000 menunggu keputusan kebijakan; verifikasi staging TASK-038 dilewati untuk iterasi ini karena tidak ada host QA terpisah; TASK-039 menunggu gate teknis dan signoff pemilik operasi. |
-| `NOT_STARTED` | 6 | TASK-040–045 adalah Phase 2 sesudah TASK-039, termasuk [dashboard keuangan dan laba rugi](https://github.com/FathaAdillah/Snowgo2/pull/53). |
+| `NOT_STARTED` | 5 | TASK-040–043 dan TASK-045, termasuk laporan laba rugi. |
 
 **Dokumentasi TASK-034:** [Panduan operasional Ready Stock, Open Preorder dan Request Order](PANDUAN-OPERASIONAL-PEMBELIAN.md) tersedia melalui [PR #54](https://github.com/FathaAdillah/Snowgo2/pull/54). Pemeriksaan WCAG dan kontras menyeluruh untuk rilis tercakup di TASK-036.
 
@@ -84,7 +84,7 @@ Dependensi task mengatur jalur kritis. E05–E08 menggunakan kontrak dan test do
 | TASK-041 | ☐ | E17 | EXT / FR-EXT-001 | Payment gateway | Sandbox webhook, adapter, settlement dan refund port | TASK-039 | P2 | NOT_STARTED | 0% | Payments | Inbox dan capture dedup, manual path tetap tersedia | TC-EXT-001, TC-PAY-001 | ADR, API, Security |
 | TASK-042 | ☐ | E17 | EXT / FR-EXT-001 | Shipping provider dan Shopee | Lanjutan setelah tarif API.co.id (TASK-025): tracking provider, polling/429 dan marketplace delivery confirmation | TASK-039 | P2 | NOT_STARTED | 0% | Shipping | Provider failure fallback manual, status normalized dan dedup | TC-SHP-002, TC-EXT-001 | ADR, API, Flows |
 | TASK-043 | ☐ | E17 | EXT / FR-EXT-001 | Guest cart, stock transfer dan laporan | Cart merge versioned, paired movements, agregasi lanjutan | TASK-039 | P2 | NOT_STARTED | 0% | Commerce | Deterministic cart merge, stock invariant dan report access | TC-EXT-001, TC-INV-001, TC-RPT-001 | PRD, Schema, Admin |
-| TASK-044 | ☐ | E17 | RPT / FR-RPT-002 | Dashboard Keuangan: penerimaan dan piutang | Grafik harian/bulanan penerimaan terverifikasi, refund selesai dan selisihnya; rincian Siap Kirim, Preorder dan Request Order; piutang per jatuh tempo | TASK-039, TASK-029, TASK-027 | P1 | NOT_STARTED | 0% | Finance/Backend/Admin | Total cocok dengan transaksi; invoice void/pengganti tidak dihitung ganda; DP disebut penerimaan, bukan laba. Seeder izin lihat khusus keuangan; API dan sidebar Keuangan → Dashboard Keuangan mengikuti izin | TC-RPT-002, TC-ADM-001 | PRD, API, Admin |
+| TASK-044 | ☑ | E17 | RPT / FR-RPT-002 | Dashboard Keuangan: penerimaan dan piutang | Grafik harian/bulanan penerimaan terverifikasi, refund selesai dan selisihnya; rincian Siap Kirim, Preorder dan Request Order; piutang per jatuh tempo | TASK-029, TASK-027; trial sebelum TASK-039 | P1 | DONE | 100% | Finance/Backend/Admin | Total cocok dengan transaksi; invoice void/pengganti tidak dihitung ganda; DP disebut penerimaan, bukan laba. Seeder izin lihat khusus keuangan; API dan sidebar Keuangan → Dashboard Keuangan mengikuti izin | TC-RPT-002, TC-ADM-001 | PRD, API, Admin |
 | TASK-045 | ☐ | E17 | RPT / FR-RPT-003 | Laba rugi: HPP dan biaya operasional | Sepakati saat pengakuan pendapatan dan metode HPP dengan Finance; catat modal per barang/batch, biaya per periode dan koreksi teraudit; tampilkan tren laba kotor dan operasional | TASK-044, TASK-018, TASK-028 | P1 | NOT_STARTED | 0% | Finance/Backend/Admin | DP sebelum pendapatan diakui tidak menambah laba; HPP yang belum diisi menandai periode belum lengkap, bukan biaya nol. Seeder izin terpisah per aksi untuk melihat laporan dan mengelola biaya; API dan kontrol UI mengikuti izin | TC-RPT-003, TC-ADM-001 | PRD, Schema, API, Admin |
 
 ## Status, kemajuan, dan Definition of Done

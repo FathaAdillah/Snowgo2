@@ -9,12 +9,13 @@ const pad = { top: 16, right: 44, bottom: 28, left: 64 }
 const plotW = width - pad.left - pad.right
 const plotH = height - pad.top - pad.bottom
 
-const maxAmount = computed(() => Math.max(...props.points.map(p => p.amount), 1))
+const showAmounts = computed(() => props.points.some(p => p.amount !== null))
+const maxAmount = computed(() => Math.max(...props.points.map(p => p.amount ?? 0), 1))
 const maxOrders = computed(() => Math.max(...props.points.map(p => p.orders), 1))
 const step = computed(() => plotW / Math.max(props.points.length, 1))
 
 const x = (index: number) => pad.left + step.value * index + step.value / 2
-const yAmount = (value: number) => pad.top + plotH - (value / maxAmount.value) * plotH
+const yAmount = (value: number | null) => pad.top + plotH - ((value ?? 0) / maxAmount.value) * plotH
 
 const linePath = computed(() => props.points.map((point, index) => {
   const px = x(index)
@@ -93,6 +94,7 @@ const hovered = ref<number | null>(null)
           stroke-dasharray="4 4"
         />
         <text
+          v-if="showAmounts"
           :x="pad.left - 8"
           :y="tick.y + 4"
           text-anchor="end"
@@ -118,10 +120,12 @@ const hovered = ref<number | null>(null)
       />
 
       <path
+        v-if="showAmounts"
         :d="areaPath"
         fill="url(#trend-fill)"
       />
       <path
+        v-if="showAmounts"
         :d="linePath"
         fill="none"
         stroke="var(--ui-primary)"
@@ -151,7 +155,7 @@ const hovered = ref<number | null>(null)
       </template>
 
       <circle
-        v-if="hovered !== null && points[hovered]"
+        v-if="showAmounts && hovered !== null && points[hovered]"
         :cx="x(hovered)"
         :cy="yAmount(points[hovered]!.amount)"
         r="5"
@@ -168,8 +172,11 @@ const hovered = ref<number | null>(null)
       <p class="font-semibold text-highlighted">
         {{ dayLabel.format(new Date(`${points[hovered]!.date}T00:00:00`)) }}
       </p>
-      <p class="text-muted">
-        Penjualan: {{ formatRupiah(points[hovered]!.amount) }}
+      <p
+        v-if="points[hovered]!.amount !== null"
+        class="text-muted"
+      >
+        Penerimaan: {{ formatRupiah(points[hovered]!.amount!) }}
       </p>
       <p class="text-muted">
         Pesanan: {{ points[hovered]!.orders }}

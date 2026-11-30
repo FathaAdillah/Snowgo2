@@ -169,6 +169,8 @@ async function render(path, grants, fixture = {}, props = {}) {
   const component = await load(`${path}.vue`)
   const app = createSSRApp({ ...component, setup: (p, ctx) => (state = component.setup(p, ctx)) }, props)
   for (const [name, value] of Object.entries(components)) app.component(name, value)
+  app.component('DashboardDateRangePicker', () => h('span'))
+  app.component('DashboardFinanceTrend', () => h('svg'))
   app.component('UTooltip', (_, { attrs, slots }) => h('span', { 'data-tooltip': attrs.text }, slots.default()))
   for (const name of ['UCard', 'UFormField', 'UBadge', 'UInput', 'USelect', 'USelectMenu', 'UCheckbox', 'UTextarea', 'ConfirmAdminAction', 'ShippingMasterTable', 'ProcurementCreate', 'CaseEvidence', 'CaseCreate']) {
     app.component(name, (_, { attrs, slots }) => h('div', [attrs.label, slots.header?.(), slots.default?.()]))
@@ -195,6 +197,26 @@ async function render(path, grants, fixture = {}, props = {}) {
   const html = await renderToString(app)
   return { html, buttons, requests, state, pager, retry, meta }
 }
+
+test('finance page and menu require the same dedicated grant; filters and cash/aging totals stay distinct', async () => {
+  const url = '/finance/dashboard'
+  const permission = 'reporting.finance.view'
+  const link = adminNavigation.flatMap(e => e.children ?? []).find(e => e.to === url)
+  assert.equal(link.permission, permission)
+  assert.equal(hasPageAccess(link.permission, p => p === 'reporting.dashboard.view'), false)
+  const row = { paid_amount: 15000, refund_amount: 5000, net_amount: 10000 }
+  const { html, state, requests, meta } = await render(`pages${url}`, [permission], { rows: { ...row,
+    trend: [{ period: '2026-11-01', ...row }], by_method: [{ method: 'preorder', ...row }],
+    receivables: { as_of: '2026-11-30T01:00:00Z', upcoming_amount: 8000, overdue_amount: 6000 } } })
+  assert.equal(meta.permission, permission)
+  assert.equal(requests[0].url, '/api/v1/admin/finance-dashboard')
+  assert.equal(requests[0].query.value.method, undefined)
+  state.method.value = 'preorder'
+  state.interval.value = 'month'
+  assert.equal(requests[0].query.value.method, 'preorder')
+  assert.equal(requests[0].query.value.interval, 'month')
+  for (const expected of ['15.000', '5.000', '10.000', '8.000', '6.000', 'Preorder', '2026-11-01', 'bukan laba']) assert.ok(html.includes(expected))
+})
 
 test('inventory navigation matches page permissions and only offers implemented destinations', async () => {
   const entries = adminNavigation.find(entry => entry.label === 'Inventori').children

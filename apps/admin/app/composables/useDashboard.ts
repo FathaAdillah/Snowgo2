@@ -10,7 +10,7 @@ export const MAX_RANGE_DAYS = 92
 
 export interface TrendPoint {
   date: string
-  amount: number
+  amount: number | null
   orders: number
 }
 

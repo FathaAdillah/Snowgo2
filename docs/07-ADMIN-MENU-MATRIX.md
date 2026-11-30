@@ -8,6 +8,7 @@ Sidebar muncul saat staff memiliki permission baca untuk submenu. Tombol, route 
 |---|---|---|---|---|---|---|---|---|---|
 | Reporting | Dashboard | Overview dan antrean | Penjualan, revenue, RTS/PO/RO, pending payment, shipping, refund, return, low stock | Super Admin, Admin, Product Manager, Inventory Staff, Order Staff, Finance, Customer Service, Warehouse, Content Manager | reporting.dashboard.view | API-RPT-001 | orders, payments, refunds, shipments, inventory_levels | P1 | MVP |
 | Reporting | Finance | Transaction reports | Rekonsiliasi capture, invoice dan refund | Super Admin, Admin, Finance | reporting.transaction.view | API-RPT-002 | payments, refund_transactions, invoices | P1 | MVP |
+| Reporting | Keuangan | Dashboard Keuangan | Penerimaan dan piutang; bukan laba | Super Admin, Finance | reporting.finance.view | API-RPT-003 | payment_allocations, refund_transactions, invoices | P1 | Trial |
 | Orders | Commerce | Orders dan RTS | Cara beli, packing, cancellation, completion dan persetujuan biaya | Super Admin, Admin, Order Staff, Customer Service, Warehouse | orders.order.view, orders.order.manage, orders.order.cancel, orders.order.complete, orders.packing.manage | API-ORD-006, API-ORD-007, API-ORD-008, API-ORD-009, API-ORD-010 | orders, order_items, order_addresses, status_histories, order_charge_consents, shipping_quotes, shipments | P0 | MVP |
 | Preorders | Commerce | Kampanye PO, kuota dan ETA | Window, kapasitas, jadwal, allocation | Super Admin, Admin, Product Manager, Order Staff, Customer Service | preorders.campaign.view, preorders.campaign.manage | API-PRE-003, API-PRE-004, API-PRE-005, API-PRE-006, API-PRE-007 | preorder_campaigns, preorder_campaign_variants, preorder_allocations | P0 | MVP |
 | Procurement | Commerce | Batch PO dan request | Pengadaan, ETA, receipt dan supplier failure | Super Admin, Admin, Order Staff, Warehouse | procurement.batch.view, procurement.batch.manage | API-PRC-001, API-PRC-002, API-PRC-003, API-PRC-004, API-PRC-005, API-PRC-006 | procurement_batches, procurement_batch_items, procurement_stage_events, order_items, preorder_allocations | P0 | MVP |
@@ -124,6 +125,7 @@ Sidebar muncul saat staff memiliki permission baca untuk submenu. Tombol, route 
 | refunds.refund.review | Admin, Finance |
 | refunds.refund.view | Admin, Finance, Customer Service |
 | reporting.dashboard.view | Admin, Product Manager, Inventory Staff, Order Staff, Finance, Customer Service, Warehouse, Content Manager |
+| reporting.finance.view | Finance |
 | reporting.transaction.view | Admin, Finance |
 | request_orders.quotation.manage | Admin, Order Staff |
 | request_orders.quotation.view | Admin, Order Staff, Customer Service; diperlukan bersama request.view untuk membaca penawaran |
