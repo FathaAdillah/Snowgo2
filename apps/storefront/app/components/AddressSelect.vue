@@ -45,6 +45,19 @@ watch(data, (rows) => {
         </button>
       </div>
     </StoreResult>
-    <NuxtLink to="/akun/alamat">Kelola alamat</NuxtLink>
+    <NuxtLink
+      class="address-manage-link"
+      to="/akun/alamat"
+    >Kelola alamat</NuxtLink>
   </div>
 </template>
+
+<style scoped>
+.address-manage-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 4px;
+  text-decoration: underline;
+}
+</style>
