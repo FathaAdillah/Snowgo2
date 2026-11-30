@@ -12,7 +12,7 @@ uses(DatabaseTruncation::class);
 it('keeps both directory and detail routes scoped to the corresponding view grant', function () {
     $this->seed(PermissionSeeder::class);
     $promo = fn ($name) => DB::table('promotions')->insertGetId(['name' => $name, 'kind' => 'FIXED', 'fixed_amount' => 15000,
-        'starts_at' => now(), 'ends_at' => now()->addDay(), 'active' => true]);
+        'starts_at' => '2026-11-30 00:00:00.123456+07', 'ends_at' => '2026-12-01 00:00:00+07', 'active' => true]);
     $id = $promo('Hemat 10%');
     $promo('Hemat biasa');
     $coupon = fn ($code, $active) => DB::table('coupons')->insertGetId(['code' => $code, 'active' => $active, 'promotion_id' => $id, 'quota' => 8, 'per_user_limit' => 2]);
@@ -26,8 +26,10 @@ it('keeps both directory and detail routes scoped to the corresponding view gran
     ]);
     $url = '/api/v1/admin';
     $user->givePermissionTo('promotions.promotion.view');
-    $this->getJson("$url/promotions?q=%25")->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $id);
-    $this->getJson("$url/promotions/$id")->assertOk()->assertJsonPath('data.fixed_amount', 15000)->assertJsonMissingPath('data.rule');
+    $this->getJson("$url/promotions?q=%25")->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $id)
+        ->assertJsonPath('data.0.starts_at', '2026-11-29T17:00:00.123456Z');
+    $this->getJson("$url/promotions/$id")->assertOk()->assertJsonPath('data.fixed_amount', 15000)->assertJsonMissingPath('data.rule')
+        ->assertJsonPath('data.ends_at', '2026-11-30T17:00:00.000000Z');
     $this->getJson("$url/coupons")->assertForbidden();
     $this->getJson("$url/coupons/$first")->assertForbidden();
     $user->syncPermissions(['promotions.coupon.view']);

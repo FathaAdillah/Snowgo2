@@ -23,7 +23,11 @@ final class PromotionDirectoryController
     private function promotions(): Builder
     {
         return DB::table('promotions')->select('id', 'name', 'kind', 'fixed_amount', 'percent_bps', 'min_spend_amount',
-            'max_discount_amount', 'priority', 'starts_at', 'ends_at', 'active', 'automatic');
+            'max_discount_amount', 'priority', 'active', 'automatic')
+            ->selectRaw(<<<'SQL'
+                to_char(starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as starts_at,
+                to_char(ends_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as ends_at
+                SQL);
     }
 
     private function coupons(): Builder
