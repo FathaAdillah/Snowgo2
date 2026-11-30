@@ -153,7 +153,6 @@ async function checkout() {
               Simpan
             </button>
             <button
-              ref="initialQuoteButton"
               type="button"
               class="subtle"
               :disabled="busy"
@@ -169,6 +168,7 @@ async function checkout() {
           <AddressSelect v-model="address" />
           <div v-if="!shippingOptions.length">
             <button
+              ref="initialQuoteButton"
               type="button"
               :aria-disabled="busy || !address"
               @click="quote"
@@ -178,8 +178,8 @@ async function checkout() {
           </div>
           <template v-if="shippingOptions.length">
             <label>Pilih pengiriman<select
-              v-model="shipping"
               ref="shippingSelect"
+              v-model="shipping"
               aria-describedby="shipping-hint"
             >
               <option value="">Pilih layanan</option>
