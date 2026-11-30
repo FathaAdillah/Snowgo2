@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Catalog\ProductDirectory;
 use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
 use Illuminate\Database\Seeder;
-use App\Modules\Catalog\ProductDirectory;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 

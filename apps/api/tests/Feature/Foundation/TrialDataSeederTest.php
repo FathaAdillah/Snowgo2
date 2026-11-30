@@ -15,13 +15,15 @@ it('refuses trial data in production unless explicitly allowed', function () use
     config(['app.allow_trial_seed' => false]);
 
     expect(fn () => $seed()->run())->toThrow(RuntimeException::class, 'ALLOW_TRIAL_SEED');
-    expect(DB::table('products')->count())->toBe(0);
+    expect(DB::table('products')->count())->toBe(0)
+        ->and(DB::table('roles')->count())->toBe(0);
 });
 
 it('seeds master data and a sellable catalog without duplicating rows', function () use ($seed) {
     config(['app.allow_trial_seed' => true]);
     $seed()->assertSuccessful();
     DB::table('products')->where('slug', 'tote-bag-snowgo')->update(['name' => 'Operator name']);
+    DB::table('products')->where('slug', 'lumi-photocard-set')->update(['slug' => 'operator-photocard']);
     $seed()->assertSuccessful();
 
     expect(DB::table('products')->count())->toBe(count(TrialCatalogSeeder::PRODUCTS))
@@ -40,4 +42,12 @@ it('seeds master data and a sellable catalog without duplicating rows', function
     $this->getJson('/api/v1/products?method=RTS&per_page=50')->assertOk()->assertJsonCount(6, 'data');
     $this->getJson('/api/v1/products?method=PO&per_page=50')->assertOk()->assertJsonCount(2, 'data');
     $this->getJson('/api/v1/products/kaos-snowgo-logo')->assertOk();
+});
+
+it('leaves trial products untaxed when PPN11 is archived', function () use ($seed) {
+    config(['app.allow_trial_seed' => true]);
+    DB::table('tax_classes')->insert(['code' => 'PPN11', 'name' => 'PPN 11%', 'rate_bps' => 1100, 'active' => false]);
+    $seed()->assertSuccessful();
+
+    expect(DB::table('products')->whereNotNull('tax_class_id')->count())->toBe(0);
 });
