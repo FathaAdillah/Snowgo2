@@ -30,6 +30,7 @@ it('keeps both directory and detail routes scoped to the corresponding view gran
         ->assertJsonPath('data.0.starts_at', '2026-11-29T17:00:00.123456Z');
     $this->getJson("$url/promotions/$id")->assertOk()->assertJsonPath('data.fixed_amount', 15000)->assertJsonMissingPath('data.rule')
         ->assertJsonPath('data.ends_at', '2026-11-30T17:00:00.000000Z');
+    $this->getJson("$url/promotions/999999")->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
     $this->getJson("$url/coupons")->assertForbidden();
     $this->getJson("$url/coupons/$first")->assertForbidden();
     $user->syncPermissions(['promotions.coupon.view']);
@@ -39,7 +40,7 @@ it('keeps both directory and detail routes scoped to the corresponding view gran
     $this->getJson("$url/coupons?per_page=1&page=2")->assertOk()->assertJsonPath('data.0.id', $first)->assertJsonPath('meta.last_page', 2);
     $this->getJson("$url/coupons/$first")->assertOk()->assertJsonPath('data.per_user_limit', 2)->assertJsonPath('data.held_qty', 0)
         ->assertJsonPath('data.used_qty', 0)->assertHeader('Cache-Control', 'no-store, private');
-    $this->getJson("$url/coupons/999999")->assertNotFound();
+    $this->getJson("$url/coupons/999999")->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
     $this->getJson("$url/coupons?active=all")->assertUnprocessable();
     $this->getJson("$url/coupons?user_id=1")->assertUnprocessable();
     $this->getJson("$url/coupons?per_page=101")->assertUnprocessable();

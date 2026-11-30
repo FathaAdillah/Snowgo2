@@ -42,6 +42,7 @@ final class PromotionDirectoryController
     }
 
     #[Response(200, type: 'array{success:bool,message:string,data:'.self::PROMOTION.',meta:array{request_id:string}}')]
+    #[Response(404, 'Promotion not found', type: ApiResponse::ERROR_SCHEMA)]
     public function promotion(int $id): JsonResponse
     {
         return $this->one($this->promotions(), $id);
@@ -54,6 +55,7 @@ final class PromotionDirectoryController
     }
 
     #[Response(200, type: 'array{success:bool,message:string,data:'.self::COUPON.',meta:array{request_id:string}}')]
+    #[Response(404, 'Coupon not found', type: ApiResponse::ERROR_SCHEMA)]
     public function coupon(int $id): JsonResponse
     {
         return $this->one($this->coupons(), $id);
