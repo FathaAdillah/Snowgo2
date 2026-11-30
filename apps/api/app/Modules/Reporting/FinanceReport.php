@@ -42,7 +42,7 @@ final class FinanceReport
             }
         }
         $trend = [];
-        $start = CarbonImmutable::parse($from)->setTimezone('Asia/Jakarta');
+        $start = CarbonImmutable::parse($from)->setTimezone('Asia/Jakarta')->startOfDay();
         $end = CarbonImmutable::parse($until);
         for ($day = $start; $day->lt($end); $day = $day->addDay()) {
             $date = $day->toDateString();
