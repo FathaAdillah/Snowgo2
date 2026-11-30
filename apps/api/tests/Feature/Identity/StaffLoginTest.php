@@ -3,6 +3,8 @@
 use App\Models\User;
 use App\Modules\Administration\Http\Middleware\LocalOperatorAccess;
 use App\Modules\Foundation\Outbox\Relay;
+use App\Modules\Identity\Http\Middleware\EnsureIdentity;
+use App\Modules\Identity\Http\Middleware\StaffOrigin;
 use App\Modules\Identity\Mail\StaffEmailChange;
 use App\Modules\Identity\Mail\StaffInvitation;
 use App\Modules\Identity\Staff\StaffAccess;
@@ -377,7 +379,14 @@ it('requires every admin business endpoint to have a seeded permission and prese
         if (! str_starts_with($route->uri(), 'api/v1/admin/') || str_starts_with($route->uri(), 'api/v1/admin/auth/')) {
             continue;
         }
-        $names = collect($route->gatherMiddleware())->filter(fn ($m) => str_starts_with($m, 'can:') && ! str_starts_with($m, 'can:files.surface.'));
+        $middleware = $route->gatherMiddleware();
+        expect($middleware)->toContain('auth:web');
+        if (str_starts_with($route->uri(), 'api/v1/admin/files')) {
+            expect($middleware)->toContain('can:files.surface.staff');
+        } else {
+            expect($middleware)->toContain(StaffOrigin::class, EnsureIdentity::class.':staff');
+        }
+        $names = collect($middleware)->filter(fn ($m) => str_starts_with($m, 'can:') && ! str_starts_with($m, 'can:files.surface.'));
         expect($names->isNotEmpty())->toBeTrue($route->uri());
         foreach ($names as $name) {
             $this->assertDatabaseHas('permissions', ['name' => substr($name, 4), 'guard_name' => 'web']);

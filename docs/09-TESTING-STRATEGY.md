@@ -70,3 +70,14 @@ Untuk merge: Pint, Larastan, web lint/typecheck dan unit, feature/API/PostgreSQL
 ## Regression: production operator tools
 
 TC-ADM-001 / TC-SEC-001 / TC-SEC-002: uji kedua feature flag secara independen, guest, staf biasa dengan explicit grant, superadmin dengan MFA, sesi dicabut/kedaluwarsa, host storefront, OmniDB, mutasi/unduh, penolakan detail payload Horizon, cache-control dan sanitization file log. Jalankan smoke staging lewat HTTPS/Cloudflare Access dan pastikan asset UI tersedia; jangan gunakan data pelanggan nyata.
+
+## TASK-036 — Release security dan aksesibilitas
+
+Jalankan `make test-api` dengan konfigurasi Compose: `StaffLoginTest` (TC-ADM-001 dan TC-AUTH-002), `GoogleIdentityTest` (TC-AUTH-002), `StoredFilesTest` (TC-SEC-001, termasuk grup `integration`), serta `HealthTest`, `JournalTest`, dan `OperatorSafeLogTest` untuk redaksi log. Jangan mengganti tes integrasi penyimpanan dengan disk atau scanner palsu. `make test-web` meliputi regresi status komponen dan nama aksi inbox.
+
+**TC-SEC-002 (browser, data sintetis):**
+
+1. Storefront: pakai Tab/Shift+Tab/Enter dari tautan lewati navigasi ke keranjang. Uji jumlah di luar batas, alamat, pilihan ongkir, harga yang dihitung ulang, dan konfirmasi. Fokus harus terlihat, tetap dapat digunakan selama kalkulasi, dan tiba di hasil sesudah pesanan dibuat.
+2. Admin: buka konfirmasi dari keyboard, periksa nama dialog, urutan dan penahanan fokus, tutup dengan Esc dan periksa fokus kembali. Pada tindakan step-up, verifikasi fokus ke password dan umpan balik validasi yang diasosiasikan dengan isian.
+3. Notifikasi: uji keadaan loading/kosong/gagal dan coba lagi, filter belum dibaca, tanda baca yang bertahan setelah muat ulang, fokus setelah tombol hilang, dan nama tautan tujuan.
+4. Jalankan axe (WCAG A/AA hingga 2.2) pada setiap keadaan utama. Periksa kontras teks dan batas input/fokus secara visual, serta fokus tidak tertutup navigasi mobile. Simpan rekaman/tangkapan layar dan hasil pemeriksaan manual; axe saja bukan bukti konformitas.

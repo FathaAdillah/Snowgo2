@@ -13,6 +13,17 @@ const password = ref('')
 const code = ref('')
 const busy = ref(false)
 const notice = ref('')
+const passwordInput = useTemplateRef('passwordInput')
+const returnFocus = import.meta.client ? document.activeElement : null
+
+onUnmounted(() => {
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body && returnFocus instanceof HTMLElement && returnFocus.isConnected) {
+      returnFocus.focus()
+    }
+  })
+})
+
 async function submit() {
   if (busy.value) return
   busy.value = true
@@ -35,6 +46,10 @@ async function submit() {
   } finally {
     password.value = code.value = ''
     busy.value = false
+    if (verify.value) {
+      await nextTick()
+      passwordInput.value?.inputRef?.focus()
+    }
   }
 }
 </script>
@@ -54,18 +69,25 @@ async function submit() {
       >
         <UAlert
           v-if="notice"
+          id="confirmation-error"
+          role="alert"
           color="error"
           :title="notice"
         />
         <template v-if="verify">
-          <p class="text-sm text-muted">
+          <p
+            id="step-up-instructions"
+            class="text-sm text-muted"
+          >
             Masukkan password dan kode authenticator baru untuk melanjutkan.
           </p>
           <UFormField label="Password">
             <UInput
+              ref="passwordInput"
               v-model="password"
               type="password"
               autocomplete="current-password"
+              :aria-describedby="notice ? 'step-up-instructions confirmation-error' : 'step-up-instructions'"
               required
               class="w-full"
             />
@@ -74,6 +96,7 @@ async function submit() {
             <UInput
               v-model="code"
               autocomplete="one-time-code"
+              :aria-describedby="notice ? 'step-up-instructions confirmation-error' : 'step-up-instructions'"
               inputmode="numeric"
               pattern="[0-9]{6}"
               maxlength="6"
@@ -85,6 +108,7 @@ async function submit() {
         <div class="flex justify-end gap-2">
           <UButton
             label="Batal"
+            type="button"
             variant="outline"
             :disabled="busy"
             @click="emit('cancel')"

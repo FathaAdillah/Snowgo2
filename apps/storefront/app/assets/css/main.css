@@ -30,7 +30,7 @@ a {
   text-decoration: none;
 }
 
-a: hover {
+a:hover {
   color: var(--pink);
 }
 
@@ -54,7 +54,7 @@ button,.button {
   gap: .4rem;
 }
 
-button: disabled {
+button:disabled,button[aria-disabled=true] {
   opacity: .55;
   cursor: default;
 }
@@ -68,7 +68,7 @@ input,textarea,select {
   font: inherit;
   color: var(--ink);
   background: white;
-  border: 1px solid #bdced7;
+  border: 1px solid #71879a;
   border-radius: 10px;
   min-height: 40px;
   padding: .4rem .65rem;
@@ -77,6 +77,10 @@ input,textarea,select {
 
 textarea {
   min-height: 90px;
+}
+
+input::placeholder,textarea::placeholder {
+  color: var(--muted);
 }
 
 label {
@@ -247,6 +251,7 @@ label {
   display: flex;
   gap: 12px;
   overflow-x: auto;
+  padding: 6px;
 }
 
 .category-tiles a,.badge,.chip {
@@ -337,7 +342,7 @@ h3 {
   display: grid;
   place-items: center;
   background: #f5eff8;
-  color: #74728c;
+  color: #655d79;
 }
 
 .cover img {
@@ -488,6 +493,9 @@ h3 {
 }
 
 @media(max-width:580px) {
+  html {
+    scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
   .store-main {
     width: calc(100% - 24px);
   }

@@ -10,12 +10,19 @@ const quantities = reactive<Record<string, number>>({})
 const address = ref('')
 const shipping = ref('')
 const preview = ref<Preview>()
+const quotedShipping = ref<string>()
+const initialQuoteButton = useTemplateRef('initialQuoteButton')
+const shippingSelect = useTemplateRef('shippingSelect')
+const updateQuoteButton = useTemplateRef('updateQuoteButton')
 const result = ref<string[]>([])
+const resultHeading = useTemplateRef('resultHeading')
 const notes = ref('')
 const version = computed(() => data.value?.data.version ?? 0)
+const currentPreview = computed(() => quotedShipping.value === shipping.value ? preview.value : undefined)
 watch([address, version], () => {
   shipping.value = ''
   preview.value = undefined
+  quotedShipping.value = undefined
 }, { flush: 'sync' })
 watch(data, (v) => {
   for (const item of v?.data.items ?? []) quantities[item.id] = item.qty
@@ -35,30 +42,45 @@ function input() {
   return { cart_version: version.value, address_id: address.value, ...(shipping.value ? { shipping_quote_id: shipping.value } : {}) }
 }
 async function quote() {
-  preview.value = undefined
+  if (!address.value) return
   await run(async () => {
+    const fromInitialButton = document.activeElement === initialQuoteButton.value
+    const fromUpdateButton = document.activeElement === updateQuoteButton.value
+    quotedShipping.value = undefined
     const requested = input()
     try {
       const response = await customerWrite<{ data: Preview }>('/checkout/previews', 'POST', requested)
-      if (requested.address_id === address.value && requested.cart_version === version.value) preview.value = response.data
+      if (requested.address_id === address.value && requested.cart_version === version.value) {
+        preview.value = response.data
+        quotedShipping.value = requested.shipping_quote_id ?? ''
+      }
     } catch (err) {
       if ((err as { status?: number }).status === 409) {
         shipping.value = ''
+        preview.value = undefined
         await refresh()
       }
       throw err
+    } finally {
+      await nextTick()
+      if (document.activeElement === document.body) {
+        if (fromInitialButton) shippingSelect.value?.focus()
+        if (fromUpdateButton) initialQuoteButton.value?.focus()
+      }
     }
   })
 }
 async function checkout() {
-  if (!preview.value?.quote_hash) return
-  const body = { ...input(), quote_hash: preview.value.quote_hash, ...(notes.value ? { notes: notes.value } : {}) }
+  if (!currentPreview.value?.quote_hash) return
+  const body = { ...input(), quote_hash: currentPreview.value.quote_hash, ...(notes.value ? { notes: notes.value } : {}) }
   await run(async () => {
     try {
       const response = await write<{ data: { order_numbers: string[] } }>('/checkout', body)
       result.value = response.data.order_numbers
       preview.value = undefined
       await refresh()
+      await nextTick()
+      resultHeading.value?.focus()
     } catch (err) {
       if ((err as { status?: number, data?: { code?: string } }).status === 409 && (err as { data?: { code?: string } }).data?.code !== 'REQUEST_IN_PROGRESS') {
         shipping.value = ''
@@ -78,7 +100,10 @@ async function checkout() {
       v-if="result.length"
       class="panel stack"
     >
-      <h2>Pesanan dibuat</h2>
+      <h2
+        ref="resultHeading"
+        tabindex="-1"
+      >Pesanan dibuat</h2>
       <NuxtLink
         v-for="n in result"
         :key="n"
@@ -111,16 +136,19 @@ async function checkout() {
           >
             <label>Jumlah<input
               v-model.number="quantities[item.id]"
+              :aria-describedby="'qty-hint-' + item.id"
               required
               type="number"
               min="1"
               max="10000"
             >
+              <small :id="'qty-hint-' + item.id">Masukkan 1–10.000 unit untuk {{ item.sku }}.</small>
             </label>
             <button :disabled="busy">
               Simpan
             </button>
             <button
+              ref="initialQuoteButton"
               type="button"
               class="subtle"
               :disabled="busy"
@@ -134,19 +162,20 @@ async function checkout() {
           <h2>Checkout</h2>
           <p>Perkiraan harga produk {{ rupiah(data.data.estimated_total_amount) }}</p>
           <AddressSelect v-model="address" />
-          <div>
+          <div v-if="!preview?.shipping_quotes.length">
             <button
-              :disabled="busy || !address"
-              @click="quote()"
+              type="button"
+              :aria-disabled="busy || !address"
+              @click="quote"
             >
               Hitung tagihan & ongkir
             </button>
           </div>
-          <template v-if="preview">
-            <label v-if="preview.shipping_quotes.length">Pilih pengiriman<select
+          <template v-if="preview?.shipping_quotes.length">
+            <label>Pilih pengiriman<select
               v-model="shipping"
-              :disabled="busy"
-              @change="quote"
+              ref="shippingSelect"
+              aria-describedby="shipping-hint"
             >
               <option value="">Pilih layanan</option>
               <option
@@ -156,8 +185,24 @@ async function checkout() {
               >{{ o.carrier_label }} · {{ o.service_code }} · {{ rupiah(o.amount) }} · {{ o.estimated_days_from }}–{{ o.estimated_days_to }} hari · {{ o.source === 'MANUAL' ? 'Tarif toko' : 'Tarif kurir' }}</option>
             </select>
             </label>
+            <p id="shipping-hint">Setelah memilih layanan, hitung kembali tagihan sebelum konfirmasi.</p>
+            <div>
+              <button
+                ref="updateQuoteButton"
+                type="button"
+                :aria-disabled="busy || !shipping"
+                @click="shipping && quote()"
+              >
+                Perbarui tagihan & ongkir
+              </button>
+            </div>
+          </template>
+          <p role="status">
+            {{ busy ? 'Memproses keranjang…' : currentPreview?.quote_hash ? 'Tagihan siap dikonfirmasi.' : '' }}
+          </p>
+          <template v-if="currentPreview">
             <article
-              v-for="g in preview.groups"
+              v-for="g in currentPreview.groups"
               :key="g.campaign_slug || g.method"
               class="list-row"
             >
@@ -169,15 +214,16 @@ async function checkout() {
                 {{ rupiah(g.total_amount) }}<small>Bayar sekarang {{ rupiah(g.due_now_amount) }}</small>
               </div>
             </article>
-            <template v-if="preview.quote_hash">
-              <p>Penawaran berlaku sampai {{ preview.expires_at }}</p>
+            <template v-if="currentPreview.quote_hash">
+              <p>Penawaran berlaku sampai {{ currentPreview.expires_at }}</p>
               <label>Catatan pesanan<textarea
                 v-model="notes"
                 maxlength="1000"
               />
               </label>
               <button
-                :disabled="busy"
+                type="button"
+                :aria-disabled="busy"
                 @click="checkout"
               >
                 Konfirmasi pesanan

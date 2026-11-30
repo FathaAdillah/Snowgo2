@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import type { paths } from '@snowego/api-types'
+
 definePageMeta({ middleware: 'customer' })
 
+type Receipt = paths['/notifications/{id}/read-receipt']['put']['responses'][200]['content']['application/json']
 const unread = ref(false)
 const cursor = ref<string>()
+const unreadFilter = useTemplateRef('unreadFilter')
 const { data, status, error, refresh } = await useFetch<StoreRead<'/notifications'>>('/api/v1/notifications', {
   server: false,
   query: computed(() => ({ unread: unread.value ? '1' : undefined, cursor: cursor.value }))
@@ -16,10 +20,19 @@ function toggleUnread() {
   unread.value = !unread.value
 }
 
-async function markRead(id: string) {
+async function markRead(id: string, event: MouseEvent) {
+  const button = event.currentTarget as HTMLButtonElement
+  const detail = button.closest('li')?.querySelector('a')
   await run(async () => {
-    await customerWrite('/notifications/' + id + '/read-receipt', 'PUT')
-    await refresh()
+    const { data: updated } = await customerWrite<Receipt>('/notifications/' + id + '/read-receipt', 'PUT')
+    const restoreFocus = document.activeElement === button
+    if (data.value) {
+      data.value = { ...data.value, data: data.value.data.map(item => item.id === id ? updated : item) }
+    }
+    await nextTick()
+    if (restoreFocus && document.activeElement === document.body) {
+      (detail?.isConnected ? detail : unreadFilter.value)?.focus()
+    }
   }, 'Notifikasi ditandai sudah dibaca.')
 }
 </script>
@@ -30,6 +43,7 @@ async function markRead(id: string) {
     <CustomerLinks />
     <div class="filters">
       <button
+        ref="unreadFilter"
         class="subtle"
         :aria-pressed="unread"
         :disabled="busy"
@@ -52,10 +66,7 @@ async function markRead(id: string) {
     >
       {{ problem }}
     </p>
-    <p
-      v-if="notice"
-      role="status"
-    >
+    <p role="status">
       {{ notice }}
     </p>
     <p
@@ -91,12 +102,16 @@ async function markRead(id: string) {
         </p>
         <p>{{ item.body }}</p>
         <div class="filters">
-          <NuxtLink :to="item.link">Buka detail</NuxtLink>
+          <NuxtLink
+            :to="item.link"
+            :aria-label="'Buka detail: ' + item.title"
+          >Buka detail</NuxtLink>
           <button
             v-if="!item.read_at"
             class="subtle"
-            :disabled="busy"
-            @click="markRead(item.id)"
+            :aria-label="'Tandai sudah dibaca: ' + item.title"
+            :aria-disabled="busy"
+            @click="markRead(item.id, $event)"
           >
             Tandai sudah dibaca
           </button>
