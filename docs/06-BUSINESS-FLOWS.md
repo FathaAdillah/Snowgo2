@@ -59,9 +59,13 @@ Satu perintah bisnis = transaksi PostgreSQL, riwayat perubahan dan outbox. Komun
 - **Status dan event** · REQUESTED → UNDER_REVIEW → APPROVED → AWAITING_SHIPMENT → IN_TRANSIT → RECEIVED → INSPECTING → ACCEPTED → RESOLVED. INSPECTION_FAILED boleh resolve REJECTED. ReturnRequested, ReturnReviewed, ReturnInspected, ReturnResolved memicu pesan status.
 - **Gagal/pulih** · Window tutup → RETURN_WINDOW_CLOSED, qty konflik → QUANTITY_CONFLICT. Instruksi return berisi tujuan dan tenggat; CS menangani resi hilang tanpa mengubah hasil inspeksi. Refund/repair/replacement yang belum selesai menahan resolusi kasus.
 
-## Inventory reservation dan ledger
+## Promosi dan kupon (Phase 2)
 
 Untuk Phase 2, satu promo per baris: kumpulkan promo eligible aktif dan kupon, urutkan priority menurun lalu ID naik, pakai yang pertama memenuhi syarat. Cap diskon tetap pada harga eligible, pembulatan half-up per baris. Order term tidak mengubah basis diskon. Hold coupon pada checkout, finalize saat initial invoices pada grup eligible PAID, release jika seluruh grup eligible batal/kedaluwarsa tanpa capture.
+
+`LinePromotion` menghitung diskon satu baris dari subtotal barang penuh (bukan DP, ongkir, atau pajak). Pemanggil memasok kandidat yang lolos scope produk/pelanggan dan sumber promo, beserta total belanja eligible masing-masing. Waktu berlaku adalah `[starts_at, ends_at)`; batas minimum belanja bersifat inklusif. Contoh: subtotal Rp101 dengan diskon 50% menghasilkan potongan Rp51, atau Rp40 jika batas diskon Rp40. Aturan harga ini belum diaktifkan di checkout; validasi kode, reservasi kuota, dan pencatatan pemakaian tetap diperlukan.
+
+## Inventory reservation dan ledger
 
 Default lock lintas modul: cart bila checkout, request/quotation bila konversi, order ID ascending bila sudah ada, child invoice/payment/refund/shipment ascending menurut jenis yang digunakan, campaign variant/coupon, inventory level ascending, dan bank receipt account terakhir saat settlement. Antar action yang memakai aggregate sama harus mengikuti urutan yang sama. Expiry mengambil kandidat tanpa child lock yang bertahan sebelum parent order lock; penggunaan SKIP LOCKED pada parent atau tabel kerja. Semua hitung ulang dengan DB time. PostgreSQL READ COMMITTED dengan lock eksplisit/conditional update; tidak ada request provider atau file copy dalam lock.
 
