@@ -55,7 +55,7 @@ final class TrialCatalogSeeder extends Seeder
             $warehouse = $this->warehouse();
             $campaign = [];
             foreach (self::PRODUCTS as [$slug, $name, $brand, $categories, $collections, $tags, $description, $variants]) {
-                if (DB::table('products')->where('slug', $slug)->exists()) {
+                if (DB::table('products')->where('slug', $slug)->exists() || DB::table('product_variants')->whereIn('sku', array_column($variants, 0))->exists()) {
                     continue;
                 }
                 $product = DB::table('products')->insertGetId(['slug' => $slug, 'name' => $name, 'description' => $description, 'status' => 'PUBLISHED',
