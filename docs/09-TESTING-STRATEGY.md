@@ -73,6 +73,20 @@ Untuk merge: Pint, Larastan, web lint/typecheck dan unit, feature/API/PostgreSQL
 - Jalankan suite `StoredFilesTest`, `GoogleIdentityTest`, dan `StaffLoginTest` pada stack uji untuk memeriksa karantina, MinIO, OAuth, dan step-up.
 - Di browser desktop dan ponsel, jalankan checkout dengan keyboard dari alamat hingga konfirmasi. Periksa fokus saat menghitung ulang ongkir, error terhubung ke field, dan fokus setelah order dibuat. Periksa pula urutan fokus dan Escape pada dialog admin, serta WCAG 2.2 AA dengan axe dan pemeriksaan kontras manual.
 
+**Hasil 30 November 2026, Chromium lokal:** setelah distrik dinonaktifkan di antara preview dan konfirmasi, POST checkout mengembalikan 422. Fokus menuju alamat yang terlihat dan terhubung ke pesan; tidak ada order. Setelah distrik diaktifkan, retry menghasilkan satu order (201) dan fokus menuju “Pesanan dibuat”. Perubahan ongkir bisa dilakukan dengan keyboard. Tidak ada overflow di 320/390 px. Tab, Shift+Tab, Escape, dan pengembalian fokus dialog admin lulus. Kontras teks tombol terendah 7,51:1; indikator fokus 17,83:1. Axe tidak menemukan pelanggaran otomatis pada alur yang diuji. Ini bukan sertifikasi seluruh aplikasi, pengujian pembaca layar, atau uji perangkat fisik.
+
+## Baseline lokal TASK-037
+
+Docker, 8 vCPU, RAM sekitar 31 GiB, PostgreSQL 16.10 (`max_connections=160`), provider eksternal nonaktif, satu gudang. Bukan pengukuran VPS staging. Gunakan **hanya DB disposable**; suite checkout membersihkan tabel.
+
+| Skenario | Hasil |
+|---|---|
+| Konfirmasi serentak TC-CHK-001 | 100 proses PHP, masing-masing sudah terhubung ke `snowego_test` sebelum barrier. Pada setiap run: 12 sukses dan 88 `409 OUT_OF_STOCK`, tanpa error teknis. Tepat 12 order/invoice/reservasi aktif dan event masing-masing `InvoiceIssued`/`StockReserved`; available 0, reserved 12. |
+| Durasi transaksi | p95 submit pada enam run: 1,26–1,72 detik. Sebagian run melebihi target awal 1,5 detik. Sampling PostgreSQL menunjukkan antrean lock baris `inventory_levels` pada SKU yang sama. Jangan buang lock reservasi untuk mengejar angka. Verifikasi HTTP pada ukuran pool dan kapasitas staging sebelum promosi. |
+| Katalog TC-SRC-001 | 10.000 produk terbit/10.000 SKU terbit, satu draf. HTTP loopback, 8 worker PHP CLI dengan OPcache, tanpa proxy/TLS. Pada 50 RPS selama 15 detik, 750 respons valid, p95 **101,8 ms** (batas 400 ms). Termasuk waktu menunggu worker; kueri draf menghasilkan nol. Ini baseline singkat, bukan soak test. |
+
+Untuk mengulang: di container API uji jalankan `CHECKOUT_STRESS_100=1 php artisan test tests/Feature/Checkout/CheckoutTest.php --filter='RTS contention'`. Untuk katalog, migrasikan DB kosong bernama `qa_catalog_load`, muat [`catalog-fixture.sql`](../infrastructure/qa/catalog-fixture.sql) menggunakan `psql`, lalu arahkan **API lokal** ke DB tersebut. Bind port ke loopback. Jalankan `python3 infrastructure/qa/catalog-baseline.py --port <port>` dari host. Script memeriksa isi respons, melakukan pemanasan 10/25 RPS, lalu keluar nonzero bila p95 50 RPS melewati batas.
+
 ## Regression: production operator tools
 
 TC-ADM-001 / TC-SEC-001 / TC-SEC-002: uji kedua feature flag secara independen, guest, staf biasa dengan explicit grant, superadmin dengan MFA, sesi dicabut/kedaluwarsa, host storefront, OmniDB, mutasi/unduh, penolakan detail payload Horizon, cache-control dan sanitization file log. Jalankan smoke staging lewat HTTPS/Cloudflare Access dan pastikan asset UI tersedia; jangan gunakan data pelanggan nyata.

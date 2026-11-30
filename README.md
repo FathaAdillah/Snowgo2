@@ -29,13 +29,15 @@ Ketiganya memakai **transfer bank manual**. Mengunggah bukti tidak mengubah invo
 
 ## Progres pengembangan
 
-**34 dari 46 task selesai dan 12 belum dimulai.**
+**35 dari 46 task selesai.** Verifikasi rilis berlangsung; belum ada persetujuan go-live.
 
 | Status | Cakupan |
 |---|---|
 | Selesai · TASK-001–032 | Fondasi, identitas, katalog, stok, tiga jalur transaksi, operasi staf, konten dan pencarian. |
 | Selesai · TASK-033–034 | Akun, katalog, tiga jalur pembelian, dan purnajual di storefront. Tampilan desktop dan ponsel serta checkout Ready Stock dengan keyboard sudah diuji di browser. |
-| Belum dimulai · TASK-000, 035–039 | Persetujuan keputusan bisnis; notifikasi transaksi dan inbox; pemeriksaan keamanan/aksesibilitas dan uji beban menyeluruh; latihan pemulihan di staging serta persetujuan go-live. Adanya runbook deploy belum menutup pekerjaan staging. |
+| Selesai · TASK-035 | Email transaksi dan inbox pelanggan. |
+| Verifikasi · TASK-036–038 | Uji keyboard dan aksesibilitas, baseline checkout/katalog, dan latihan pemulihan lokal. Bukti lokal tidak menggantikan uji kapasitas staging dan backup off-host. |
+| Menunggu keputusan · TASK-000, 039 | Satu badan usaha tanpa cabang dan satu gudang sudah dikonfirmasi. Kebijakan bisnis lain dan signoff produksi masih terbuka. |
 | Direncanakan · TASK-040–045 | Promosi/kupon, payment gateway, pelacakan kurir otomatis dan integrasi Shopee, keranjang tamu, transfer stok antargudang, serta laporan lanjutan. **Dashboard penerimaan/piutang dan laporan laba rugi berbasis HPP serta biaya operasional belum tersedia.** |
 
 Lihat [tracker terkini beserta kriteria selesai per task](docs/11-TASK-PROGRESS-TRACKER.md) dan [keputusan bisnis yang masih terbuka](docs/01-BRD.md#asumsi-dan-pertanyaan-terbuka).

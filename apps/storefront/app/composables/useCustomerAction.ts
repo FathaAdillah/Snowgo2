@@ -1,5 +1,11 @@
 import type { ApiError } from '@snowego/api-types'
 
+export function focusCheckoutError(origin: Element | null, panel: HTMLElement | null, summary: HTMLElement | null) {
+  if (document.activeElement !== origin && !(origin && !origin.isConnected && document.activeElement === document.body)) return
+  const target = panel?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? summary
+  target?.focus()
+}
+
 export async function customerWrite<T = unknown>(path: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body?: Record<string, unknown> | FormData, key = crypto.randomUUID()): Promise<T> {
   await $fetch('/sanctum/csrf-cookie', { credentials: 'same-origin', retry: 0 })
   const token = decodeURIComponent(document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)?.[1] ?? '')
