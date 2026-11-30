@@ -29,7 +29,7 @@ Ketiganya memakai **transfer bank manual**. Mengunggah bukti tidak mengubah invo
 
 ## Progres pengembangan
 
-**37 dari 46 task selesai.** Verifikasi rilis berlangsung; belum ada persetujuan go-live.
+**37 dari 46 task selesai.** [PO telah menyetujui go-live](docs/10-DEPLOYMENT.md#keputusan-go-live); cutover produksi masih menunggu gate operasional.
 
 | Status | Cakupan |
 |---|---|
@@ -39,7 +39,7 @@ Ketiganya memakai **transfer bank manual**. Mengunggah bukti tidak mengubah invo
 | Selesai · TASK-036 | [Review keamanan dan aksesibilitas MVP](docs/09-TESTING-STRATEGY.md#verifikasi-task-036): izin admin, sesi, file privat, dan navigasi keyboard checkout serta dialog admin. |
 | Verifikasi · TASK-037 | Baseline checkout/katalog lokal tersedia. Kapasitas checkout di staging belum terukur. |
 | Dilewati untuk iterasi ini · TASK-038 | Latihan pemulihan lokal lulus. Restore backup staging tidak diuji karena tidak ada host QA terpisah; ini bukan persetujuan go-live. |
-| Menunggu keputusan · TASK-000, 039 | Satu badan usaha tanpa cabang dan satu gudang sudah dikonfirmasi. Kebijakan bisnis lain dan signoff produksi masih terbuka. |
+| Menunggu keputusan · TASK-000, 039 | Satu badan usaha tanpa cabang dan satu gudang sudah dikonfirmasi. Signoff PO untuk go-live sudah tercatat; kebijakan transaksi, bukti staging dan signoff Finance, Gudang dan Platform masih terbuka. |
 | Selesai · TASK-044 | Keuangan → Dashboard Keuangan menampilkan penerimaan, refund, tren dan piutang saat ini. |
 | Dalam pengerjaan · TASK-040 | **Konten & Promo → Promo & Kupon** menampilkan direktori dan editor promosi umum sesuai izin. Pengelolaan kupon dan integrasi diskon ke checkout belum selesai. |
 | Direncanakan · TASK-041–043, 045 | Payment gateway, pelacakan kurir otomatis dan integrasi Shopee, keranjang tamu, transfer stok antargudang, serta laporan laba rugi berbasis HPP dan biaya operasional. |

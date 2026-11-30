@@ -147,7 +147,7 @@ Jangan salin isi container MinIO yang berjalan sebagai backup produksi: periksa 
 
 ### Keputusan go-live
 
-**Belum disetujui.** Satu badan usaha tanpa cabang dan satu gudang adalah keputusan scope, bukan persetujuan kebijakan transaksi atau izin mengalihkan traffic.
+**Persetujuan PO tercatat; cutover produksi masih ditahan.** Pada 1 Desember 2026 pukul 05.10 WIB, Fatharoni (PO) menyatakan “untuk golive saya setujui” dalam [sesi review](https://app.devin.ai/sessions/563df3d8a1714b25856729ee2df0b242). Persetujuan ini tidak menutup keputusan kebijakan transaksi, menggantikan bukti staging, atau mengizinkan perubahan pada VPS live yang terpisah.
 
 **Keputusan 30 November 2026 — TASK-038:** verifikasi staging dilewati untuk iterasi ini karena tidak ada host QA terpisah. Hanya latihan lokal di atas yang lulus; kemampuan memulihkan backup staging terenkripsi dari luar host belum terbukti. Keputusan ini tidak mengubah syarat go-live TASK-039 atau hasil uji kapasitas checkout TASK-037.
 
@@ -156,7 +156,7 @@ Jangan salin isi container MinIO yang berjalan sebagai backup produksi: periksa 
 | PO & Finance | Rekening dan mata uang, pajak/invoice, reservasi/SLA verifikasi dan pembayaran terlambat, DP/kurs/biaya impor, retur/refund ([Q-01–Q-04](01-BRD.md#asumsi-dan-pertanyaan-terbuka)). Cocokkan satu siklus simulasi dengan laporan. | Menunggu |
 | Gudang | Lokasi asal, tarif dan SLA dispatch, packing/tracking serta pemeriksaan retur dari satu gudang. | Menunggu |
 | Platform | Uji kapasitas staging, alarm yang diterima PIC, restore dari salinan off-host, RPO/RTO, retensi dan pemilik insiden. | Menunggu |
-| PO | Catat nama/peran pemberi persetujuan, tanggal, bukti per gate, revisi image, keputusan go/no-go dan PIC rollback. Gate yang masih gagal atau belum diuji tidak boleh dicentang otomatis. | Menunggu |
+| PO | Persetujuan bisnis untuk go-live. Sebelum cutover, lengkapi bukti per gate, revisi image yang akan dirilis dan PIC rollback. | Disetujui Fatharoni, 1 Desember 2026; revisi rilis dan PIC rollback belum ditetapkan |
 
 [Arsitektur](03-TECH-STACK-ARCHITECTURE.md) · [Testing](09-TESTING-STRATEGY.md) · [Task tracker](11-TASK-PROGRESS-TRACKER.md)
 

@@ -121,6 +121,35 @@ Dengan override satu proses di atas, lewati langkah 2 dan 4: env permanen tetap 
 
 Gambar dipindai sebelum dipakai. Sampul publik dan PDF invoice diterbitkan **setelah commit**, melalui outbox dan worker. Bila produk muncul tanpa gambar, cek `horizon:status`, backlog `outbox:relay`, dan akses HTTPS browser ke `S3_PUBLIC_URL` (prefix `published/`); jangan buka bucket privat. Event seed tidak membuat pesan email/inbox. Untuk mengulang dari awal, gunakan snapshot **staging** sebelum seed beserta bucket/queue yang cocok, atau buat lingkungan trial baru. Jangan menghapus transaksi satu per satu.
 
+### Sesudah presentasi: siapkan database produksi dari master trial
+
+Gunakan [skrip persiapan kandidat](../infrastructure/scripts/prepare-clean-trial.sh) di **host Docker**. Script ini **tidak membersihkan database aktif di tempat**. Ia membuat database lain di instance PostgreSQL yang sama; database demo beserta jurnal dan riwayatnya tetap utuh. Tidak ada deploy, perpindahan traffic, atau penghapusan bucket/volume. Untuk trial `snowego`:
+
+```sh
+PG=ecommerce-app-vm5ckv-postgres-1
+SCRIPT=infrastructure/scripts/prepare-clean-trial.sh  # atau ./prepare-clean-trial.sh bila diunduh
+docker exec -i "$PG" sh -s -- preview < "$SCRIPT"
+```
+
+| Disalin | Tidak disalin (tetap ada di database demo) |
+|---|---|
+| Wilayah, satuan, pajak, kode alasan, gudang, rekening, kurir, layanan, tarif dan mapping provider | Seluruh pesanan, pembayaran, refund, bukti, saldo/mutasi/reservasi stok, keranjang, preorder dan pengadaan |
+| Produk, SKU, kategori, merek, koleksi, tag, atribut dan relasi katalog | Media produk dan objek storage, konten, promosi, kupon dan pemakaian |
+| Pengaturan operasional, role, izin, grant per role, catatan migrasi | Akun staf/pelanggan, keanggotaan role, alamat, sesi, token, audit lama, notifikasi dan job |
+
+Produk terbit kembali menjadi **draf** di kandidat. Rekening `TRIAL-BCA`, gudang `TRIAL-WH`, kurir `TRIAL` dan layanan/tarif demonya dinonaktifkan; gudang demo tidak lagi default. Master riil tetap harus diperiksa. Arsipkan jejak audit lama sesuai retensi, bukan menghapusnya. Jika harus membawa gambar, akun, transaksi atau data lain di luar daftar, **jangan cutover** dengan prosedur ini.
+
+1. Cocokkan **setiap nomor pesanan** dan semua tabel terisi yang ditinggalkan dengan operator dan Finance. Label “akun seeder” hanya menunjukkan pemilik akun; bukan bukti transaksi simulasi. Jika ada pesanan/pembayaran riil atau belum teridentifikasi, berhenti dan rekonsiliasi. Token mengikat daftar pesanan yang ditampilkan, bukan persetujuan Finance.
+2. Sesudah demo: hentikan akses tulis, Horizon, scheduler, job, migrasi dan akses admin ke sumber. Buat backup penuh terenkripsi di luar host (DB, objek dan konfigurasi yang diperlukan), uji restore di target terpisah, dan pastikan ada ruang untuk kandidat serta file sementara. Ulangi `preview` pada sumber yang sudah beku.
+3. Salin token keluaran terakhir secara manual, lalu buat **nama database baru**:
+   ```sh
+   docker exec -i "$PG" sh -s -- prepare snowego_clean_01 TOKEN_DARI_PREVIEW < "$SCRIPT"
+   ```
+   Sumber dibaca read-only. Target yang sudah ada, marker seed yang hilang, atau token yang berubah ditolak. Skema, data master dan constraint dipulihkan dalam satu transaksi di target. Kegagalan dapat meninggalkan database kandidat kosong/tertolak: jangan arahkan aplikasi ke sana. Peringatan dependensi sirkular wilayah/kategori saat dump data normal; constraint divalidasi saat restore, bukan dinonaktifkan.
+4. Uji kandidat tanpa traffic publik: gunakan **Redis/queue serta bucket publik/privat baru dan kosong**, jangan pakai job, cache, URL media atau sesi demo. Cocokkan konfigurasi enkripsi rekening (`APP_KEY`) secara aman; bila kunci demo terekspos, siapkan kunci produksi baru dan masukkan kembali rekening riil melalui jalur resmi, jangan mengaktifkan ciphertext/hash lama dengan kunci baru. Pertahankan `ALLOW_TRIAL_SEED=false`. Jalankan migrasi yang diperlukan, `PermissionSeeder`, lalu `staff:invite` dan daftarkan MFA untuk admin produksi.
+5. Pastikan dashboard/transaksi dan stok awal kosong, jumlah master sesuai pratinjau, grant role tepat, gambar riil diunggah, gudang default/kurir/rekening riil aktif, pajak/harga benar. Catat stok awal **fisik**, lalu terbitkan produk yang disetujui. Lakukan smoke test terisolasi, bukan membuat penjualan simulasi pada DB produksi.
+6. Saat [gate go-live](10-DEPLOYMENT.md#keputusan-go-live) selesai, alihkan seluruh service Dokploy secara terkoordinasi ke `DB_DATABASE` kandidat, Redis dan storage baru sebelum membuka trafik. Sebelum penulisan produksi pertama, rollback dapat mengembalikan konfigurasi lengkap ke lingkungan demo yang dibekukan. Setelah ada transaksi riil, **jangan** beralih balik tanpa rekonsiliasi. Penghapusan arsip demo adalah keputusan retensi terpisah.
+
 ## Akun staf
 
 | Kebutuhan | Perintah / langkah |
