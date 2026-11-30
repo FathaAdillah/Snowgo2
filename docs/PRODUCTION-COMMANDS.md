@@ -74,10 +74,27 @@ Ambil backup sebelum migrasi. `up -d` dengan digest baru membuat ulang `horizon`
 | `PermissionSeeder` | **Ya**, setiap rilis | Membuat izin Spatie baru, role `super_admin` dan role bawaan (`admin`, `product_manager`, `inventory_staff`, `order_staff`, `finance`, `customer_service`, `warehouse`, `content_manager`). Grant awal hanya diberikan saat role pertama kali dibuat; grant role lama tidak diubah. |
 | `OperatorToolsPermissionsSeeder` | Sudah termasuk di `PermissionSeeder` | Izin Horizon/Log Viewer. Akses tetap memerlukan flag `OPERATOR_*_ENABLED`. |
 | `OperationalDefaultsSeeder` | Otomatis lewat migrasi | Nilai awal TTL reservasi, hold verifikasi, jendela retur, auto-complete. |
+| `TrialDataSeeder` | **Hanya staging/uji coba**, perlu `ALLOW_TRIAL_SEED=true` | Master data dan katalog contoh. Lihat [data uji coba](#data-uji-coba-staging). |
 | `DatabaseSeeder` (`db:seed` tanpa `--class`) | **Ditolak** | Data demo pelanggan; melempar error di produksi. |
 | `StaffDemoUsersSeeder` | **Ditolak** | Akun demo staf, hanya `local`/`testing`. |
 
 Setelah mengubah grant lewat database atau seeder, jalankan `dc exec api php artisan permission:cache-reset`.
+
+## Data uji coba (staging)
+
+`TrialDataSeeder` mengisi database staging dengan data yang cukup untuk mencoba checkout RTS dan preorder:
+
+- **Master data** (`TrialMasterDataSeeder`): satuan `pcs/set/box`, pajak `NONE` dan `PPN11`, kode alasan untuk semua domain (stok, order, pembayaran, refund, retur, procurement, request order, invoice, pengiriman), kurir manual `TRIAL` (REG, EXP), rekening `TRIAL-BCA` (nomor palsu), brand, kategori, koleksi, tag, dan atribut versi/ukuran/warna.
+- **Katalog** (`TrialCatalogSeeder`): 8 produk terbit, 14 SKU `TRIAL-*`, stok awal di gudang default, dan 2 produk dalam kampanye preorder `trial-preorder` yang terbuka 30 hari. Seeder juga membuat tarif ongkir dari gudang default ke semua kecamatan aktif; tarif dalam satu kota lebih murah daripada tarif dalam satu provinsi atau antarprovinsi.
+
+Urutannya:
+
+1. Sinkronkan wilayah dulu (`geography:sync-wilayah`) agar tarif ongkir mencakup kecamatan pelanggan. Tanpa wilayah, seeder membuat satu kecamatan cadangan (`31.71.01` Gambir) dan gudang `TRIAL-WH` di sana.
+2. Di env Dokploy staging, set `ALLOW_TRIAL_SEED=true`, lalu buat ulang `api`: `dc up -d --no-deps --force-recreate api`.
+3. Jalankan `dc exec api php artisan db:seed --class=TrialDataSeeder --force --no-interaction`.
+4. Kembalikan `ALLOW_TRIAL_SEED=false` dan buat ulang `api`.
+
+Seeder hanya menambah baris yang belum ada (berdasarkan kode, slug, atau SKU), jadi aman dijalankan ulang tanpa menimpa perubahan dari admin. Jalankan ulang setelah sinkron wilayah baru agar tarif ongkir ikut ditambah. Produk tidak punya foto; unggah lewat admin bila perlu. Tidak ada perintah hapus otomatis: arsipkan produk `TRIAL-*`, kampanye `trial-preorder`, kurir `TRIAL`, dan rekening `TRIAL-BCA` lewat admin. Lebih baik lagi, gunakan database terpisah untuk uji coba.
 
 ## Akun staf
 
