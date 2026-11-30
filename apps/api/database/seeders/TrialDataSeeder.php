@@ -13,6 +13,7 @@ final class TrialDataSeeder extends Seeder
 {
     public function run(): void
     {
+        self::guard();
         $this->call([PermissionSeeder::class, TrialMasterDataSeeder::class, TrialCatalogSeeder::class]);
     }
 
