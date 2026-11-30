@@ -99,3 +99,9 @@ Status yang diizinkan: NOT_STARTED, IN_PROGRESS, BLOCKED, READY_FOR_TEST, TESTIN
 ## Change request: production operator tools
 
 **IN REVIEW / belum DONE** — opt-in Horizon agregat dan Log Viewer metadata, host admin, MFA superadmin, audit, default-deny, read-only; OmniDB tetap local-only. Acceptance: CI, integrasi PostgreSQL/Redis, smoke Nginx, pemeriksaan route vendor, pengujian log sanitization dan staging dengan Cloudflare Access. Tidak mengubah status TASK-036–045 sampai acceptance terkait benar-benar lulus.
+
+## Verifikasi MVP: siklus operasional trial
+
+**READY_FOR_TEST di staging.** [Runbook trial](PRODUCTION-COMMANDS.md#simulasi-satu-siklus-operasional): katalog publik dengan sampul, direktori admin per izin, checkout/pembayaran/pengiriman RTS, retur dan refund, preorder dengan DP/pelunasan, serta request order dari penawaran sampai pengadaan dan pengiriman. Dashboard membaca transaksi tersebut, bukan angka contoh di UI. Seed kedua tidak menambah transaksi.
+
+Regresi otomatis: listing/detail publik dan publikasi media; laporan dan antrean; daftar admin; penyelesaian kampanye; rollback pada konflik atau kegagalan scan. Acceptance tersisa: jalankan di lingkungan staging terisolasi, periksa halaman dan akses gambar dari browser operator. Ini bukan bukti load test (TASK-037), latihan restore (TASK-038), atau persetujuan go-live (TASK-039).

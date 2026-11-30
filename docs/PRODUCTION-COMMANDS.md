@@ -75,6 +75,7 @@ Ambil backup sebelum migrasi. `up -d` dengan digest baru membuat ulang `horizon`
 | `OperatorToolsPermissionsSeeder` | Sudah termasuk di `PermissionSeeder` | Izin Horizon/Log Viewer. Akses tetap memerlukan flag `OPERATOR_*_ENABLED`. |
 | `OperationalDefaultsSeeder` | Otomatis lewat migrasi | Nilai awal TTL reservasi, hold verifikasi, jendela retur, auto-complete. |
 | `TrialDataSeeder` | **Hanya staging/uji coba**, perlu `ALLOW_TRIAL_SEED=true` | Master data dan katalog contoh. Lihat [data uji coba](#data-uji-coba-staging). |
+| `TrialOperationsSeeder` | **Hanya staging terisolasi**, flag yang sama, belum ada pesanan | Memanggil `TrialDataSeeder`, menambahkan gambar serta transaksi simulasi yang **masuk laporan keuangan**. |
 | `DatabaseSeeder` (`db:seed` tanpa `--class`) | **Ditolak** | Data demo pelanggan; melempar error di produksi. |
 | `StaffDemoUsersSeeder` | **Ditolak** | Akun demo staf, hanya `local`/`testing`. |
 
@@ -95,6 +96,28 @@ Urutannya:
 4. Kembalikan `ALLOW_TRIAL_SEED=false` dan buat ulang `api`.
 
 Seeder hanya menambah baris yang belum ada (berdasarkan kode, slug, atau SKU), jadi aman dijalankan ulang tanpa menimpa perubahan dari admin. Jalankan ulang setelah sinkron wilayah baru agar tarif ongkir ikut ditambah. Produk tidak punya foto; unggah lewat admin bila perlu. Tidak ada perintah hapus otomatis: arsipkan produk `TRIAL-*`, kampanye `trial-preorder`, kurir `TRIAL`, dan rekening `TRIAL-BCA` lewat admin. Lebih baik lagi, gunakan database terpisah untuk uji coba.
+
+### Simulasi satu siklus operasional
+
+Pilih ini **sebagai pengganti langkah 3** bila ingin mencoba menu admin, storefront dan dashboard dengan transaksi. Gunakan database, Redis/queue, dan bucket staging yang **tidak dibagi dengan produksi**. Hentikan akses pelanggan selama seed; pastikan ClamAV, storage, Horizon dan scheduler staging sehat. Gunakan SMTP sandbox untuk seluruh latihan (termasuk perubahan manual setelah seed). Jangan melakukan transfer, booking kurir, atau pengiriman nyata.
+
+```sh
+# Di staging saja; database sudah dimigrasi. Tidak perlu menyalakan flag untuk semua service.
+dc exec -e ALLOW_TRIAL_SEED=true api php artisan db:seed --class=TrialOperationsSeeder --force --no-interaction
+```
+
+Dengan override satu proses di atas, lewati langkah 2 dan 4: env permanen tetap `false`. Pada instalasi dengan **config cache**, env override saja tidak cukup: ikuti langkah 2 dan 4 serta bangun ulang cache sesuai prosedur rilis. Seeder boleh menyusul seed katalog yang utuh; bila ada pesanan atau konflik SKU/identitas, seeder membatalkan transaksi. Setelah sukses, eksekusi berikutnya tidak mengubah data. Jangan menghapus audit marker untuk memaksakan seed ulang.
+
+| Periksa sesudah seed | Hasil pada database trial baru |
+|---|---|
+| Storefront → Shop dan detail produk | 8 produk, gambar sampul, harga dan penawaran. Preorder `trial-preorder` tetap terbuka. |
+| Admin → Katalog, Pelanggan, Master Data | 14 SKU, kategori/brand, koleksi/tag, atribut, media, pembeli, wilayah serta referensi. Halaman daftar hanya membaca resource yang diizinkan untuk staf. |
+| Commerce → Pesanan, Kampanye Preorder, Request Order, Batch Pengadaan, Invoice | 4 pesanan siap kirim, 1 preorder (DP, pengadaan, pelunasan, ongkir, kirim), 1 request (penawaran, pengadaan, ongkir, kirim). Dua batch selesai. |
+| Keuangan, Pengiriman dan Return | Contoh pembayaran terverifikasi dan rekonsiliasi terbuka, paket gagal, retur terbuka dan selesai, serta refund terbuka dan refund parsial selesai. |
+| Dashboard dan Laporan Transaksi | Pilih rentang yang mencakup **tanggal seed (WIB)**. Ringkasan dan tren memakai capture hari itu; komposisi menampilkan tiga cara beli. Antrean menggunakan status saat ini, bukan rentang tanggal. |
+| Inventori dan Konten | Stok menipis, mutasi dan reservasi; konten contoh masih draf. Akun trial dinonaktifkan, gunakan akun staf staging sendiri. |
+
+Gambar dipindai sebelum dipakai. Sampul publik dan PDF invoice diterbitkan **setelah commit**, melalui outbox dan worker. Bila produk muncul tanpa gambar, cek `horizon:status`, backlog `outbox:relay`, dan akses HTTPS browser ke `S3_PUBLIC_URL` (prefix `published/`); jangan buka bucket privat. Event seed tidak membuat pesan email/inbox. Untuk mengulang dari awal, gunakan snapshot **staging** sebelum seed beserta bucket/queue yang cocok, atau buat lingkungan trial baru. Jangan menghapus transaksi satu per satu.
 
 ## Akun staf
 

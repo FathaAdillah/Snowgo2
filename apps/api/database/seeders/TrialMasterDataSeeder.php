@@ -12,6 +12,8 @@ final class TrialMasterDataSeeder extends Seeder
 
     public const BANK = 'TRIAL-BCA';
 
+    public const TRIAL_ACCOUNT = '0000000000';
+
     /** Reason codes per domain that staff pick when adjusting stock, rejecting payments, etc. */
     public const REASONS = [
         'inventory' => ['INITIAL' => 'Stok awal', 'PURCHASE' => 'Pembelian dari supplier', 'STOCK_COUNT' => 'Koreksi stock opname',
@@ -70,7 +72,7 @@ final class TrialMasterDataSeeder extends Seeder
         if (DB::table('bank_accounts')->where('code', self::BANK)->exists()) {
             return;
         }
-        $number = '0000000000';
+        $number = self::TRIAL_ACCOUNT;
         DB::table('bank_accounts')->insert(['code' => self::BANK, 'bank_code' => 'BCA', 'holder_name' => 'SNOWGO UJI COBA (JANGAN TRANSFER)',
             'masked_number' => '****'.substr($number, -4), 'account_ref_ciphertext' => Crypt::encryptString($number),
             'account_ref_hash' => hash_hmac('sha256', $number, config('app.key'))]);

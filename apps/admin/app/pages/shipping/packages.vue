@@ -4,10 +4,11 @@ import type { InventoryAction } from '~/composables/useInventory'
 
 type Page = paths['/admin/shipments']['get']['responses'][200]['content']['application/json']
 type Package = Page['data'][number]
-definePageMeta({ permission: 'shipping.shipment.view' })
+definePageMeta({ permission: 'shipping.shipment.view', alias: ['/shipping/tracking'], key: route => route.path })
 const { can, csrf } = useAdminAuth()
 const allowed = (action: string) => can('shipping.shipment.manage') && can(`shipping.shipment.${action}`)
-const filter = ref('Semua')
+const trackingView = useRoute().path === '/shipping/tracking'
+const filter = ref(trackingView ? 'FAILED' : 'Semua')
 const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'Semua' ? undefined : filter.value }))
 const url = `${inventoryApi}/shipments`
 const { data, status, refresh } = useFetch<Page>(url, { ...inventoryFetch, query: params })
@@ -91,7 +92,7 @@ async function saved() {
 <template>
   <section class="space-y-5">
     <h1 class="text-2xl font-bold">
-      Paket &amp; Dispatch
+      {{ trackingView ? 'Tracking pengiriman' : 'Paket & Dispatch' }}
     </h1>
     <InventoryListTable
       title="Paket"
@@ -142,15 +143,15 @@ async function saved() {
           </UFormField><UFormField label="ID layanan jika kode sama">
             <UInput
               v-model="serviceId"
-              @update:model-value="chosenRate = undefined"
               type="number"
               min="1"
+              @update:model-value="chosenRate = undefined"
             />
           </UFormField><UFormField label="Kode layanan">
             <UInput
               v-model="service"
-              @update:model-value="chosenRate = undefined"
               required
+              @update:model-value="chosenRate = undefined"
             />
           </UFormField>
         </div>

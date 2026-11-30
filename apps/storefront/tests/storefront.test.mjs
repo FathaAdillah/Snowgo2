@@ -10,9 +10,10 @@ const server = await createServer({
 })
 after(() => server.close())
 
-async function render(name, props, content) {
+async function render(name, props, content, globals = {}) {
   const { default: component } = await server.ssrLoadModule('/app/components/' + name + '.vue')
   const app = createSSRApp({ render: () => h(component, props, () => content) })
+  Object.assign(app.config.globalProperties, globals)
   app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default()) })
   app.component('SnowIcon', () => null)
   return renderToString(app)
@@ -27,6 +28,14 @@ test('an empty catalog keeps the reference copy and package icon, filtered resul
   const filtered = await render('StoreEmpty', { filtered: true })
   assert.match(filtered, /Produk tidak ditemukan/)
   assert.match(filtered, /href="\/shop"/)
+})
+
+test('a published catalog card renders its cover, product link and available offer', async () => {
+  const html = await render('ProductGrid', { products: [{
+    name: 'Tote Bag Snowgo', slug: 'tote-bag-snowgo', cover_url: '/catalog/trial.png', category_slugs: ['merchandise'],
+    offers: [{ method: 'RTS', from_amount: 95000, available: true }]
+  }] }, undefined, { rupiah: amount => `Rp ${amount}` })
+  for (const text of ['Tote Bag Snowgo', 'href="/produk/tote-bag-snowgo"', 'src="/catalog/trial.png"', 'Siap kirim', 'Rp 95000']) assert.ok(html.includes(text), text)
 })
 
 test('a slow or failed read cannot render the successful empty state', async () => {

@@ -13,6 +13,20 @@ use Illuminate\Support\Facades\DB;
 
 final class AllocationLifecycle
 {
+    /** Order completion has validated delivery of every non-cancelled unit under the order lock. */
+    public static function fulfill(int $order, ?int $actor): void
+    {
+        $items = DB::table('order_items')->where('order_id', $order)->where('delivered_qty', '>', 0)->pluck('id');
+        $rows = DB::table('preorder_allocations')->whereIn('order_item_id', $items)->where('status', 'CONFIRMED')->orderBy('id')->lockForUpdate()->pluck('id');
+        if ($rows->count() !== $items->count()) {
+            throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Delivered preorder units must have confirmed allocations.');
+        }
+        DB::table('preorder_allocations')->whereIn('id', $rows)->update(['status' => 'FULFILLED']);
+        foreach ($rows as $id) {
+            app(Journal::class)->transition(Subject::Allocation, $id, 'status', 'CONFIRMED', 'FULFILLED', 'order:COMPLETE', $actor);
+        }
+    }
+
     public static function recordShortage(int $itemId, int $qty, int $actor, int $reason): void
     {
         $allocation = DB::table('preorder_allocations')->where(['order_item_id' => $itemId, 'status' => 'CONFIRMED'])->lockForUpdate()->firstOrFail();
