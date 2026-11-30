@@ -9,6 +9,7 @@ const write = useRetryableCustomerWrite()
 const quantities = reactive<Record<string, number>>({})
 const address = ref('')
 const shipping = ref('')
+const shippingOptions = ref<Preview['shipping_quotes']>([])
 const preview = ref<Preview>()
 const quotedShipping = ref<string>()
 const initialQuoteButton = useTemplateRef('initialQuoteButton')
@@ -21,6 +22,7 @@ const version = computed(() => data.value?.data.version ?? 0)
 const currentPreview = computed(() => quotedShipping.value === shipping.value ? preview.value : undefined)
 watch([address, version], () => {
   shipping.value = ''
+  shippingOptions.value = []
   preview.value = undefined
   quotedShipping.value = undefined
 }, { flush: 'sync' })
@@ -51,12 +53,14 @@ async function quote() {
     try {
       const response = await customerWrite<{ data: Preview }>('/checkout/previews', 'POST', requested)
       if (requested.address_id === address.value && requested.cart_version === version.value) {
+        if (!requested.shipping_quote_id) shippingOptions.value = response.data.shipping_quotes
         preview.value = response.data
         quotedShipping.value = requested.shipping_quote_id ?? ''
       }
     } catch (err) {
       if ((err as { status?: number }).status === 409) {
         shipping.value = ''
+        shippingOptions.value = []
         preview.value = undefined
         await refresh()
       }
@@ -84,6 +88,7 @@ async function checkout() {
     } catch (err) {
       if ((err as { status?: number, data?: { code?: string } }).status === 409 && (err as { data?: { code?: string } }).data?.code !== 'REQUEST_IN_PROGRESS') {
         shipping.value = ''
+        shippingOptions.value = []
         preview.value = undefined
         await refresh()
       }
@@ -162,7 +167,7 @@ async function checkout() {
           <h2>Checkout</h2>
           <p>Perkiraan harga produk {{ rupiah(data.data.estimated_total_amount) }}</p>
           <AddressSelect v-model="address" />
-          <div v-if="!preview?.shipping_quotes.length">
+          <div v-if="!shippingOptions.length">
             <button
               type="button"
               :aria-disabled="busy || !address"
@@ -171,7 +176,7 @@ async function checkout() {
               Hitung tagihan & ongkir
             </button>
           </div>
-          <template v-if="preview?.shipping_quotes.length">
+          <template v-if="shippingOptions.length">
             <label>Pilih pengiriman<select
               v-model="shipping"
               ref="shippingSelect"
@@ -179,7 +184,7 @@ async function checkout() {
             >
               <option value="">Pilih layanan</option>
               <option
-                v-for="o in preview.shipping_quotes"
+                v-for="o in shippingOptions"
                 :key="o.id"
                 :value="o.id"
               >{{ o.carrier_label }} · {{ o.service_code }} · {{ rupiah(o.amount) }} · {{ o.estimated_days_from }}–{{ o.estimated_days_to }} hari · {{ o.source === 'MANUAL' ? 'Tarif toko' : 'Tarif kurir' }}</option>
