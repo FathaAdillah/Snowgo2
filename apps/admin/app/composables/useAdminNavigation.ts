@@ -1,3 +1,5 @@
+import { directoryLink } from './useDirectories'
+
 export interface NavChild {
   permission?: string | readonly string[]
   label: string
@@ -39,7 +41,7 @@ export const adminNavigation: NavEntry[] = [
     icon: 'i-lucide-shopping-bag',
     children: [
       { label: 'Pesanan & RTS', icon: 'i-lucide-package', to: '/orders', permission: 'orders.order.view' },
-      { label: 'Kampanye Preorder', icon: 'i-lucide-calendar-clock' },
+      { label: 'Kampanye Preorder', icon: 'i-lucide-calendar-clock', ...directoryLink('preorders') },
       { label: 'Batch Pengadaan', icon: 'i-lucide-boxes', to: '/procurement', permission: 'procurement.batch.view' },
       { label: 'Request Order', icon: 'i-lucide-message-square-quote', to: '/request-orders', permission: 'request_orders.request.view' },
       { label: 'Invoice', icon: 'i-lucide-file-text', to: '/invoices', permission: 'invoicing.invoice.view' },
@@ -64,7 +66,7 @@ export const adminNavigation: NavEntry[] = [
     icon: 'i-lucide-truck',
     children: [
       { label: 'Paket & Dispatch', icon: 'i-lucide-package-check', to: '/shipping/packages', permission: 'shipping.shipment.view' },
-      { label: 'Tracking', icon: 'i-lucide-map-pin' },
+      { label: 'Tracking', icon: 'i-lucide-map-pin', to: '/shipping/tracking', permission: 'shipping.shipment.view' },
       { label: 'Kurir', icon: 'i-lucide-route', to: '/shipping/couriers', permission: 'shipping.courier.view' },
       { label: 'Layanan Kurir', icon: 'i-lucide-route', to: '/shipping/courier-services', permission: 'shipping.service.view' },
       { label: 'Tarif Kirim', icon: 'i-lucide-route', to: '/shipping/shipping-rates', permission: 'shipping.rate.view' }
@@ -75,12 +77,12 @@ export const adminNavigation: NavEntry[] = [
     label: 'Katalog',
     icon: 'i-lucide-tags',
     children: [
-      { label: 'Produk', icon: 'i-lucide-shirt' },
-      { label: 'Varian & SKU', icon: 'i-lucide-layers' },
-      { label: 'Kategori & Brand', icon: 'i-lucide-folder-tree' },
-      { label: 'Koleksi & Tag', icon: 'i-lucide-bookmark' },
-      { label: 'Atribut', icon: 'i-lucide-sliders-horizontal' },
-      { label: 'Media', icon: 'i-lucide-image' }
+      { label: 'Produk', icon: 'i-lucide-shirt', ...directoryLink('products') },
+      { label: 'Varian & SKU', icon: 'i-lucide-layers', ...directoryLink('variants') },
+      { label: 'Kategori & Brand', icon: 'i-lucide-folder-tree', ...directoryLink('taxonomy') },
+      { label: 'Koleksi & Tag', icon: 'i-lucide-bookmark', ...directoryLink('collections') },
+      { label: 'Atribut', icon: 'i-lucide-sliders-horizontal', ...directoryLink('attributes') },
+      { label: 'Media', icon: 'i-lucide-image', ...directoryLink('media') }
     ]
   },
   {
@@ -99,7 +101,7 @@ export const adminNavigation: NavEntry[] = [
     type: 'group',
     label: 'Pelanggan',
     icon: 'i-lucide-users',
-    children: [{ label: 'Daftar Pelanggan', icon: 'i-lucide-contact-round' }]
+    children: [{ label: 'Daftar Pelanggan', icon: 'i-lucide-contact-round', ...directoryLink('customers') }]
   },
   {
     type: 'group',
@@ -115,8 +117,8 @@ export const adminNavigation: NavEntry[] = [
     label: 'Master Data',
     icon: 'i-lucide-database',
     children: [
-      { label: 'Wilayah', icon: 'i-lucide-map' },
-      { label: 'Unit, Pajak & Alasan', icon: 'i-lucide-list-checks' }
+      { label: 'Wilayah', icon: 'i-lucide-map', ...directoryLink('regions') },
+      { label: 'Unit, Pajak & Alasan', icon: 'i-lucide-list-checks', ...directoryLink('references') }
     ]
   },
   {

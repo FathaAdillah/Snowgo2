@@ -16,12 +16,37 @@ const inventory = await server.ssrLoadModule('/app/composables/useInventory.ts')
 const procurement = await server.ssrLoadModule('/app/composables/useProcurement.ts')
 const requestOrders = await server.ssrLoadModule('/app/composables/useRequestOrders.ts')
 const { adminNavigation, hasPageAccess } = await server.ssrLoadModule('/app/composables/useAdminNavigation.ts')
+const { directorySources } = await server.ssrLoadModule('/app/composables/useDirectories.ts')
 const caseActions = await server.ssrLoadModule('/app/composables/useCaseAction.ts')
 const components = {}
-for (const name of ['AdminRowAction', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker']) {
+for (const name of ['AdminRowAction', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'ShippingPackageList']) {
   components[name] = await load(`components/${name}.vue`)
 }
 const wh = { id: 9, code: 'BDG', name: 'Bandung', active: true, is_default: false, district_code: '11.01.01', address: 'Jalan A' }
+
+test('directory links accept the individual view permissions of their resources', () => {
+  const links = adminNavigation.flatMap(entry => entry.children ?? []).filter(row => row.to?.startsWith('/directory/'))
+  assert.equal(links.length, 10)
+  for (const link of links) {
+    const sources = directorySources(link.to.split('/').pop())
+    assert.ok(sources.length)
+    assert.equal(hasPageAccess(link.permission, () => false), false)
+    for (const resource of sources) {
+      const can = grant => grant === resource.permission
+      assert.equal(hasPageAccess(link.permission, can), true)
+      assert.deepEqual(sources.filter(s => can(s.permission)), [resource])
+    }
+  }
+  assert.deepEqual(directorySources('constructor'), [])
+})
+
+test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
+  const fixture = { params: { group: 'taxonomy' }, rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
+  const { html, requests } = await render('pages/directory/[group]', ['catalog.brand.view'], fixture)
+  assert.deepEqual(requests.map(r => r.url()), ['/api/v1/admin/brands'])
+  assert.match(html, /Aurora Records/)
+  assert.doesNotMatch(html, /Kategori/)
+})
 
 test('shipping master actions have no visible text and keep tooltip, target, permissions and confirmation', async () => {
   const show = (active, ...actions) => render('components/ShippingMasterTable', actions.map(a => `shipping.courier.${a}`),
@@ -432,6 +457,12 @@ test('shipping readers see packages but cannot plan without action grants', asyn
   const show = grants => render('pages/shipping/packages', grants, { rows: [], total: 0 })
   const reader = await show(['shipping.shipment.view'])
   assert.equal(reader.meta.permission, 'shipping.shipment.view')
+  assert.equal(reader.meta.alias, undefined)
+  assert.equal(reader.requests[0].query.value.status, undefined)
+  const tracker = await render('pages/shipping/tracking', ['shipping.shipment.view'], { rows: [] })
+  assert.equal(tracker.meta.permission, 'shipping.shipment.view')
+  assert.equal(tracker.requests[0].query.value.status, 'FAILED')
+  assert.match(tracker.html, /Tracking pengiriman/)
   assert.doesNotMatch(reader.html, /Tinjau paket/)
   assert.match((await show(['shipping.shipment.view', 'shipping.shipment.manage', 'shipping.shipment.create'])).html, /Tinjau paket/)
   const links = adminNavigation.find(e => e.label === 'Pengiriman').children
