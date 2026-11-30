@@ -108,7 +108,9 @@ async function checkout() {
       <h2
         ref="resultHeading"
         tabindex="-1"
-      >Pesanan dibuat</h2>
+      >
+        Pesanan dibuat
+      </h2>
       <NuxtLink
         v-for="n in result"
         :key="n"
@@ -190,7 +192,9 @@ async function checkout() {
               >{{ o.carrier_label }} · {{ o.service_code }} · {{ rupiah(o.amount) }} · {{ o.estimated_days_from }}–{{ o.estimated_days_to }} hari · {{ o.source === 'MANUAL' ? 'Tarif toko' : 'Tarif kurir' }}</option>
             </select>
             </label>
-            <p id="shipping-hint">Setelah memilih layanan, hitung kembali tagihan sebelum konfirmasi.</p>
+            <p id="shipping-hint">
+              Setelah memilih layanan, hitung kembali tagihan sebelum konfirmasi.
+            </p>
             <div>
               <button
                 ref="updateQuoteButton"
