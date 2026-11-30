@@ -77,6 +77,10 @@ Untuk merge: Pint, Larastan, web lint/typecheck dan unit, feature/API/PostgreSQL
 
 **Hasil 30 November 2026, Chromium lokal:** setelah distrik dinonaktifkan di antara preview dan konfirmasi, POST checkout mengembalikan 422. Fokus menuju alamat yang terlihat dan terhubung ke pesan; tidak ada order. Setelah distrik diaktifkan, retry menghasilkan satu order (201) dan fokus menuju “Pesanan dibuat”. Perubahan ongkir bisa dilakukan dengan keyboard. Tidak ada overflow di 320/390 px. Tab, Shift+Tab, Escape, dan pengembalian fokus dialog admin lulus. Kontras teks tombol terendah 7,51:1; indikator fokus 17,83:1. Axe tidak menemukan pelanggaran otomatis pada alur yang diuji. Ini bukan sertifikasi seluruh aplikasi, pengujian pembaca layar, atau uji perangkat fisik.
 
+**Review teknis TASK-036, 30 November 2026.** Pada stack lokal dengan PostgreSQL, Redis, ClamAV dan MinIO, 69 tes identitas pelanggan/staf, OAuth, izin admin, file privat, cache, log dan kebijakan browser lulus. `BrowserRequestPolicyTest` memeriksa respons biasa dan preflight tanpa izin CORS lintas origin. Ia juga memakai pasangan cookie dari Sanctum untuk login tanpa metadata `Sec-Fetch-Site`: token yang tidak dikirim menghasilkan 419, token yang cocok menghasilkan sesi pelanggan.
+
+Seluruh 52 tes admin/storefront lulus. Hasil browser di atas berasal dari [uji checkout dan dialog admin](https://github.com/FathaAdillah/Snowgo2/pull/70); kode kedua UI tidak berubah sejak uji tersebut. [CI revisi dasar](https://github.com/FathaAdillah/Snowgo2/actions/runs/46375565847) memverifikasi audit dependensi terkunci dan pemindaian image API, admin dan storefront. Review ini menutup lingkup teknis TASK-036, bukan persetujuan go-live TASK-039 atau aktivasi konsol operator di produksi.
+
 ## Baseline lokal TASK-037
 
 Docker, 8 vCPU, RAM sekitar 31 GiB, PostgreSQL 16.10 (`max_connections=160`), provider eksternal nonaktif, satu gudang. Bukan pengukuran VPS staging. Gunakan **hanya DB disposable**; suite checkout membersihkan tabel.
