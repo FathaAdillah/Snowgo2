@@ -23,17 +23,18 @@ function toggleUnread() {
 async function markRead(id: string, event: MouseEvent) {
   const button = event.currentTarget as HTMLButtonElement
   const detail = button.closest('li')?.querySelector('a')
+  let restoreFocus = false
   await run(async () => {
     const { data: updated } = await customerWrite<Receipt>('/notifications/' + id + '/read-receipt', 'PUT')
-    const restoreFocus = document.activeElement === button
+    restoreFocus = document.activeElement === button
     if (data.value) {
       data.value = { ...data.value, data: data.value.data.map(item => item.id === id ? updated : item) }
     }
-    await nextTick()
-    if (restoreFocus && document.activeElement === document.body) {
-      (detail?.isConnected ? detail : unreadFilter.value)?.focus()
-    }
   }, 'Notifikasi ditandai sudah dibaca.')
+  await nextTick()
+  if (restoreFocus && document.activeElement === document.body) {
+    (detail?.isConnected ? detail : unreadFilter.value)?.focus()
+  }
 }
 </script>
 
