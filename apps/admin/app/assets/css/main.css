@@ -67,7 +67,7 @@
   }
 }
 
-.confirm-admin-dialog {
+@utility confirm-admin-dialog {
   --ui-primary: var(--ui-color-primary-800);
 
   &:where(.dark, .dark *) {
