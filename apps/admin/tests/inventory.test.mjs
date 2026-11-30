@@ -56,6 +56,23 @@ test('coupon readers see quota counters without fetching promotion rules', async
   assert.doesNotMatch(html, />Promosi</)
 })
 
+test('promotion actions require manage plus the action grant and send only edited fields', async () => {
+  const row = { id: 4, name: 'Hemat', kind: 'PERCENT', percent_bps: 300, starts_at: '2026-12-01T17:00:00.123456Z', ends_at: '2026-12-02T17:00:00Z', active: true }
+  const show = (...actions) => render('components/PromotionManager', actions.map(a => `promotions.promotion.${a}`), { rows: [row] })
+  assert.deepEqual((await show('view', 'update')).buttons, {})
+  const editor = await show('view', 'manage', 'update')
+  assert.deepEqual(Object.keys(editor.buttons), ['Edit promosi Hemat'])
+  editor.buttons['Edit promosi Hemat'].onClick()
+  assert.equal(editor.state.form.value.start, '2026-12-02T00:00:00')
+  editor.state.form.value.name = 'Hemat Mingguan'
+  editor.state.save()
+  assert.deepEqual(editor.state.action.value.body, { name: 'Hemat Mingguan' })
+  const admin = await show('view', 'manage', 'create', 'update', 'archive')
+  admin.buttons['Arsipkan promosi Hemat'].onClick()
+  assert.deepEqual(admin.state.action.value.body, { active: false })
+  assert.ok(admin.buttons['Tambah promosi'])
+})
+
 test('shipping master actions have no visible text and keep tooltip, target, permissions and confirmation', async () => {
   const show = (active, ...actions) => render('components/ShippingMasterTable', actions.map(a => `shipping.courier.${a}`),
     { rows: [{ id: 9, name: 'JNE', active }] }, { title: 'Kurir', resource: 'couriers', grant: 'shipping.courier', fields: { name: 'Nama' } })

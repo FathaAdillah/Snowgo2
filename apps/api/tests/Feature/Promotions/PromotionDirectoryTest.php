@@ -50,7 +50,7 @@ it('gives initial directory grants only to the documented roles and preserves ex
     $this->seed(PermissionSeeder::class);
     foreach (['admin', 'content_manager', 'product_manager', 'warehouse', 'finance'] as $role) {
         $r = Role::findByName($role);
-        foreach (['promotions.promotion.view', 'promotions.coupon.view'] as $p) {
+        foreach (['promotions.promotion.view', 'promotions.coupon.view', 'promotions.promotion.create', 'promotions.promotion.update', 'promotions.promotion.manage', 'promotions.promotion.archive'] as $p) {
             expect($r->hasPermissionTo($p))->toBe(in_array($role, ['admin', 'content_manager'], true));
         }
     }
@@ -58,4 +58,47 @@ it('gives initial directory grants only to the documented roles and preserves ex
     $role->revokePermissionTo('promotions.coupon.view');
     $this->seed(PermissionSeeder::class);
     expect($role->fresh()->hasPermissionTo('promotions.coupon.view'))->toBeFalse();
+});
+
+it('checks each write grant, validates the resulting rule and journals one change per idempotent intent', function () {
+    $this->seed(PermissionSeeder::class);
+    config(['sanctum.stateful' => ['admin.localhost'], 'auth.admin_url' => 'http://admin.localhost']);
+    $user = User::factory()->staff()->create(['two_factor_confirmed_at' => now()])->refresh();
+    $this->actingAs($user)->withHeader('Origin', 'http://admin.localhost')->withSession([
+        DeviceSessions::SURFACE_KEY => 'STAFF', 'staff.version' => $user->staff_session_version,
+        'staff.seen' => now()->timestamp, 'staff.started' => now()->timestamp,
+    ]);
+    $url = '/api/v1/admin/promotions';
+    $data = ['name' => 'Pembukaan', 'kind' => 'FIXED', 'fixed_amount' => 10000,
+        'starts_at' => '2026-12-01T00:00:00+07:00', 'ends_at' => '2026-12-02T00:00:00+07:00'];
+    $post = fn ($body, $key) => $this->postJson($url, $body, ['Idempotency-Key' => $key]);
+    $user->givePermissionTo('promotions.promotion.view', 'promotions.promotion.manage');
+    $post($data, 'create')->assertForbidden();
+    $user->givePermissionTo('promotions.promotion.create');
+    $post($data + ['active' => true], 'activate-on-create')->assertForbidden();
+    $post($data + ['percent_bps' => 50], 'two')->assertUnprocessable();
+    $post($data + ['rule' => ['version' => 1]], 'scope')->assertUnprocessable();
+    $post(array_replace($data, ['ends_at' => '2026-11-30T17:00:00Z']), 'window')->assertUnprocessable();
+    $this->postJson($url, $data)->assertUnprocessable();
+    $id = $post($data, 'create')->assertCreated()->assertJsonPath('data.active', false)->json('data.id');
+    $post($data, 'create')->assertCreated()->assertJsonPath('data.id', $id);
+    $post(array_replace($data, ['name' => 'Different']), 'create')->assertUnprocessable();
+    $patch = fn ($body, $key) => $this->patchJson("$url/$id", $body, ['Idempotency-Key' => $key]);
+    $patch(['name' => 'Other'], 'update')->assertForbidden();
+    $user->givePermissionTo('promotions.promotion.update');
+    $patch(['active' => true], 'status')->assertForbidden();
+    $patch(['kind' => 'PERCENT', 'percent_bps' => 500], 'wrong')->assertUnprocessable();
+    $patch(['ends_at' => '2025-12-01T00:00:00Z'], 'too-early')->assertUnprocessable();
+    $patch(['kind' => 'PERCENT', 'percent_bps' => 500, 'fixed_amount' => null], 'switch')->assertOk()->assertJsonPath('data.fixed_amount', null);
+    $user->givePermissionTo('promotions.promotion.archive');
+    $patch(['active' => true], 'status')->assertOk()->assertJsonPath('data.active', true);
+    $patch(['active' => false], 'archive')->assertOk()->assertJsonPath('data.active', false);
+    $user->revokePermissionTo('promotions.promotion.create');
+    $post($data, 'create')->assertForbidden();
+    $this->patchJson("$url/99999", ['name' => 'Missing'], ['Idempotency-Key' => 'missing'])->assertNotFound();
+    expect(DB::table('promotions')->count())->toBe(1)
+        ->and(DB::table('outbox_events')->where('event_type', 'PromotionChanged')->count())->toBe(4)
+        ->and(DB::table('audit_logs')->where(['action' => 'PromotionChanged', 'actor_id' => $user->id])->count())->toBe(4);
+    $change = DB::table('audit_logs')->where('action', 'PromotionChanged')->orderBy('id')->skip(1)->first();
+    expect(json_decode($change->before)->fixed_amount)->toBe(10000)->and(json_decode($change->after)->percent_bps)->toBe(500);
 });
