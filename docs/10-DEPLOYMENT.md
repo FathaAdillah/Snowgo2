@@ -149,6 +149,8 @@ Jangan salin isi container MinIO yang berjalan sebagai backup produksi: periksa 
 
 **Belum disetujui.** Satu badan usaha tanpa cabang dan satu gudang adalah keputusan scope, bukan persetujuan kebijakan transaksi atau izin mengalihkan traffic.
 
+**Keputusan 30 November 2026 — TASK-038:** verifikasi staging dilewati untuk iterasi ini karena tidak ada host QA terpisah. Hanya latihan lokal di atas yang lulus; kemampuan memulihkan backup staging terenkripsi dari luar host belum terbukti. Keputusan ini tidak mengubah syarat go-live TASK-039 atau hasil uji kapasitas checkout TASK-037.
+
 | Pemilik keputusan | Bukti yang harus diarsipkan sebelum go-live | Status |
 |---|---|---|
 | PO & Finance | Rekening dan mata uang, pajak/invoice, reservasi/SLA verifikasi dan pembayaran terlambat, DP/kurs/biaya impor, retur/refund ([Q-01–Q-04](01-BRD.md#asumsi-dan-pertanyaan-terbuka)). Cocokkan satu siklus simulasi dengan laporan. | Menunggu |
