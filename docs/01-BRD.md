@@ -77,11 +77,11 @@ Dependensi operasi mencakup rekening usaha, kebijakan publik, operator verifikas
 
 | Kelompok | ID | Asumsi yang dipakai untuk desain | Keputusan yang dibutuhkan |
 |---|---|---|---|
-| Critical | Q-01 | ASSUMPTION satu badan usaha dan IDR, checkout lunas sebelum RTS dikirim | Setujui rekening, kewajiban pajak dan definisi invoice usaha |
+| Critical | Q-01 | **Dikonfirmasi PO (30 November 2026): satu badan usaha, tanpa multi-company atau cabang.** IDR dan pelunasan sebelum RTS dikirim masih asumsi. | Konfirmasi mata uang, aturan pembayaran, rekening, kewajiban pajak dan definisi invoice usaha |
 | Critical | Q-02 | ASSUMPTION reserve 60 menit, bukti valid memperpanjang sampai maksimum 24 jam dari submit | Setujui SLA finance dan perlakuan transfer kedaluwarsa, termasuk late-payment review window 7 hari yang diusulkan |
 | Critical | Q-03 | ASSUMPTION biaya impor/EMS disetujui pelanggan, dihitung per item, dan ditagih sebelum shipment | Tentukan rumus dan pemilik persetujuan biaya, aturan DP/minimum dan kurs |
 | Critical | Q-04 | ASSUMPTION return 48 jam dari delivered, pembatalan setelah dana masuk melalui review | Tetapkan kondisi full/partial refund, potongan pihak ketiga dan pengecualian konsumen |
-| Important | Q-05 | ASSUMPTION satu gudang RTS aktif sebagai default fulfillment untuk MVP; stok multi-gudang tetap tercatat | Tentukan gudang asal, SLA dispatch, dan tarif domestik awal |
+| Important | Q-05 | **Dikonfirmasi PO (30 November 2026): satu gudang operasional untuk saat ini.** Transfer antar-gudang bukan alur operasional MVP. | Tentukan lokasi asal pengiriman, SLA dispatch dan tarif domestik awal |
 | Important | Q-06 | ASSUMPTION multi-kurir manual; Biteship hanya kandidat integrasi tracking jika akses dan biaya disetujui | Pilih provider dan cek cakupan layanan |
 | Important | Q-07 | ASSUMPTION staff punya email terpisah dan pengaitan Google ke akun lama memerlukan bukti akses akun lama | Setujui prosedur recovery dan onboarding staff |
 | Important | Q-08 | ASSUMPTION Dokploy atau host Docker kompatibel, backup ke lokasi terpisah | Tentukan host, alamat email, incident owner dan target retensi |

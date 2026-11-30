@@ -388,6 +388,20 @@ h3 {
   padding: clamp(16px,3vw,28px);
 }
 
+.checkout-page,.checkout-page .panel,.checkout-page label {
+  grid-template-columns: minmax(0,1fr);
+}
+
+.checkout-page select {
+  width: 100%;
+  min-width: 0;
+}
+
+.checkout-page .list-row > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .narrow {
   max-width: 600px;
   margin: 0 auto;

@@ -217,7 +217,7 @@ it('leaves the chosen shipping option reusable when cart conversion fails after 
 function checkoutWorker(array $intents, string $barrier, int $workers): Closure
 {
     return static function () use ($intents, $barrier, $workers) {
-        if (DB::connection()->getDatabaseName() !== 'snowego_test') {
+        if (DB::scalar('select current_database()') !== 'snowego_test') {
             throw new LogicException('Expected disposable test database.');
         }
         touch($barrier.'/'.getmypid());
@@ -230,12 +230,14 @@ function checkoutWorker(array $intents, string $barrier, int $workers): Closure
         }
         $results = [];
         foreach ($intents as [$owner,$data]) {
+            $start = hrtime(true);
             try {
                 app(ConfirmCheckout::class)->submit($owner, $data);
-                $results[] = 'OK';
+                $outcome = 'OK';
             } catch (ApiProblem $e) {
-                $results[] = $e->getStatusCode().':'.$e->errorCode;
+                $outcome = $e->getStatusCode().':'.$e->errorCode;
             }
+            $results[] = ['outcome' => $outcome, 'ms' => (hrtime(true) - $start) / 1e6];
         }
 
         return $results;
@@ -270,7 +272,12 @@ it('reserves exactly the available units when independent buyers confirm competi
         }
         rmdir($barrier);
     }
-    $outcomes = array_count_values($results);
+    $outcomes = array_count_values(array_column($results, 'outcome'));
+    if (getenv('CHECKOUT_STRESS_100') === '1' && $count === 100) {
+        $times = array_column($results, 'ms');
+        sort($times);
+        printf("\nCheckout: %s, submit p95=%.1f ms\n", json_encode($outcomes, JSON_THROW_ON_ERROR), $times[(int) ceil(count($times) * 0.95) - 1]);
+    }
     expect($outcomes['OK'])->toBe($units)->and($outcomes[$po ? '409:QUOTA_FULL' : '409:OUT_OF_STOCK'])->toBe($count - $units);
     $this->assertDatabaseCount('orders', $units);
     $this->assertDatabaseCount('invoices', $units);
@@ -285,6 +292,8 @@ it('reserves exactly the available units when independent buyers confirm competi
     } else {
         expect(DB::table('orders')->where(['status' => 'PENDING_PAYMENT', 'payment_status' => 'UNPAID'])->count())->toBe($units)
             ->and(DB::table('stock_reservations')->where('status', 'ACTIVE')->count())->toBe($units)
+            ->and(DB::table('outbox_events')->where('event_type', 'InvoiceIssued')->count())->toBe($units)
+            ->and(DB::table('outbox_events')->where('event_type', 'StockReserved')->count())->toBe($units)
             ->and(DB::table('shipping_quotes')->whereNotNull('used_at')->count())->toBe($units)
             ->and(DB::table('carts')->where('status', 'ACTIVE')->count())->toBe($count - $units);
         $this->assertDatabaseHas('inventory_levels', ['available' => 0, 'reserved' => $units, 'on_hand' => $units, 'committed' => 0]);

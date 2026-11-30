@@ -15,6 +15,8 @@ const activeQuote = computed(() => quotedShipping.value === shipping.value ? pre
 const result = ref<string[]>([])
 const notes = ref('')
 const confirmation = useTemplateRef<HTMLHeadingElement>('confirmation')
+const checkoutPanel = useTemplateRef<HTMLDivElement>('checkoutPanel')
+const errorSummary = useTemplateRef<HTMLParagraphElement>('errorSummary')
 const version = computed(() => data.value?.data.version ?? 0)
 watch([address, version], () => {
   shipping.value = ''
@@ -37,9 +39,17 @@ async function change(id: string, remove: boolean) {
 function input() {
   return { cart_version: version.value, address_id: address.value, ...(shipping.value ? { shipping_quote_id: shipping.value } : {}) }
 }
+async function runCheckout(action: () => Promise<void>, message = '') {
+  if (busy.value) return
+  const origin = document.activeElement
+  await run(action, message)
+  if (!problem.value) return
+  await nextTick()
+  focusCheckoutError(origin, checkoutPanel.value, errorSummary.value)
+}
 async function quote() {
   if (!address.value) return
-  await run(async () => {
+  await runCheckout(async () => {
     quotedShipping.value = undefined
     const requested = input()
     try {
@@ -71,7 +81,7 @@ async function checkout(event: MouseEvent) {
   if (!activeQuote.value?.quote_hash) return
   const trigger = event.currentTarget
   const body = { ...input(), quote_hash: activeQuote.value.quote_hash, ...(notes.value ? { notes: notes.value } : {}) }
-  await run(async () => {
+  await runCheckout(async () => {
     try {
       const response = await write<{ data: { order_numbers: string[] } }>('/checkout', body)
       const hadFocus = document.activeElement === trigger
@@ -95,11 +105,13 @@ async function checkout(event: MouseEvent) {
 </script>
 
 <template>
-  <section class="stack">
+  <section class="stack checkout-page">
     <h1>Keranjang</h1>
     <p
+      ref="errorSummary"
       :class="{ 'sr-only': !problem }"
       role="alert"
+      tabindex="-1"
     >
       {{ problem }}
     </p>
@@ -170,7 +182,10 @@ async function checkout(event: MouseEvent) {
             </button>
           </form>
         </article>
-        <div class="panel stack">
+        <div
+          ref="checkoutPanel"
+          class="panel stack"
+        >
           <h2>Checkout</h2>
           <p>Perkiraan harga produk {{ rupiah(data.data.estimated_total_amount) }}</p>
           <AddressSelect

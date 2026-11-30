@@ -91,6 +91,30 @@ test('customer actions keep validation messages by field and clear them on retry
   assert.deepEqual(action.fieldErrors.value, {})
 })
 
+test('checkout validation focuses the first invalid control or summary without stealing focus', async (t) => {
+  const { focusCheckoutError } = await server.ssrLoadModule('/app/composables/useCustomerAction.ts')
+  const origin = { isConnected: true }
+  const body = {}
+  const activeLink = {}
+  const document = { activeElement: origin, body }
+  globalThis.document = document
+  t.after(() => {
+    delete globalThis.document
+  })
+  const field = { focus: () => (document.activeElement = field) }
+  const summary = { focus: () => (document.activeElement = summary) }
+  const panel = { querySelector: selector => selector === '[aria-invalid="true"]' ? field : null }
+  focusCheckoutError(origin, panel, summary)
+  assert.equal(document.activeElement, field)
+  document.activeElement = activeLink
+  focusCheckoutError(origin, panel, summary)
+  assert.equal(document.activeElement, activeLink)
+  origin.isConnected = false
+  document.activeElement = body
+  focusCheckoutError(origin, null, summary)
+  assert.equal(document.activeElement, summary)
+})
+
 test('the account inbox shows the notification link and only offers a receipt for unread entries', async (t) => {
   const { default: Inbox } = await server.ssrLoadModule('/app/pages/akun/notifikasi.vue')
   const { default: CustomerLinks } = await server.ssrLoadModule('/app/components/CustomerLinks.vue')

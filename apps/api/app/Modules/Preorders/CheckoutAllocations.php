@@ -15,6 +15,9 @@ final class CheckoutAllocations
      * @return Collection<int,\stdClass> */
     public function offers(Collection $ids, int $owner, bool $submit): Collection
     {
+        if ($ids->isEmpty()) {
+            return collect();
+        }
         $query = DB::table('preorder_campaign_variants')->whereIn('id', $ids);
         $campaigns = DB::table('preorder_campaigns')->whereIn('id', (clone $query)->select('campaign_id'))->where('status', 'OPEN')
             ->whereRaw('starts_at <= clock_timestamp() AND ends_at > clock_timestamp()')->orderBy('id')->sharedLock()->get()->keyBy('id');
