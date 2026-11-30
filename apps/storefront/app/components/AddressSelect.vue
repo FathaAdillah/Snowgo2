@@ -38,23 +38,26 @@ watch(data, (rows) => {
         v-if="error"
         :id="errorId"
       >{{ error }}</small>
-      <div class="actions">
-        <button
-          v-if="page > 1"
-          type="button"
-          @click="page--"
-        >
-          Alamat sebelumnya
-        </button>
-        <button
-          v-if="data && page < data.meta.last_page"
-          type="button"
-          @click="page++"
-        >
-          Alamat berikutnya
-        </button>
-      </div>
     </StoreResult>
+    <div
+      v-if="status === 'success' && data"
+      class="actions"
+    >
+      <button
+        v-if="page > 1"
+        type="button"
+        @click="page--"
+      >
+        Alamat sebelumnya
+      </button>
+      <button
+        v-if="page < data.meta.last_page"
+        type="button"
+        @click="page++"
+      >
+        Alamat berikutnya
+      </button>
+    </div>
     <NuxtLink to="/akun/alamat">Kelola alamat</NuxtLink>
   </div>
 </template>
