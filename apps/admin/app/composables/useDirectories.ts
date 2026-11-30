@@ -1,6 +1,6 @@
 import type { paths } from '@snowego/api-types'
 
-type Resource = 'products' | 'variants' | 'categories' | 'brands' | 'collections' | 'tags' | 'attributes' | 'attribute-values' | 'product-media' | 'customers' | 'regions' | 'units' | 'tax-classes' | 'reason-codes' | 'preorder-campaigns'
+type Resource = 'products' | 'variants' | 'categories' | 'brands' | 'collections' | 'tags' | 'attributes' | 'attribute-values' | 'product-media' | 'customers' | 'regions' | 'units' | 'tax-classes' | 'reason-codes' | 'preorder-campaigns' | 'promotions' | 'coupons'
 type Page<R extends Resource> = paths[`/admin/${R}`]['get']['responses'][200]['content']['application/json']
 export type DirectoryPage = Page<Resource>
 
@@ -9,6 +9,10 @@ function source<R extends Resource>(endpoint: R, title: string, permission: stri
 }
 
 export const directories = {
+  promotions: [
+    source('promotions', 'Promosi', 'promotions.promotion.view', { id: 'ID', name: 'Promosi', fixed_amount: 'Diskon (Rp)', percent_bps: 'Diskon (bps)', priority: 'Prioritas', active: 'Aktif' }),
+    source('coupons', 'Kupon', 'promotions.coupon.view', { code: 'Kode kupon', promotion_id: 'ID promosi', quota: 'Kuota', per_user_limit: 'Batas per pelanggan', held_qty: 'Ditahan', used_qty: 'Terpakai', active: 'Aktif' })
+  ],
   products: [source('products', 'Produk', 'catalog.product.view', { name: 'Produk', slug: 'Slug', status: 'Status' })],
   variants: [source('variants', 'Varian & SKU', 'catalog.variant.view', { sku: 'SKU', name: 'Varian', product_id: 'ID produk', rts_price_amount: 'Harga RTS (Rp)', weight_g: 'Berat (g)' })],
   taxonomy: [

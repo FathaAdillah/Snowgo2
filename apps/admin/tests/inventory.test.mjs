@@ -26,7 +26,7 @@ const wh = { id: 9, code: 'BDG', name: 'Bandung', active: true, is_default: fals
 
 test('directory links accept the individual view permissions of their resources', () => {
   const links = adminNavigation.flatMap(entry => entry.children ?? []).filter(row => row.to?.startsWith('/directory/'))
-  assert.equal(links.length, 10)
+  assert.equal(links.length, 11)
   for (const link of links) {
     const sources = directorySources(link.to.split('/').pop())
     assert.ok(sources.length)
@@ -46,6 +46,14 @@ test('a taxonomy reader fetches and renders brands without requesting categories
   assert.deepEqual(requests.map(r => r.url()), ['/api/v1/admin/brands'])
   assert.match(html, /Aurora Records/)
   assert.doesNotMatch(html, /Kategori/)
+})
+
+test('coupon readers see quota counters without fetching promotion rules', async () => {
+  const fixture = { params: { group: 'promotions' }, rows: [{ id: 1, code: 'HEMAT', quota: 8, held_qty: 2, used_qty: 1 }] }
+  const { html, requests } = await render('pages/directory/[group]', ['promotions.coupon.view'], fixture)
+  assert.deepEqual(requests.map(r => r.url()), ['/api/v1/admin/coupons'])
+  assert.match(html, /HEMAT/)
+  assert.doesNotMatch(html, />Promosi</)
 })
 
 test('shipping master actions have no visible text and keep tooltip, target, permissions and confirmation', async () => {

@@ -1,0 +1,14 @@
+<?php
+
+namespace Database\Seeders;
+
+final class PromotionPermissionsSeeder extends FeaturePermissions
+{
+    protected const ACTIONS = ['promotions.promotion.view', 'promotions.coupon.view'];
+
+    /** @return list<string> */
+    public static function initialGrants(string $role): array
+    {
+        return in_array($role, ['admin', 'content_manager'], true) ? self::ACTIONS : [];
+    }
+}

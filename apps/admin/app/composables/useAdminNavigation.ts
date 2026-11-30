@@ -110,7 +110,7 @@ export const adminNavigation: NavEntry[] = [
     icon: 'i-lucide-megaphone',
     children: [
       { label: 'Konten Storefront', icon: 'i-lucide-panels-top-left', to: '/content', permission: 'content.entry.view' },
-      { label: 'Promo & Kupon', icon: 'i-lucide-ticket-percent' }
+      { label: 'Promo & Kupon', icon: 'i-lucide-ticket-percent', ...directoryLink('promotions') }
     ]
   },
   {
