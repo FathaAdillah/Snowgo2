@@ -2,6 +2,7 @@
 
 use App\Support\Http\ApiExceptionRenderer;
 use App\Support\Http\AssignRequestId;
+use App\Support\Http\PreventApiCaching;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -14,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(AssignRequestId::class);
+        $middleware->prepend(PreventApiCaching::class);
         $middleware->statefulApi();
         $middleware->redirectGuestsTo(fn () => null); // API guests get 401, including clients sending Accept: */*.
     })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import vue from '@vitejs/plugin-vue'
 import { createServer } from 'vite'
-import { computed, createSSRApp, h, ref } from 'vue'
+import { computed, createSSRApp, h, ref, useId, watch } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 const server = await createServer({
@@ -37,6 +37,49 @@ test('a slow or failed read cannot render the successful empty state', async () 
   assert.doesNotMatch(failed, /Belum ada pesanan/)
   assert.match(await render('StoreResult', { ...props, status: 'success' }), /Belum ada pesanan/)
   assert.match(await render('StoreResult', { empty: false, status: 'success' }, 'Pesanan siap'), /Pesanan siap/)
+})
+
+test('checkout address selection explains an empty result and associates field errors', async (t) => {
+  const { default: AddressSelect } = await server.ssrLoadModule('/app/components/AddressSelect.vue')
+  const { default: StoreResult } = await server.ssrLoadModule('/app/components/StoreResult.vue')
+  const data = ref({ data: [], meta: { last_page: 1 } })
+  const globals = { ref, useId, watch, useFetch: () => ({ data, status: ref('success'), refresh: () => {} }) }
+  Object.assign(globalThis, globals)
+  t.after(() => {
+    for (const key of Object.keys(globals)) delete globalThis[key]
+  })
+  function renderAddress(error) {
+    const app = createSSRApp({ render: () => h(AddressSelect, { modelValue: 'address', error }) })
+    app.component('StoreResult', StoreResult)
+    app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default()) })
+    return renderToString(app)
+  }
+  const empty = await renderAddress()
+  assert.match(empty, /Tambahkan alamat pengiriman untuk melanjutkan/)
+  assert.match(empty, /href="\/akun\/alamat"/)
+  assert.doesNotMatch(empty, /<select/)
+
+  data.value.data = [{ id: 'address', recipient: 'Penerima', line1: 'Alamat', postal_code: '12345' }]
+  const invalid = await renderAddress('Periksa alamat pengiriman.')
+  const errorId = invalid.match(/aria-describedby="([^"]+)"/)?.[1]
+  assert.ok(errorId)
+  assert.match(invalid, /<select[^>]*aria-invalid="true"/)
+  assert.ok(invalid.includes(`id="${errorId}">Periksa alamat pengiriman.`))
+})
+
+test('customer actions keep validation messages by field and clear them on retry', async (t) => {
+  const { useCustomerAction } = await server.ssrLoadModule('/app/composables/useCustomerAction.ts')
+  globalThis.ref = ref
+  t.after(() => {
+    delete globalThis.ref
+  })
+  const action = useCustomerAction()
+  await action.run(() => Promise.reject({ data: { errors: { notes: ['Periksa catatan.'] } } }))
+  assert.equal(action.problem.value, 'Periksa catatan.')
+  assert.deepEqual(action.fieldErrors.value, { notes: ['Periksa catatan.'] })
+  await action.run(() => Promise.resolve())
+  assert.equal(action.problem.value, '')
+  assert.deepEqual(action.fieldErrors.value, {})
 })
 
 test('the account inbox shows the notification link and only offers a receipt for unread entries', async (t) => {
