@@ -142,6 +142,9 @@ test('preorder campaign transitions follow status and require manage plus the ac
   assert.deepEqual(Object.keys((await show('view', 'manage', 'close', 'start_procurement', 'cancel')).buttons), ['Mulai pengadaan kampanye Album'])
   row.variants[0].reserved_qty = 1
   assert.deepEqual((await show('view', 'manage', 'start_procurement')).buttons, {})
+  row.status = 'FULFILLING'
+  row.variants[0].reserved_qty = 0
+  assert.deepEqual(Object.keys((await show('view', 'manage', 'complete')).buttons), ['Selesaikan kampanye Album'])
 })
 
 test('scoped targeting is separate from rule editing, and an empty selection cannot become a global promotion', async () => {

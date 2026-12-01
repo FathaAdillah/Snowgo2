@@ -17,13 +17,13 @@ const steps: Step[] = [
 ]
 const { can } = useAdminAuth()
 const allowed = (step: Step) => can('preorders.campaign.manage') && can(`preorders.campaign.${step.action.toLowerCase()}`)
-// Mirrors CampaignWindow guards that the list counters can show; receipt-gated FULFILL is left to the API.
+// confirmed_qty counts consumed quota, including fulfilled units; per-allocation state is left to the API.
 const total = (row: Row, key: 'reserved_qty' | 'confirmed_qty') => row.variants.reduce((sum, v) => sum + v[key], 0)
 function ready(row: Row, action: string) {
   const reserved = total(row, 'reserved_qty')
   const confirmed = total(row, 'confirmed_qty')
   if (action === 'START_PROCUREMENT') return reserved === 0 && confirmed > 0
-  if (action === 'COMPLETE') return reserved === 0 && confirmed === 0
+  if (action === 'COMPLETE') return reserved === 0
   if (action === 'CANCEL') return confirmed === 0 || row.status === 'IN_PROCUREMENT'
   return true
 }
