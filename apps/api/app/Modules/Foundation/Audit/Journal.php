@@ -51,6 +51,9 @@ final class Journal
         if ($subject === Subject::Promotion) {
             $fields = [...$fields, 'name', 'kind', 'fixed_amount', 'percent_bps', 'min_spend_amount', 'max_discount_amount', 'priority', 'starts_at', 'ends_at', 'automatic'];
         }
+        if ($subject === Subject::Coupon) {
+            $fields = [...$fields, 'promotion_id', 'quota', 'per_user_limit'];
+        }
         if ($subject === Subject::BankAccount) {
             $fields = [...$fields, 'bank_code', 'masked_number'];
         }

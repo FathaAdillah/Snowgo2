@@ -17,6 +17,7 @@ const sources = computed(() => directorySources(route.params.group).filter(r => 
       :key="source.endpoint"
     >
       <PromotionManager v-if="source.endpoint === 'promotions'" />
+      <CouponManager v-else-if="source.endpoint === 'coupons'" />
       <DirectoryTable
         v-else
         :source="source"
