@@ -3,6 +3,7 @@
 namespace App\Modules\Identity\Http\Controllers;
 
 use App\Models\User;
+use App\Modules\Administration\ProviderModes;
 use App\Modules\Identity\Staff\StaffAccess;
 use App\Modules\Identity\Staff\StaffMfa;
 use App\Support\Http\ApiResponse;
@@ -13,7 +14,7 @@ use Illuminate\Http\Request;
 
 final class StaffAuthController
 {
-    private const ME = 'array{success:bool,message:string,data:array{id:int,surface:string,display_name:string,email:string,login_mfa_required:bool,roles:list<string>,permissions:list<string>},meta:array{request_id:string}}';
+    private const ME = 'array{success:bool,message:string,data:array{id:int,surface:string,display_name:string,email:string,login_mfa_required:bool,roles:list<string>,permissions:list<string>,modes:array{payment:string,shipping:string}},meta:array{request_id:string}}';
 
     #[HeaderParameter('X-XSRF-TOKEN', required: true, type: 'string')]
     #[Response(200, 'Provision authenticator for the invited account', type: 'array{success:bool,message:string,data:array{otpauth_uri:string,expires_at:string,secret:string},meta:array{request_id:string}}')]
@@ -76,8 +77,10 @@ final class StaffAuthController
     {
         $permissions = StaffAccess::permissions($user);
         $permissions = array_values(array_filter($permissions, static fn (string $ability): bool => ! in_array($ability, StaffAccess::OPERATOR_TOOLS, true) || StaffAccess::operatorEnabled($ability)));
+        $modes = app(ProviderModes::class);
 
         return ApiResponse::success(['id' => $user->id, 'surface' => User::STAFF, 'display_name' => $user->getAttribute('staff_display_name') ?? $user->email,
-            'email' => $user->email, 'login_mfa_required' => ! StaffAccess::passwordOnly($user), 'roles' => $user->getRoleNames()->values(), 'permissions' => $permissions]);
+            'email' => $user->email, 'login_mfa_required' => ! StaffAccess::passwordOnly($user), 'roles' => $user->getRoleNames()->values(), 'permissions' => $permissions,
+            'modes' => ['payment' => $modes->payment()->value, 'shipping' => $modes->shipping()->value]]);
     }
 }

@@ -2,10 +2,13 @@
 
 namespace App\Modules\Payments\Http;
 
+use App\Modules\Administration\PaymentMode;
+use App\Modules\Administration\ProviderModes;
 use App\Modules\Payments\PaymentData;
 use App\Modules\Payments\PaymentFlow;
 use App\Modules\Payments\Settlement;
 use App\Support\Http\ApiInput;
+use App\Support\Http\ApiProblem;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +49,9 @@ final class PaymentController
     public function create(Request $request): JsonResponse
     {
         $data = $request->validate(['invoice_numbers' => 'required|array|list|min:1|max:50', 'invoice_numbers.*' => 'required|string|max:40|distinct', 'bank_account_code' => 'required|string|max:32']);
+        if (app(ProviderModes::class)->payment() !== PaymentMode::Manual) {
+            throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Pembayaran transfer manual tidak aktif pada mode pembayaran saat ini.');
+        }
 
         return PaymentData::mutate($request, $data, [], fn () => PaymentData::detail(PaymentFlow::create($request->user()->id, $data['invoice_numbers'], $data['bank_account_code']), $request));
     }
@@ -56,6 +62,9 @@ final class PaymentController
     public function proof(Request $request, string $number): JsonResponse
     {
         $data = $request->validate(['file_id' => 'required|string|ulid']);
+        if (app(ProviderModes::class)->payment() !== PaymentMode::Manual) {
+            throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Bukti transfer manual tidak aktif pada mode pembayaran saat ini.');
+        }
 
         return PaymentData::mutate($request, $data, [], function () use ($request, $number, $data) {
             PaymentFlow::submit($number, $request->user()->id, $data['file_id']);

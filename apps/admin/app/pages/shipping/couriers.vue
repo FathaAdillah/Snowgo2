@@ -3,7 +3,7 @@ import type { InventoryAction } from '~/composables/useInventory'
 
 definePageMeta({ permission: 'shipping.courier.view' })
 const fields = { code: 'Kode', name: 'Nama' }
-const { can } = useAdminAuth()
+const { can, user } = useAdminAuth()
 const groups = computed(() => [
   ...['manage', 'create', 'update'].every(action => can(`shipping.courier.${action}`)) ? [{ label: 'Kurir', value: 'couriers' }] : [],
   ...can('geography.region.import')
@@ -27,7 +27,16 @@ async function saved() {
 </script>
 
 <template>
-  <section class="space-y-4">
+  <section v-if="user?.modes.shipping === 'rajaongkir'">
+    <UAlert
+      color="info"
+      title="Menu ini tidak dipakai pada mode RajaOngkir"
+    />
+  </section>
+  <section
+    v-else
+    class="space-y-4"
+  >
     <UCard v-if="can('shipping.provider.sync') && groups.length">
       <form
         class="flex flex-wrap items-end gap-3"

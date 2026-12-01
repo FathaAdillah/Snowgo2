@@ -11,12 +11,23 @@ const { default: page } = await server.ssrLoadModule('/app/pages/staff.vue')
 const { default: roleCards } = await server.ssrLoadModule('/app/pages/roles/index.vue')
 const { default: rowAction } = await server.ssrLoadModule('/app/components/AdminRowAction.vue')
 const { useStaffFilters } = await server.ssrLoadModule('/app/composables/useStaffFilters.ts')
+const { adminNavigation, filterNavigationByModes } = await server.ssrLoadModule('/app/composables/useAdminNavigation.ts')
 const openRole = { id: 2, name: 'packing', display_name: 'Packing', description: '', members: 0, system: false, editable: true, deletable: true, permissions: ['foundation.file.view'] }
 const staff = { id: 2, email: 'staff@example.test', roles: ['admin'], active: true, manageable: true }
 const grants = new Set()
 Object.assign(globalThis, {
   computed, ref, watch, useStaffFilters, definePageMeta() {}, useHead() {}, useToast: () => ({}),
   useAdminAuth: () => ({ can: permission => grants.has(permission), user: ref({ id: 1 }) })
+})
+test('provider modes hide only the corresponding navigation entries', () => {
+  const hidden = filterNavigationByModes(adminNavigation, { payment: 'rajaongkir', shipping: 'rajaongkir' })
+    .flatMap(entry => entry.type === 'group' ? entry.children : [])
+    .map(entry => entry.label)
+  for (const label of ['Rekening Tujuan', 'Kurir', 'Layanan Kurir', 'Tarif Kirim']) assert.ok(!hidden.includes(label))
+  const visible = filterNavigationByModes(adminNavigation, { payment: 'manual', shipping: 'api_co_id' })
+    .flatMap(entry => entry.type === 'group' ? entry.children : [])
+    .map(entry => entry.label)
+  for (const label of ['Rekening Tujuan', 'Kurir', 'Layanan Kurir', 'Tarif Kirim']) assert.ok(visible.includes(label))
 })
 async function render(permissions, component = page, requests = [], buttons = {}, fixture = {}) {
   grants.clear()
