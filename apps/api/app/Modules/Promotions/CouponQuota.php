@@ -2,6 +2,9 @@
 
 namespace App\Modules\Promotions;
 
+use App\Modules\Foundation\Audit\Journal;
+use App\Modules\Foundation\Audit\Subject;
+use App\Modules\Foundation\Outbox\Outbox;
 use App\Support\Http\ApiProblem;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
@@ -39,9 +42,10 @@ final class CouponQuota
             (clone $usages)->where('user_id', $user)->whereIn('status', ['HELD', 'USED'])->count() >= $coupon->per_user_limit) {
             throw new ApiProblem(409, 'QUOTA_FULL', 'Coupon quota is exhausted.');
         }
-        DB::table('coupon_usages')->insert(['coupon_id' => $couponId, 'checkout_id' => $checkoutId, 'user_id' => $user,
+        $id = DB::table('coupon_usages')->insertGetId(['coupon_id' => $couponId, 'checkout_id' => $checkoutId, 'user_id' => $user,
             'discount_amount' => $discount, 'expires_at' => $expires->format('Y-m-d H:i:s.uP'), 'status' => 'HELD']);
         DB::table('coupons')->where('id', $couponId)->increment('held_qty');
+        self::record($id, null, 'HELD', $user);
     }
 
     /** Caller has locked and verified that initial invoices of the eligible groups are paid. */
@@ -62,7 +66,8 @@ final class CouponQuota
         $coupon = DB::table('coupons')->where('id', $couponId);
         (clone $coupon)->lockForUpdate()->firstOrFail();
         $usage = DB::table('coupon_usages')->where('coupon_id', $couponId)->where('checkout_id', $checkoutId);
-        $state = $usage->value('status');
+        $row = (clone $usage)->first(['id', 'status']);
+        $state = $row?->status;
         if ($state === $target) {
             return;
         }
@@ -71,6 +76,13 @@ final class CouponQuota
         }
         $usage->update(['status' => $target]);
         $coupon->decrement('held_qty', 1, $target === 'USED' ? ['used_qty' => DB::raw('used_qty + 1')] : []);
+        self::record($row->id, 'HELD', $target, null);
+    }
+
+    private static function record(int $id, ?string $from, string $to, ?int $actor): void
+    {
+        app(Journal::class)->audit('CouponUsageChanged', Subject::CouponUsage, $id, $actor, $from ? ['status' => $from] : null, ['status' => $to]);
+        app(Outbox::class)->record('CouponUsageChanged', 'coupon_usage', $id, ['status' => $to]);
     }
 
     private static function requireTransaction(): void

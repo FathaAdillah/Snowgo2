@@ -9,6 +9,7 @@ use App\Modules\Inventory\StockReservations;
 use App\Modules\Invoicing\InitialInvoices;
 use App\Modules\Orders\CheckoutOrders;
 use App\Modules\Preorders\CheckoutAllocations;
+use App\Modules\Promotions\CheckoutCoupon;
 use App\Modules\Shipping\DomesticQuotes;
 use App\Support\Http\ApiProblem;
 use Carbon\CarbonImmutable;
@@ -51,8 +52,12 @@ final class ConfirmCheckout
             $id = DB::table('checkouts')->insertGetId(['user_id' => $owner, 'cart_id' => $cart->id, 'cart_version' => $version,
                 'quote_hash' => $data['quote_hash'], 'intent_hash' => $intent, 'public_id' => $public]);
             $preorderDue = now()->addHours(24)->toIso8601String();
+            foreach ($plan['groups'] as $key => $g) {
+                $plan['groups'][$key]['payment_due_at'] = $g['method'] === 'READY_TO_SHIP' ? now()->addMinutes(OperationalSettings::value('inventory.reservation_ttl_minutes'))->toIso8601String() : $preorderDue;
+            }
+            CheckoutCoupon::reserve($id, $plan['groups']);
             foreach ($plan['groups'] as $g) {
-                $due = $g['method'] === 'READY_TO_SHIP' ? now()->addMinutes(OperationalSettings::value('inventory.reservation_ttl_minutes'))->toIso8601String() : $preorderDue;
+                $due = $g['payment_due_at'];
                 $order = app(CheckoutOrders::class)->create($id, $owner, $g, $plan['address'], $due, $notes);
                 if ($g['method'] === 'READY_TO_SHIP') {
                     app(StockReservations::class)->reserve($order['id']);
