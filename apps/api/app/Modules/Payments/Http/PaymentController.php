@@ -156,9 +156,6 @@ final class PaymentController
         $data = $request->validate(['file_id' => 'required|string|ulid']);
         $provider = DB::table('payments')->where('number', $number)->where('user_id', $request->user()->id)->value('provider') ?? abort(404);
         PaymentFlow::assertManualProvider((string) $provider);
-        if (app(ProviderModes::class)->payment() !== PaymentMode::Manual) {
-            throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Bukti transfer manual tidak aktif pada mode pembayaran saat ini.');
-        }
 
         return PaymentData::mutate($request, $data, [], function () use ($request, $number, $data) {
             PaymentFlow::submit($number, $request->user()->id, $data['file_id']);

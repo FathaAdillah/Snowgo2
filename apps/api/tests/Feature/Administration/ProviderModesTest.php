@@ -110,7 +110,7 @@ it('denies mode changes without manage permission', function () {
     ($this->adminWrite)('payment', ['value' => 'manual', 'revision' => 0])->assertForbidden();
 });
 
-it('blocks customer manual payment and shipping-master writes while preserving staff proof review', function () {
+it('blocks new manual payments and shipping-master writes while preserving existing manual payments', function () {
     $intent = ['invoice_numbers' => [$this->invoice->number], 'bank_account_code' => 'MAIN'];
     $number = $this->postJson('/api/v1/payments', $intent, ['Idempotency-Key' => 'open-before-mode'])->assertOk()->json('data.number');
     $file = (string) Str::ulid();
@@ -119,11 +119,11 @@ it('blocks customer manual payment and shipping-master writes while preserving s
         'collection' => 'payment_proof', 'uploaded_by' => $this->buyer->id, 'status' => 'READY', 'object_key' => 'proof/'.$file,
         'mime' => 'image/png', 'size_bytes' => 100, 'sha256' => str_repeat('a', 64),
     ]);
-    $this->postJson("/api/v1/payments/$number/proofs", ['file_id' => $file], ['Idempotency-Key' => 'proof-before-mode'])->assertOk();
     DB::table('provider_modes')->where('key', 'payment')->update(['value' => 'rajaongkir']);
     DB::table('provider_modes')->where('key', 'shipping')->update(['value' => 'rajaongkir']);
     $this->postJson('/api/v1/payments', $intent, ['Idempotency-Key' => 'open-after-mode'])->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MODE_INACTIVE');
-    $this->postJson("/api/v1/payments/$number/proofs", ['file_id' => $file], ['Idempotency-Key' => 'proof-after-mode'])->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MODE_INACTIVE');
+    $this->postJson("/api/v1/payments/$number/proofs", ['file_id' => $file], ['Idempotency-Key' => 'proof-after-mode'])->assertOk()
+        ->assertJsonPath('data.status', 'WAITING_CONFIRMATION');
     $this->getJson('/api/v1/bank-accounts')->assertOk()->assertJsonPath('data', []);
 
     ($this->openSession)([], false, 'admin');

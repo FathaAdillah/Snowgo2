@@ -18,7 +18,11 @@ const qrImage = ref('')
 watch(() => payment.value?.qr_string, async (value) => {
   qrImage.value = value ? await QRCode.toDataURL(value, { width: 256, margin: 1 }) : ''
 }, { immediate: true })
-const manualPayment = computed(() => providerModes.value?.data.payment === 'manual')
+const manualPayment = computed(() => payment.value?.provider === 'MANUAL')
+const hasGatewayInstructions = computed(() => Boolean(payment.value?.account_number || payment.value?.qr_string || payment.value?.payment_url))
+const gatewayInstructionsUnavailable = computed(() => providerModes.value?.data.payment === 'rajaongkir'
+  && payment.value?.provider === 'KOMERCE'
+  && !hasGatewayInstructions.value)
 const proof = ref('')
 let poll: ReturnType<typeof setInterval> | undefined
 const { busy, notice, problem, run } = useCustomerAction()
@@ -102,7 +106,7 @@ async function cancel() {
           >Invoice {{ n }}</NuxtLink>
         </div>
         <section
-          v-if="providerModes && !manualPayment"
+          v-if="gatewayInstructionsUnavailable"
           class="panel"
         >
           <UAlert
