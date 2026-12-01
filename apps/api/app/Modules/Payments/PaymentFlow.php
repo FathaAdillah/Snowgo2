@@ -123,8 +123,16 @@ final class PaymentFlow
             'payment_url' => $details['payment_url'] ?? $details['pay_url'] ?? $details['redirect_url'] ?? $details['url'] ?? null,
             'expires_at' => $details['expires_at'] ?? $details['expiry_date'] ?? $details['expired_at'] ?? $details['expiration_time'] ?? null,
         ];
+        $providerExpiry = $snapshot['expires_at'] ? Carbon::parse($snapshot['expires_at']) : null;
+        $localExpiry = Carbon::parse($payment->expires_at);
+        if (strtolower((string) $payment->channel) === 'qris') {
+            $providerExpiry ??= now()->addMinutes(5);
+            $localExpiry = min($localExpiry, $providerExpiry);
+        }
+        $snapshot['provider_expires_at'] = $providerExpiry?->toISOString();
         DB::table('payments')->where('id', $payment->id)->update([
             'external_ref' => $reference,
+            'expires_at' => $localExpiry->toISOString(),
             'instruction_snapshot_ciphertext' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)),
         ]);
     }

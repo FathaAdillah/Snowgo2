@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 final class PaymentData
 {
-    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string';
+    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string,provider_expires_at?:string|null';
 
     public const ONE = 'array{success:bool,message:string,data:array{'.self::FIELDS.'},meta:array{request_id:string}}';
 

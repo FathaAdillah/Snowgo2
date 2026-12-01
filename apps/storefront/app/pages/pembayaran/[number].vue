@@ -6,6 +6,14 @@ const base = '/payments/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/payments/{number}'>>('/api/v1' + base, { server: false })
 const { data: providerModes } = await useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', { server: false })
 const payment = computed(() => data.value?.data)
+const paymentDeadline = computed(() => {
+  const localExpiry = payment.value?.expires_at
+  const providerExpiry = payment.value?.provider_expires_at
+  if (!localExpiry) return providerExpiry
+  if (!providerExpiry) return localExpiry
+
+  return Date.parse(providerExpiry) < Date.parse(localExpiry) ? providerExpiry : localExpiry
+})
 const qrImage = ref('')
 watch(() => payment.value?.qr_string, async (value) => {
   qrImage.value = value ? await QRCode.toDataURL(value, { width: 256, margin: 1 }) : ''
@@ -53,7 +61,7 @@ async function cancel() {
       <template v-if="payment">
         <div class="panel stack">
           <h2>{{ payment.number }}</h2>
-          <p>{{ payment.status }} · Batas waktu {{ payment.expires_at }}</p>
+          <p>{{ payment.status }} · Batas waktu {{ paymentDeadline }}</p>
           <strong>{{ rupiah(payment.amount) }}</strong>
           <div v-if="payment.provider === 'KOMERCE'" class="stack">
             <p>Metode: {{ payment.channel || 'QRIS' }} · Referensi: {{ payment.external_ref }}</p>
