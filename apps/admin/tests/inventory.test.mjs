@@ -47,7 +47,7 @@ test('region mapping remains available to authorized staff in any shipping mode'
     rows: [{ id: 12, code: 'BDG', name: 'Bandung' }]
   }, { source })
 
-  assert.match(table.html, /Pemetaan Komerce/)
+  assert.match(table.html, /Petakan/)
   assert.ok(table.buttons.Petakan)
   assert.deepEqual(table.requests.map(request => request.url), [`${inventory.inventoryApi}/${source.endpoint}`])
 })
