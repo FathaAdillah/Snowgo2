@@ -272,6 +272,34 @@ it('confirms gateway status before capturing once and ignores both callback repl
     Http::assertSentCount(3);
 });
 
+it('captures a Komerce payment with its exact mixed-case payment id', function () {
+    config([
+        'services.komerce.payment_key' => 'fake-payment-key',
+        'services.komerce.callback_key' => 'fake-callback-key',
+    ]);
+    $created = komerceFixture('documented-create-va.json');
+    $created['data']['payment_id'] = 'bca-MixedCase-123';
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response($created),
+        '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    expect($reference)->toBe('bca-MixedCase-123');
+    $body = json_encode(['data' => ['payment_id' => $reference, 'status' => 'PAID']], JSON_THROW_ON_ERROR);
+
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_CALLBACK_API_KEY' => hash_hmac('sha256', $body, 'fake-callback-key'),
+    ], $body)->assertOk();
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'external_ref' => 'bca-MixedCase-123', 'status' => 'PAID']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'PAID']);
+    expect(DB::table('outbox_events')->where('event_type', 'InvoicePaid')->count())->toBe(1);
+    Http::assertSentCount(3);
+});
+
 it('opens reconciliation without capture when Komerce reports a different paid amount', function () {
     config([
         'services.komerce.payment_key' => 'fake-payment-key',

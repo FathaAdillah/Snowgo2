@@ -64,7 +64,9 @@ final class Settlement
         if (! $gateway && $p->provider !== 'MANUAL') {
             throw new ApiProblem(409, 'PROVIDER_MANAGED', 'Pembayaran provider dikelola oleh gateway.');
         }
-        $reference = mb_strtoupper(trim($reference));
+        if (! $gateway) {
+            $reference = mb_strtoupper(trim($reference));
+        }
         if (! $reference || $amount !== $p->amount || ($gateway && ($p->provider !== 'KOMERCE' || $p->external_ref !== $reference || $p->status !== 'UNPAID'))) {
             throw self::conflict();
         }
