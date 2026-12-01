@@ -117,7 +117,7 @@ Sidebar muncul saat staff memiliki permission baca untuk submenu. Tombol, route 
 | procurement.batch.manage | Admin, Order Staff |
 | procurement.batch.create, procurement.batch.stage, procurement.batch.receipt, procurement.batch.close | Admin, Order Staff (perlu view + manage). Sidebar Commerce → Batch Pengadaan membutuhkan view; Warehouse default baca-saja. |
 | procurement.batch.view | Admin, Order Staff, Warehouse |
-| promotions.coupon.manage | Admin, Product Manager, Content Manager |
+| promotions.coupon.manage / create / update / archive (izin terpisah) | Admin, Content Manager; role lama perlu grant eksplisit melalui Role & Izin |
 | promotions.coupon.view | Admin, Content Manager |
 | promotions.promotion.manage | Admin, Product Manager, Content Manager |
 | promotions.promotion.view | Admin, Content Manager |
