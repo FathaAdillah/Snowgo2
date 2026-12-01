@@ -15,12 +15,12 @@ const statusKeys = new Set([
   'status', 'payment_status', 'fulfillment_status', 'to_status', 'stage', 'kind', 'method',
   'resolution', 'payment_scheme', 'active', 'type', 'packing_status', 'pdf_status', 'order_status'
 ])
-type StatusColumn = TableColumn<T> & { accessorKey: string }
-function isStatusColumn(column: TableColumn<T>): column is StatusColumn {
-  const accessorKey = (column as unknown as { accessorKey?: unknown }).accessorKey
-  return typeof accessorKey === 'string' && statusKeys.has(accessorKey)
+function columnKey(column: TableColumn<T>): string | undefined {
+  const { accessorKey, id } = column as unknown as { accessorKey?: unknown, id?: unknown }
+  const key = typeof accessorKey === 'string' ? accessorKey : id
+  return typeof key === 'string' ? key : undefined
 }
-const statusColumns = computed(() => props.columns.filter(isStatusColumn))
+const statusColumns = computed(() => props.columns.map(columnKey).filter((key): key is string => !!key && statusKeys.has(key)))
 
 function statusValue(row: T, key: string): string | boolean | null | undefined {
   const value = (row as unknown as Record<string, unknown>)[key]
@@ -68,25 +68,25 @@ function statusValue(row: T, key: string): string | boolean | null | undefined {
         </div>
       </template>
       <template
-        v-for="column in statusColumns"
-        :key="column.accessorKey"
-        #[`${column.accessorKey}-cell`]="{ row }"
+        v-for="key in statusColumns"
+        :key="key"
+        #[`${key}-cell`]="{ row }"
       >
         <slot
-          v-if="$slots[`${column.accessorKey}-cell`]"
-          :name="`${column.accessorKey}-cell`"
+          v-if="$slots[`${key}-cell`]"
+          :name="`${key}-cell`"
           :row="row"
           :item="row.original"
         />
         <slot
-          v-else-if="$slots[column.accessorKey]"
-          :name="column.accessorKey"
+          v-else-if="$slots[key]"
+          :name="key"
           :item="row.original"
           :row="row"
         />
         <StatusBadge
           v-else
-          :value="statusValue(row.original, column.accessorKey)"
+          :value="statusValue(row.original, key)"
         />
       </template>
     </UTable>
