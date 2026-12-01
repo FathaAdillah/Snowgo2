@@ -65,7 +65,7 @@ const labels: Record<string, string> = {
   READY: 'Siap',
   READY_FOR_DISPATCH: 'Siap dikirim',
   READY_TO_SHIP: 'Ready Stock',
-  RECEIVED: 'Diterima',
+  RECEIVED: 'Barang diterima',
   REFUNDED: 'Refund penuh',
   REFUND: 'Pengembalian dana',
   REJECTED: 'Ditolak',
@@ -112,7 +112,7 @@ const labels: Record<string, string> = {
 
 const successValues = new Set([
   'ACTIVE', 'APPLIED', 'APPROVED', 'ACCEPTED', 'COMMITTED', 'COMPLETED', 'CONFIRMED',
-  'CONSUMED', 'CONVERTED_TO_ORDER', 'DELIVERED', 'PAID', 'PUBLISHED', 'RECEIVED',
+  'CONSUMED', 'CONVERTED_TO_ORDER', 'DELIVERED', 'PAID', 'PUBLISHED',
   'READY', 'REFUNDED', 'RESOLVED', 'active', '1'
 ])
 const warningValues = new Set([
@@ -121,7 +121,7 @@ const warningValues = new Set([
   'WAITING_CONFIRMATION', 'invited'
 ])
 const infoValues = new Set([
-  'FULFILLING', 'IN_PROGRESS', 'IN_PROCUREMENT', 'IN_TRANSIT', 'INTERNATIONAL_TRANSIT',
+  'FULFILLING', 'RECEIVED', 'IN_PROGRESS', 'IN_PROCUREMENT', 'IN_TRANSIT', 'INTERNATIONAL_TRANSIT',
   'ISSUED', 'OPEN', 'OUT_FOR_DELIVERY', 'PICKED_UP', 'QUOTED', 'SCHEDULED', 'SELLER_SHIPPED',
   'PURCHASED', 'AT_ORIGIN_WAREHOUSE', 'AT_DESTINATION_WAREHOUSE', 'SENT', 'PROCESSING',
   'RENDERING'
