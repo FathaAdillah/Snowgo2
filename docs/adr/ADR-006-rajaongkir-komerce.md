@@ -32,6 +32,7 @@ Opsi 3, dengan dua switch di **Pengaturan Toko** admin (permintaan PO 1 Desember
 | Pembayaran | **Manual** (transfer bank + verifikasi staf) atau **RajaOngkir** (VA dan QRIS; e-wallet membayar dengan memindai QRIS) | Manual |
 | Pengiriman | **api.co.id** (ongkir realtime, resi/label manual) atau **RajaOngkir penuh** (ongkir, buat order/AWB, pickup, label PDF, tracking dan webhook status Komship) | api.co.id |
 
+- Kedua switch independen; keempat kombinasi didukung. Contoh **Pembayaran Manual + Pengiriman RajaOngkir penuh**: pembeli transfer manual dan diverifikasi staf, sedangkan ongkir ke kurir dipotong dari saldo deposit Komerce toko. Order/AWB Komship baru dibuat setelah invoice yang mewajibkan pengiriman lunas, agar saldo tidak terpakai untuk pesanan belum dibayar.
 - Switch disimpan di database, diubah oleh staf dengan izin pengaturan toko dan step-up TOTP, serta dicatat di audit log.
 - Switch ke RajaOngkir ditolak bila API key belum diisi, uji koneksi gagal, atau pemetaan wilayah belum lengkap.
 - Provider dicatat pada setiap invoice payment attempt dan shipment; mengganti switch tidak mengubah pesanan berjalan.
