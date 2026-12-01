@@ -49,7 +49,7 @@ final class Journal
             $fields = [...$fields, 'key', 'value'];
         }
         if ($subject === Subject::Promotion) {
-            $fields = [...$fields, 'name', 'kind', 'fixed_amount', 'percent_bps', 'min_spend_amount', 'max_discount_amount', 'priority', 'starts_at', 'ends_at', 'automatic'];
+            $fields = [...$fields, 'name', 'kind', 'fixed_amount', 'percent_bps', 'min_spend_amount', 'max_discount_amount', 'priority', 'starts_at', 'ends_at', 'automatic', 'scope_revision'];
         }
         if ($subject === Subject::Coupon) {
             $fields = [...$fields, 'promotion_id', 'quota', 'per_user_limit'];

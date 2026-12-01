@@ -61,6 +61,8 @@ Satu perintah bisnis = transaksi PostgreSQL, riwayat perubahan dan outbox. Komun
 
 ## Promosi dan kupon (Phase 2)
 
+Target (`rule.version=1`) memadankan **produk atau kategori langsung** dan, jika ditentukan, **pelanggan**. Produk yang cocok melalui dua jalur tetap dihitung satu kali. Minimum belanja menjumlahkan subtotal barang yang cocok di seluruh keranjang, sebelum pajak, ongkir dan diskon. Promo nonotomatis hanya menjadi kandidat jika kode kupon aktif mengacu ke promo tersebut. Kupon tidak memakai kuota ketika promo otomatis menang. Perhitungan ini belum mengubah harga checkout.
+
 Untuk Phase 2, satu promo per baris: kumpulkan promo eligible aktif dan kupon, urutkan priority menurun lalu ID naik, pakai yang pertama memenuhi syarat. Cap diskon tetap pada harga eligible, pembulatan half-up per baris. Order term tidak mengubah basis diskon. Hold coupon pada checkout, finalize saat initial invoices pada grup eligible PAID, release jika seluruh grup eligible batal/kedaluwarsa tanpa capture.
 
 `LinePromotion` menghitung diskon satu baris dari subtotal barang penuh (bukan DP, ongkir, atau pajak). Pemanggil memasok kandidat yang lolos scope produk/pelanggan dan sumber promo, beserta total belanja eligible masing-masing. Waktu berlaku adalah `[starts_at, ends_at)`; batas minimum belanja bersifat inklusif. Contoh: subtotal Rp101 dengan diskon 50% menghasilkan potongan Rp51, atau Rp40 jika batas diskon Rp40. Aturan harga ini belum diaktifkan di checkout; validasi kode, reservasi kuota, dan pencatatan pemakaian tetap diperlukan.

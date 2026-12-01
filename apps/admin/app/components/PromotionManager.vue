@@ -12,6 +12,8 @@ const url = `${inventoryApi}/promotions`
 const { data, status, refresh } = useFetch<Page>(url, { ...inventoryFetch, query: { page } })
 const columns = computed(() => [...directories.promotions[0]!.columns, ...(allowed('update') ? [{ id: 'actions', header: 'Aksi' }] : [])])
 const editing = ref<Row | null>()
+const targeting = ref<Row>()
+const canTarget = () => allowed('update') && allowed('target') && can('customers.customer.view') && can('catalog.product.view') && can('catalog.category.view')
 const action = ref<InventoryAction>()
 function wib(iso?: string) {
   return iso ? new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(0, 19) : ''
@@ -28,6 +30,7 @@ function fields(row?: Row | null) {
 }
 const form = ref(fields())
 function edit(row?: Row) {
+  targeting.value = undefined
   editing.value = row ?? null
   form.value = fields(row)
 }
@@ -83,6 +86,12 @@ async function saved() {
     </template>
     <template #actions="{ item }">
       <AdminRowAction
+        v-if="canTarget() && !item.active"
+        :label="`Atur target promosi ${item.name}`"
+        icon="i-lucide-list-filter"
+        @click="editing = undefined; targeting = item"
+      />
+      <AdminRowAction
         v-if="allowed('update')"
         :label="`Edit promosi ${item.name}`"
         icon="i-lucide-pencil"
@@ -96,6 +105,13 @@ async function saved() {
       />
     </template>
   </InventoryListTable>
+  <PromotionTargets
+    v-if="targeting"
+    :id="targeting.id"
+    :key="targeting.id"
+    :name="targeting.name"
+    @close="targeting = undefined"
+  />
   <UCard v-if="editing !== undefined">
     <template #header>
       <h2 class="font-semibold">

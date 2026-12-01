@@ -13,10 +13,10 @@ export const directories = {
     source('promotions', 'Promosi', 'promotions.promotion.view', { id: 'ID', name: 'Promosi', fixed_amount: 'Diskon (Rp)', percent_bps: 'Diskon (bps)', priority: 'Prioritas', active: 'Aktif' }),
     source('coupons', 'Kupon', 'promotions.coupon.view', { code: 'Kode kupon', promotion_id: 'ID promosi', quota: 'Kuota', per_user_limit: 'Batas per pelanggan', held_qty: 'Ditahan', used_qty: 'Terpakai', active: 'Aktif' })
   ],
-  products: [source('products', 'Produk', 'catalog.product.view', { name: 'Produk', slug: 'Slug', status: 'Status' })],
+  products: [source('products', 'Produk', 'catalog.product.view', { id: 'ID produk', name: 'Produk', slug: 'Slug', status: 'Status' })],
   variants: [source('variants', 'Varian & SKU', 'catalog.variant.view', { sku: 'SKU', name: 'Varian', product_id: 'ID produk', rts_price_amount: 'Harga RTS (Rp)', weight_g: 'Berat (g)' })],
   taxonomy: [
-    source('categories', 'Kategori', 'catalog.category.view', { name: 'Kategori', slug: 'Slug' }),
+    source('categories', 'Kategori', 'catalog.category.view', { id: 'ID kategori', name: 'Kategori', slug: 'Slug' }),
     source('brands', 'Brand', 'catalog.brand.view', { name: 'Brand', slug: 'Slug' })
   ],
   collections: [
@@ -29,7 +29,7 @@ export const directories = {
   ],
   media: [source('product-media', 'Media', 'catalog.media.view', { alt: 'Teks alternatif', product_id: 'ID produk', position: 'Urutan' })],
   preorders: [source('preorder-campaigns', 'Kampanye Preorder', 'preorders.campaign.view', { number: 'Nomor', name: 'Kampanye', payment_scheme: 'Pembayaran', status: 'Status' })],
-  customers: [source('customers', 'Daftar Pelanggan', 'customers.customer.view', { display_name: 'Pelanggan', email: 'Email', order_count: 'Pesanan' })],
+  customers: [source('customers', 'Daftar Pelanggan', 'customers.customer.view', { id: 'ID pelanggan', display_name: 'Pelanggan', email: 'Email', order_count: 'Pesanan' })],
   regions: [source('regions', 'Wilayah', 'geography.region.view', { code: 'Kode', name: 'Wilayah', kind: 'Tingkat', parent_code: 'Kode induk' })],
   references: [
     source('units', 'Satuan', 'geography.unit.view', { code: 'Kode', name: 'Satuan' }),
