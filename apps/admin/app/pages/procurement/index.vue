@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { Batch, BatchList } from '~/composables/useProcurement'
-import { batchStages, batchStatuses } from '~/composables/useProcurement'
+import { batchStatuses } from '~/composables/useProcurement'
 
 definePageMeta({ permission: 'procurement.batch.view' })
 useHead({ title: 'Batch Pengadaan · Snowego Admin' })
@@ -14,7 +14,7 @@ const { data, status, refresh } = useFetch<BatchList>(batchApi, { ...inventoryFe
 const rows = computed(() => (data.value?.data ?? []).map(b => ({ ...b, id: b.number })))
 const columns: TableColumn<Batch & { id: string }>[] = [
   { accessorKey: 'number', header: 'Nomor batch' }, { id: 'source', header: 'Sumber', cell: ({ row }) => row.original.campaign_number ?? row.original.request_number },
-  { id: 'status', header: 'Status' }, { id: 'stage', header: 'Tahap', cell: ({ row }) => batchStages[row.original.stage] }, { accessorKey: 'eta_date', header: 'ETA' }, { id: 'actions', header: 'Aksi' }
+  { accessorKey: 'status', header: 'Status' }, { accessorKey: 'stage', header: 'Tahap' }, { accessorKey: 'eta_date', header: 'ETA' }, { id: 'actions', header: 'Aksi' }
 ]
 async function saved() {
   creating.value = false
@@ -66,17 +66,18 @@ async function saved() {
             placeholder="Nomor lengkap"
           />
         </UFormField>
-        <UFormField label="Status">
-          <USelect
+        <UFormField
+          label="Status"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="state"
             :items="[{ label: 'Semua status', value: 'all' }, ...Object.entries(batchStatuses).map(([value, label]) => ({ label, value }))]"
           />
         </UFormField>
       </template>
       <template #status="{ item }">
-        <UBadge variant="subtle">
-          {{ batchStatuses[item.status] }}
-        </UBadge>
+        <StatusBadge :value="item.status" />
       </template>
       <template #actions="{ item }">
         <AdminRowAction

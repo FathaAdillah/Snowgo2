@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
+import { statusMeta } from '~/utils/status'
 
 type Report = paths['/admin/transaction-reports']['get']['responses'][200]['content']['application/json']
 definePageMeta({ permission: 'reporting.transaction.view' })
@@ -26,10 +27,13 @@ const columns = [{ accessorKey: 'posted_at', header: 'Waktu' }, { accessorKey: '
     >
       <template #filters>
         <DashboardDateRangePicker v-model="range" />
-        <UFormField label="Cara beli">
-          <USelect
+        <UFormField
+          label="Cara beli"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="method"
-            :items="[{ value: 'all', label: 'Semua' }, { value: 'ready_stock', label: 'Siap kirim' }, { value: 'preorder', label: 'Preorder' }, { value: 'request_order', label: 'Request order' }]"
+            :items="[{ value: 'all', label: 'Semua metode' }, ...['ready_stock', 'preorder', 'request_order'].map(value => ({ value, label: statusMeta(value).label }))]"
           />
         </UFormField>
       </template>

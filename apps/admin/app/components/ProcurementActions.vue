@@ -6,7 +6,7 @@ const props = defineProps<{ batch: Batch }>()
 const emit = defineEmits<{ saved: [] }>()
 const { may } = useProcurement()
 const mode = ref<'stage' | 'receipt' | 'close'>()
-const stage = ref<string>()
+const stage = ref('')
 const refId = ref<string>()
 const note = ref('')
 const reason = ref('')
@@ -23,7 +23,7 @@ const canClose = computed(() => may('close') && !!props.batch.closure_target)
 const closeLabel = computed(() => props.batch.closure_target === 'CANCELLED' ? 'Batalkan batch' : 'Tutup batch')
 function open(value: typeof mode.value) {
   mode.value = value
-  stage.value = props.batch.next_stages[0]
+  stage.value = props.batch.next_stages[0] ?? ''
   refId.value = items.value[0]?.order_item_id
   reason.value = note.value = eta.value = ''
   received.value = failed.value = 0
@@ -76,7 +76,7 @@ function saved() {
     >
       <template v-if="mode === 'stage'">
         <UFormField label="Tahap berikutnya">
-          <USelect
+          <StatusSelect
             v-model="stage"
             :items="batch.next_stages.map(s => ({ label: batchStages[s] ?? s, value: s }))"
           />

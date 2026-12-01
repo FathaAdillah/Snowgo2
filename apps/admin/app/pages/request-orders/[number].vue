@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { FileDownload, RequestCase, RequestDetail } from '~/composables/useRequestOrders'
-import { caseStatuses } from '~/composables/useRequestOrders'
 
 definePageMeta({ permission: 'request_orders.request.view', key: route => route.path })
 const number = String(useRoute().params.number)
@@ -53,7 +52,7 @@ async function download(id: string) {
         <div class="flex flex-wrap items-center gap-3">
           <h2 class="text-lg font-semibold">
             {{ record.title }}
-          </h2><UBadge>{{ caseStatuses[record.status] }}</UBadge>
+          </h2><StatusBadge :value="record.status" />
         </div>
         <p class="my-3 whitespace-pre-wrap break-words">
           {{ record.description }}
@@ -113,7 +112,7 @@ async function download(id: string) {
             :key="file.id"
             class="flex flex-wrap items-center gap-2"
           >
-            Lampiran {{ i + 1 }} · {{ file.mime }} · {{ file.status }}
+            Lampiran {{ i + 1 }} · {{ file.mime }} · <StatusBadge :value="file.status" />
             <AdminRowAction
               v-if="file.status === 'READY' && can('foundation.file.download')"
               :label="`Unduh lampiran ${i + 1}`"

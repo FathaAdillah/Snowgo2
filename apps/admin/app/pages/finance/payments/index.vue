@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
 import { invoiceMoney } from '~/composables/useInvoices'
+import { statusMeta } from '~/utils/status'
 
 type Page = paths['/admin/payments']['get']['responses'][200]['content']['application/json']
 definePageMeta({ permission: 'payments.payment.view' })
@@ -31,10 +32,13 @@ const states = ['UNPAID', 'WAITING_CONFIRMATION', 'UNDER_REVIEW', 'REJECTED', 'C
         <UFormField label="Nomor pesanan">
           <UInput v-model="order" />
         </UFormField>
-        <UFormField label="Status">
-          <USelect
+        <UFormField
+          label="Status"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="state"
-            :items="[{ label: 'Semua', value: 'all' }, ...states.map(value => ({ label: value, value }))]"
+            :items="[{ label: 'Semua status', value: 'all' }, ...states.map(value => ({ label: statusMeta(value).label, value }))]"
           />
         </UFormField>
       </template>

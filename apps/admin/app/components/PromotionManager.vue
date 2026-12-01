@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { statusMeta } from '~/utils/status'
+
 import type { paths } from '@snowego/api-types'
 import type { InventoryAction } from '~/composables/useInventory'
 import { directories } from '~/composables/useDirectories'
@@ -130,9 +132,9 @@ async function saved() {
         />
       </UFormField>
       <UFormField label="Jenis diskon">
-        <USelect
+        <StatusSelect
           v-model="form.kind"
-          :items="[{ label: 'Nominal tetap', value: 'FIXED' }, { label: 'Persentase', value: 'PERCENT' }]"
+          :items="['FIXED', 'PERCENT'].map(value => ({ value, label: statusMeta(value).label }))"
         />
       </UFormField>
       <UFormField :label="form.kind === 'FIXED' ? 'Diskon (Rp)' : 'Diskon (bps, 100 = 1%)'">

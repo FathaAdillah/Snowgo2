@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { InvoiceDetail } from '~/composables/useInvoices'
-import { invoiceMoney, invoicePdfStatus, invoicePurpose, invoiceStatus, invoicesApi } from '~/composables/useInvoices'
+import { invoiceMoney, invoicePurpose, invoicesApi } from '~/composables/useInvoices'
 import { inventoryTime } from '~/composables/useInventory'
 import type { FileDownload } from '~/composables/useRequestOrders'
 
@@ -139,7 +139,7 @@ async function saved() {
         </div>
       </UCard>
       <UCard>
-        <p>Pesanan {{ invoice.order_number }} · {{ invoicePurpose[invoice.purpose] }} · {{ invoiceStatus[invoice.status] }}</p>
+        <p>Pesanan {{ invoice.order_number }} · {{ invoicePurpose[invoice.purpose] }} · <StatusBadge :value="invoice.status" /></p>
         <p>Terbit {{ inventoryTime(invoice.issued_at) }} · Jatuh tempo {{ inventoryTime(invoice.due_at) }}</p>
         <UButton
           v-if="invoice.replaces_invoice_number"
@@ -164,7 +164,7 @@ async function saved() {
       </UCard>
       <UCard>
         <div class="flex flex-wrap items-center gap-3">
-          <span>PDF: {{ invoicePdfStatus[invoice.pdf_status] }}</span>
+          <span>PDF: <StatusBadge :value="invoice.pdf_status" /></span>
           <UButton
             v-if="invoice.pdf_ready && can('invoicing.invoice.download') && can('foundation.file.view') && can('foundation.file.download')"
             label="Unduh PDF privat"

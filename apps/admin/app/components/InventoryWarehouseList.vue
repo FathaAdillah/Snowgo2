@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { statusMeta } from '~/utils/status'
+
 import type { TableColumn } from '@nuxt/ui'
 import type { InventoryAction, InventoryList, Warehouse } from '~/composables/useInventory'
 
@@ -46,19 +48,14 @@ async function saved() {
         aria-label="Cari gudang"
         maxlength="120"
       />
-      <USelect
+      <StatusSelect
         v-model="active"
         aria-label="Status gudang"
-        :items="[{ label: 'Semua status', value: 'all' }, { label: 'Aktif', value: '1' }, { label: 'Diarsipkan', value: '0' }]"
+        :items="[{ label: 'Semua status', value: 'all' }, ...['1', '0'].map(value => ({ label: statusMeta(value).label, value }))]"
       />
     </template>
     <template #status="{ item }">
-      <UBadge
-        :color="item.active ? 'success' : 'neutral'"
-        variant="subtle"
-      >
-        {{ item.is_default ? 'Utama' : item.active ? 'Aktif' : 'Diarsipkan' }}
-      </UBadge>
+      <StatusBadge :value="item.is_default ? 'DEFAULT' : item.active ? true : 'ARCHIVED'" />
     </template>
     <template #actions="{ item }">
       <div
