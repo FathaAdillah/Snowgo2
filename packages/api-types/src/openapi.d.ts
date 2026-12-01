@@ -12318,9 +12318,8 @@ export interface operations {
                         category_ids?: number[];
                         customer_ids?: number[];
                         product_ids?: number[];
-                        /** @enum {integer} */
-                        version?: "1";
-                    };
+                        version: number;
+                    } | null;
                 };
             };
         };

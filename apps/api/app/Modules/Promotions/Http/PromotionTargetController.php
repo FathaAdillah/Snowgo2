@@ -11,6 +11,7 @@ use App\Modules\Promotions\PromotionScope;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiProblem;
 use App\Support\Http\ApiResponse;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
@@ -38,6 +39,7 @@ final class PromotionTargetController
 
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
     #[HeaderParameter('X-XSRF-TOKEN', required: true, type: 'string')]
+    #[BodyParameter('rule', required: true, type: 'array{version:1,product_ids?:list<int>,category_ids?:list<int>,customer_ids?:list<int>}|null', infer: false)]
     #[Response(200, type: self::ONE)]
     #[Response(404, 'Promotion not found', type: ApiResponse::ERROR_SCHEMA)]
     #[Response(409, 'Promotion active, revision changed or request in progress', type: ApiResponse::ERROR_SCHEMA)]
@@ -49,7 +51,7 @@ final class PromotionTargetController
             'revision' => 'required|string|size:64',
             'audience' => 'required|string|in:ALL,SELECTED',
             'rule' => 'present|nullable|array:version,product_ids,category_ids,customer_ids',
-            'rule.version' => 'sometimes|required|integer|in:1',
+            'rule.version' => 'required_with:rule|integer|between:1,1',
             'rule.product_ids' => 'sometimes|required|array|list|min:1|max:100', 'rule.product_ids.*' => 'integer|min:1|distinct',
             'rule.category_ids' => 'sometimes|required|array|list|min:1|max:100', 'rule.category_ids.*' => 'integer|min:1|distinct',
             'rule.customer_ids' => 'sometimes|required|array|list|min:1|max:100', 'rule.customer_ids.*' => 'integer|min:1|distinct',

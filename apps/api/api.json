@@ -28410,13 +28410,15 @@
                                         ]
                                     },
                                     "rule": {
-                                        "type": "object",
+                                        "type": [
+                                            "object",
+                                            "null"
+                                        ],
                                         "properties": {
                                             "version": {
                                                 "type": "integer",
-                                                "enum": [
-                                                    "1"
-                                                ]
+                                                "minimum": 1,
+                                                "maximum": 1
                                             },
                                             "product_ids": {
                                                 "type": "array",
@@ -28448,7 +28450,10 @@
                                                 "maxItems": 100,
                                                 "uniqueItems": true
                                             }
-                                        }
+                                        },
+                                        "required": [
+                                            "version"
+                                        ]
                                     }
                                 },
                                 "required": [
