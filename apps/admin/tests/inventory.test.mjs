@@ -76,7 +76,12 @@ test('uncertain Komerce shipments stay operable and require a confirmed acknowle
 
   const originalWindow = globalThis.window
   let confirmations = 0
-  globalThis.window = { confirm: () => { confirmations++; return true } }
+  globalThis.window = {
+    confirm: () => {
+      confirmations++
+      return true
+    }
+  }
   try {
     page.buttons['Coba ulang setelah pemeriksaan'].onClick()
   } finally {
