@@ -59,7 +59,7 @@ class ReadinessProbe
 
             return ['component' => $component, 'status' => 'ok'];
         } catch (Throwable $e) {
-            Log::warning('Readiness check failed.', ['component' => $component, 'exception' => $e::class, 'error' => $e->getMessage()]);
+            Log::warning('Readiness check failed.', ['component' => $component, 'exception_type' => $e::class]);
 
             return ['component' => $component, 'status' => 'fail'];
         }

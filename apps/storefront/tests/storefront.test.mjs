@@ -73,7 +73,7 @@ test('checkout address selection explains an empty result and associates field e
   const errorId = invalid.match(/aria-describedby="([^"]+)"/)?.[1]
   assert.ok(errorId)
   assert.match(invalid, /<select[^>]*aria-invalid="true"/)
-  assert.ok(invalid.includes(`id="${errorId}">Periksa alamat pengiriman.`))
+  assert.match(invalid, new RegExp(`id="${errorId}"[^>]*>Periksa alamat pengiriman\\.`))
 })
 
 test('customer actions keep validation messages by field and clear them on retry', async (t) => {
@@ -127,6 +127,7 @@ test('the account inbox shows the notification link and only offers a receipt fo
     computed,
     definePageMeta: () => {},
     ref,
+    useTemplateRef: () => ref(null),
     useFetch: () => ({ data, status: ref('success'), error: ref(null), refresh: () => {} }),
     useCustomerAction: () => ({ busy: ref(false), problem: ref(''), notice: ref('') })
   }
@@ -141,7 +142,9 @@ test('the account inbox shows the notification link and only offers a receipt fo
   assert.match(html, /href="\/akun\/notifikasi"/)
   assert.match(html, /href="\/pesanan\/ORD-1"/)
   assert.match(html, /Sudah dibaca/)
-  assert.equal((html.match(/Tandai sudah dibaca/g) || []).length, 1)
+  assert.match(html, /aria-label="Buka detail: Pesanan dibuat"/)
+  assert.match(html, /aria-label="Tandai sudah dibaca: Pesanan dibuat"/)
+  assert.doesNotMatch(html, /aria-label="Tandai sudah dibaca: Pembayaran disetujui"/)
 })
 
 test('Drops shows the illustrated panel only after a successful empty read', async (t) => {

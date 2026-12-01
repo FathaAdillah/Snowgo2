@@ -258,6 +258,7 @@ label {
   display: flex;
   gap: 12px;
   overflow-x: auto;
+  padding: 6px;
 }
 
 .category-tiles a,.badge,.chip {
@@ -514,7 +515,7 @@ h3 {
 
 @media(max-width:580px) {
   html {
-    scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
   .store-main {
     width: calc(100% - 24px);

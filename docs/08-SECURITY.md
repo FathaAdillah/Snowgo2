@@ -40,4 +40,15 @@ Operator memberi alert pada brute-force spike, outbox lag, invalid webhook signa
 
 Stack logging produksi menulis JSON ke stderr dengan daftar metadata yang diizinkan, termasuk level, timestamp, kelas exception, serta ID korelasi berbentuk UUID atau hex. Pesan bebas, stack trace, dan context mentah dibuang. Log Viewer opsional menyimpan level dan timestamp di volume tersendiri.
 
+## Checklist rilis TASK-036
+
+| Kontrol | Bukti yang diperlukan |
+|---|---|
+| Izin dan sesi | Inventaris route admin memiliki session guard staff dan grant terdaftar. Uji akun tanpa grant, lintas surface, perubahan grant, sesi dicabut, dan perlindungan superadmin terakhir. |
+| Identitas | Uji Google dengan provider fake (state salah/kedaluwarsa, email sama, bukti kepemilikan), MFA staf, dan konfirmasi password/TOTP untuk tindakan sensitif. |
+| Upload dan unduhan | Jalankan suite PostgreSQL/Redis/MinIO/ClamAV: MIME dan ukuran, karantina saat scanner gagal, EICAR, arsip audit, akses lintas pemilik, akses anonim dan signed URL kedaluwarsa. |
+| Log dan PII | Di produksi, exception Laravel dilaporkan sebagai kelas exception tanpa pesan, argumen, atau stack trace; gunakan request ID yang tercatat bila tersedia. Probe hanya mencatat komponen dan kelas kegagalan. Jangan aktifkan debug di staging atau produksi yang berisi data riil. |
+| Edge staging | Sebelum promosi, verifikasi HTTPS, cookie Secure/HttpOnly, CSRF, CORS, header keamanan, akses bucket, dan SCA image/dependency pada konfigurasi yang akan dipromosikan. Bukti Compose lokal tidak menggantikan smoke staging. |
+| Journey inti | Jalankan [TC-SEC-002](09-TESTING-STRATEGY.md#task-036--release-security-dan-aksesibilitas) dan simpan bukti browser. |
+
 [Admin](07-ADMIN-MENU-MATRIX.md) · [Testing](09-TESTING-STRATEGY.md) · [Deployment](10-DEPLOYMENT.md)

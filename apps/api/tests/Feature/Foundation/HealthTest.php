@@ -1,6 +1,9 @@
 <?php
 
 use App\Modules\Foundation\Health\ReadinessProbe;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
+use Illuminate\Support\Facades\Route;
 
 it('reports liveness in the shared envelope', function () {
     $this->getJson('/api/v1/health')
@@ -75,4 +78,29 @@ it('renders unknown api routes as NOT_FOUND envelope', function () {
         ->assertNotFound()
         ->assertJson(['success' => false, 'code' => 'NOT_FOUND'])
         ->assertJsonStructure(['meta' => ['request_id']]);
+});
+
+it('reports only exception metadata and keeps the production error response generic', function () {
+    $this->app->instance('env', 'production');
+    config(['app.debug' => false]);
+    Log::spy();
+    Route::get('/api/v1/test-private-exception', fn () => throw new RuntimeException('Customer data: fixture@example.test'));
+
+    $this->getJson('/api/v1/test-private-exception')
+        ->assertStatus(500)
+        ->assertJsonPath('code', 'INTERNAL_ERROR')
+        ->assertDontSee('fixture@example.test');
+
+    Log::shouldHaveReceived('error')->once()->with('Unhandled application exception.', ['exception_type' => RuntimeException::class]);
+    Log::shouldHaveReceived('error')->once();
+});
+
+it('does not log raw dependency exception details during readiness', function () {
+    Log::spy();
+    Redis::shouldReceive('connection')->andThrow(new RuntimeException('Private dependency connection details'));
+
+    $checks = collect(app(ReadinessProbe::class)->run())->pluck('status', 'component');
+
+    expect($checks['redis'])->toBe('fail');
+    Log::shouldHaveReceived('warning')->once()->with('Readiness check failed.', ['component' => 'redis', 'exception_type' => RuntimeException::class]);
 });

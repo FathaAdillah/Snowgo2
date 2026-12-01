@@ -9,6 +9,7 @@ const write = useRetryableCustomerWrite()
 const quantities = reactive<Record<string, number>>({})
 const address = ref('')
 const shipping = ref('')
+const shippingOptions = ref<Preview['shipping_quotes']>([])
 const preview = ref<Preview>()
 const quotedShipping = ref<string>()
 const activeQuote = computed(() => quotedShipping.value === shipping.value ? preview.value : undefined)
@@ -17,9 +18,12 @@ const notes = ref('')
 const confirmation = useTemplateRef<HTMLHeadingElement>('confirmation')
 const checkoutPanel = useTemplateRef<HTMLDivElement>('checkoutPanel')
 const errorSummary = useTemplateRef<HTMLParagraphElement>('errorSummary')
+const initialQuoteButton = useTemplateRef<HTMLButtonElement>('initialQuoteButton')
+const shippingSelect = useTemplateRef<HTMLSelectElement>('shippingSelect')
 const version = computed(() => data.value?.data.version ?? 0)
 watch([address, version], () => {
   shipping.value = ''
+  shippingOptions.value = []
   preview.value = undefined
 }, { flush: 'sync' })
 watch(data, (v) => {
@@ -49,24 +53,31 @@ async function runCheckout(action: () => Promise<void>, message = '') {
 }
 async function quote() {
   if (!address.value) return
+  const fromInitialButton = document.activeElement === initialQuoteButton.value
   await runCheckout(async () => {
     quotedShipping.value = undefined
     const requested = input()
     try {
       const response = await customerWrite<{ data: Preview }>('/checkout/previews', 'POST', requested)
       if (requested.address_id === address.value && requested.cart_version === version.value) {
+        if (!requested.shipping_quote_id) shippingOptions.value = response.data.shipping_quotes
         preview.value = response.data
         quotedShipping.value = requested.shipping_quote_id ?? ''
       }
     } catch (err) {
       if ((err as { status?: number }).status === 409) {
         shipping.value = ''
+        shippingOptions.value = []
         preview.value = undefined
         await refresh()
       }
       throw err
     }
   })
+  if (fromInitialButton && !problem.value && shippingOptions.value.length) {
+    await nextTick()
+    shippingSelect.value?.focus()
+  }
 }
 function chooseShipping(event: Event) {
   const select = event.target as HTMLSelectElement
@@ -95,6 +106,7 @@ async function checkout(event: MouseEvent) {
     } catch (err) {
       if ((err as { status?: number, data?: { code?: string } }).status === 409 && (err as { data?: { code?: string } }).data?.code !== 'REQUEST_IN_PROGRESS') {
         shipping.value = ''
+        shippingOptions.value = []
         preview.value = undefined
         await refresh()
       }
@@ -163,11 +175,13 @@ async function checkout(event: MouseEvent) {
           >
             <label>Jumlah<input
               v-model.number="quantities[item.id]"
+              :aria-describedby="'qty-hint-' + item.id"
               required
               type="number"
               min="1"
               max="10000"
             >
+              <small :id="'qty-hint-' + item.id">Masukkan 1–10.000 unit untuk {{ item.sku }}.</small>
             </label>
             <button :disabled="busy">
               Simpan
@@ -194,6 +208,8 @@ async function checkout(event: MouseEvent) {
           />
           <div>
             <button
+              ref="initialQuoteButton"
+              type="button"
               :aria-disabled="busy || !address"
               @click="quote()"
             >
@@ -201,7 +217,8 @@ async function checkout(event: MouseEvent) {
             </button>
           </div>
           <template v-if="preview">
-            <label v-if="preview.shipping_quotes.length">Pilih pengiriman<select
+            <label v-if="shippingOptions.length">Pilih pengiriman<select
+              ref="shippingSelect"
               :value="shipping"
               :aria-disabled="busy"
               :aria-invalid="fieldErrors.shipping_quote_id ? true : undefined"
@@ -210,7 +227,7 @@ async function checkout(event: MouseEvent) {
             >
               <option value="">Pilih layanan</option>
               <option
-                v-for="o in preview.shipping_quotes"
+                v-for="o in shippingOptions"
                 :key="o.id"
                 :value="o.id"
               >{{ o.carrier_label }} · {{ o.service_code }} · {{ rupiah(o.amount) }} · {{ o.estimated_days_from }}–{{ o.estimated_days_to }} hari · {{ o.source === 'MANUAL' ? 'Tarif toko' : 'Tarif kurir' }}</option>
@@ -253,10 +270,54 @@ async function checkout(event: MouseEvent) {
                 Konfirmasi pesanan
               </button>
             </template>
+
+            <style scoped>
+              .stack, :deep(label:has(select)) {
+              grid-template-columns: minmax(0, 1fr);
+              }
+
+              :deep(select) {
+              width: 100%;
+              min-width: 0;
+              }
+            </style>
           </template>
+
+          <style scoped>
+            .stack, :deep(label:has(select)) {
+            grid-template-columns: minmax(0, 1fr);
+            }
+
+            :deep(select) {
+            width: 100%;
+            min-width: 0;
+            }
+          </style>
         </div>
       </template>
+
+      <style scoped>
+        .stack, :deep(label:has(select)) {
+        grid-template-columns: minmax(0, 1fr);
+        }
+
+        :deep(select) {
+        width: 100%;
+        min-width: 0;
+        }
+      </style>
     </StoreResult>
     <NuxtLink to="/shop">Lanjut belanja →</NuxtLink>
   </section>
 </template>
+
+<style scoped>
+.stack, :deep(label:has(select)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:deep(select) {
+  width: 100%;
+  min-width: 0;
+}
+</style>
