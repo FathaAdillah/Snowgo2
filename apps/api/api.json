@@ -35252,9 +35252,16 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "reason_code": {
+                                    "bank_tx_ref": {
                                         "type": "string",
-                                        "maxLength": 48
+                                        "description": "Required for MANUAL payments and prohibited for KOMERCE payments."
+                                    },
+                                    "received_amount": {
+                                        "type": "integer",
+                                        "description": "Required for MANUAL payments and prohibited for KOMERCE payments."
+                                    },
+                                    "reason_code": {
+                                        "type": "string"
                                     }
                                 },
                                 "required": [
@@ -35371,6 +35378,9 @@
                                 }
                             }
                         }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"

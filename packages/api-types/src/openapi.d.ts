@@ -10165,7 +10165,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description Required for MANUAL payments and prohibited for KOMERCE payments. */
+                    bank_tx_ref?: string;
                     reason_code: string;
+                    /** @description Required for MANUAL payments and prohibited for KOMERCE payments. */
+                    received_amount?: number;
                 };
             };
         };
@@ -10202,6 +10206,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };

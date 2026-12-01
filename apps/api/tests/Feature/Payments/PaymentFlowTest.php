@@ -484,6 +484,43 @@ it('does not reopen a rejected late Komerce reconciliation during polling', func
     Http::assertSentCount(3);
 });
 
+it('requires manual receipt fields when opening a manual reconciliation', function () {
+    $number = ($this->open)();
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+
+    $this->postJson("/api/v1/admin/payments/$number/reconciliations", [
+        'received_amount' => $this->invoice->total_amount,
+        'reason_code' => 'AMOUNT_MISMATCH',
+    ], ['Idempotency-Key' => 'manual-reconciliation-missing-reference'])->assertUnprocessable();
+});
+
+it('prohibits manual receipt fields when opening a Komerce reconciliation', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+    ]);
+    [$number] = createKomerceIntent($this);
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+
+    $this->postJson("/api/v1/admin/payments/$number/reconciliations", [
+        'bank_tx_ref' => 'PROVIDER-REFERENCE',
+        'received_amount' => $this->invoice->total_amount,
+        'reason_code' => 'AMOUNT_MISMATCH',
+    ], ['Idempotency-Key' => 'komerce-reconciliation-manual-fields'])->assertUnprocessable();
+});
+
+it('returns not found before validating reconciliation input for an unknown payment', function () {
+    ($this->finance)();
+
+    $this->postJson('/api/v1/admin/payments/MISSING/reconciliations', [], [
+        'Idempotency-Key' => 'missing-payment-reconciliation',
+    ])->assertNotFound();
+});
+
 it('reopens a rejected Komerce case after reconfirmation and permits approved recovery', function () {
     config(['services.komerce.payment_key' => 'fake-payment-key']);
     DB::table('reason_codes')->updateOrInsert(
