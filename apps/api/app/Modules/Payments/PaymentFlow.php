@@ -106,25 +106,38 @@ final class PaymentFlow
         if ($payment->provider !== 'KOMERCE' || $payment->external_ref !== null || $payment->status !== 'UNPAID') {
             throw self::invalid();
         }
+        $details = $data;
+        foreach (['data', 'payment', 'transaction', 'payment_details', 'instructions', 'instruction', 'virtual_account'] as $key) {
+            if (is_array($data[$key] ?? null)) {
+                $details = array_merge($details, $data[$key]);
+            }
+        }
+        $reference = $details['payment_id'] ?? $details['transaction_id'] ?? $details['id'] ?? null;
+        if (! is_string($reference) || trim($reference) === '') {
+            throw self::invalid();
+        }
         $snapshot = [
-            'payment_id' => $data['payment_id'],
-            'account_number' => $data['account_number'] ?? $data['va_number'] ?? null,
-            'qr_string' => $data['qr_string'] ?? null,
-            'payment_url' => $data['payment_url'] ?? $data['pay_url'] ?? null,
-            'expires_at' => $data['expires_at'] ?? null,
+            'payment_id' => $reference,
+            'account_number' => $details['account_number'] ?? $details['va_number'] ?? $details['virtual_account_number'] ?? $details['account_no'] ?? null,
+            'qr_string' => $details['qr_string'] ?? $details['qr_data'] ?? $details['qr_code'] ?? null,
+            'payment_url' => $details['payment_url'] ?? $details['pay_url'] ?? $details['redirect_url'] ?? $details['url'] ?? null,
+            'expires_at' => $details['expires_at'] ?? $details['expiry_date'] ?? $details['expired_at'] ?? $details['expiration_time'] ?? null,
         ];
         DB::table('payments')->where('id', $payment->id)->update([
-            'external_ref' => $data['payment_id'],
+            'external_ref' => $reference,
             'instruction_snapshot_ciphertext' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)),
         ]);
     }
 
     public static function gatewayFailed(string $number): void
     {
-        $payment = DB::table('payments')->where('number', $number)->lockForUpdate()->first();
-        if ($payment && $payment->provider === 'KOMERCE' && $payment->status === 'UNPAID') {
-            self::change($payment, 'CANCELLED', 'PaymentGatewayFailed', null);
-        }
+        DB::transaction(function () use ($number) {
+            [$payment] = self::lock($number, null);
+            if ($payment->provider === 'KOMERCE' && $payment->status === 'UNPAID') {
+                self::change($payment, 'CANCELLED', 'PaymentGatewayFailed', null);
+                self::clearHolds($payment);
+            }
+        });
     }
 
     public static function gatewayExpired(string $number): void

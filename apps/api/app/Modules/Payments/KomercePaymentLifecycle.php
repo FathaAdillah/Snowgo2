@@ -19,10 +19,12 @@ final class KomercePaymentLifecycle
         if ($status['status'] === 'EXPIRED') {
             PaymentFlow::gatewayExpired($payment->number);
         } elseif ($status['status'] === 'PAID') {
-            $amount = $status['amount'] ?? $status['paid_amount'] ?? null;
+            $amount = $status['paid_amount'] ?? $status['amount'] ?? null;
             if (is_numeric($amount)) {
                 Settlement::captureGateway($payment->number, $providerReference, (int) $amount);
             }
+        } elseif (in_array($status['status'], ['FAILED', 'CANCELLED', 'CANCELED', 'REJECTED', 'VOID', 'VOIDED'], true)) {
+            PaymentFlow::gatewayFailed($payment->number);
         }
     }
 

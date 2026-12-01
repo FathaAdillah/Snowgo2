@@ -1,0 +1,108 @@
+{
+  "meta": {
+    "message": "success get payment methods",
+    "code": 200,
+    "status": "success"
+  },
+  "data": [
+    {
+      "payment_type": "va",
+      "display_name": "Bank Danamon",
+      "bank_code": "DANAMON",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/Danamon.svg",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank SMBC Indonesia",
+      "bank_code": "SMBC",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/SMBC_Indonesia_logo.svg",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank Central Asia",
+      "bank_code": "BCA",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/bca.png",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank Syariah Indonesia",
+      "bank_code": "BSI",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/Bank_Syariah_Indonesia.svg",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank Neo Commerce",
+      "bank_code": "BNC",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/Bank_Neo_Commerce.png",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank Negara Indonesia",
+      "bank_code": "BNI",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/bni.png",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "CIMB Niaga",
+      "bank_code": "CIMB",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/cimb.png",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank Mandiri",
+      "bank_code": "MANDIRI",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/mandiri.png",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank Permata",
+      "bank_code": "PERMATA",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/permata.png",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "va",
+      "display_name": "Bank Rakyat Indonesia",
+      "bank_code": "BRI",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/bri.png",
+      "min_amount": 10000,
+      "max_amount": 9999999999,
+      "currency": "IDR"
+    },
+    {
+      "payment_type": "qris",
+      "display_name": "QRIS",
+      "bank_code": "",
+      "logo_url": "https://storage.googleapis.com/komerce/assets/logo/QRIS.png",
+      "min_amount": 1000,
+      "max_amount": 9999999,
+      "currency": "IDR"
+    }
+  ]
+}

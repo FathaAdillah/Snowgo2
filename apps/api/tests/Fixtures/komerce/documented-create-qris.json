@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "message": "success",
+    "code": 200,
+    "status": "success"
+  },
+  "data": {
+    "payment_id": "PAYMENT-QRIS-FIXTURE",
+    "payment_type": "qris",
+    "qr_string": "FIXTURE-QRIS-PAYLOAD",
+    "payment_url": "https://pay-sandbox.komerce.id/fixture",
+    "amount": 15000,
+    "expires_at": "2030-01-01T00:05:00+07:00"
+  }
+}

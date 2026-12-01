@@ -113,13 +113,13 @@ final class PaymentController
                 throw new ApiProblem(409, 'INVALID_PAYMENT_METHOD', 'Metode tidak tersedia untuk nominal invoice ini.');
             }
             $number = DB::transaction(fn () => PaymentFlow::reserveGateway($request->user()->id, $data['invoice_numbers'], $channel, $data['payment_type']));
-            $user = DB::table('users')->where('id', $request->user()->id)->first(['name', 'email']);
-            $phone = DB::table('order_addresses')->whereIn('order_id', $rows->pluck('order_id'))->value('phone');
+            $user = DB::table('users')->where('id', $request->user()->id)->first(['email']) ?? abort(404);
+            $address = DB::table('order_addresses')->whereIn('order_id', $rows->pluck('order_id'))->orderBy('order_id')->first(['recipient', 'phone']) ?? abort(404);
             $body = [
                 'order_id' => $number,
                 'payment_type' => $data['payment_type'] === 'va' ? 'bank_transfer' : 'qris',
                 'amount' => $amount,
-                'customer' => ['name' => $user->name, 'email' => $user->email, 'phone' => $phone],
+                'customer' => ['name' => $address->recipient, 'email' => $user->email, 'phone' => $address->phone],
                 'items' => $rows->map(fn ($row) => ['name' => 'Invoice '.$row->number, 'quantity' => 1, 'price' => $row->total_amount])->all(),
             ];
             if ($data['payment_type'] === 'va') {
@@ -135,7 +135,8 @@ final class PaymentController
                 $created = $gateway->create($body);
             } catch (KomerceFailure $exception) {
                 DB::transaction(fn () => PaymentFlow::gatewayFailed($number));
-                throw new ApiProblem(502, 'PAYMENT_PROVIDER_FAILED', $exception->getMessage());
+
+                return fn () => ApiResponse::error('PAYMENT_PROVIDER_FAILED', $exception->getMessage(), 502);
             }
 
             return function () use ($number, $created, $request) {
@@ -143,7 +144,7 @@ final class PaymentController
 
                 return PaymentData::detail($number, $request);
             };
-        });
+        }, cacheServerErrors: true);
     }
 
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]

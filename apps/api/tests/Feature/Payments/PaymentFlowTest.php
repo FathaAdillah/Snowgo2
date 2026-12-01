@@ -9,7 +9,9 @@ use App\Modules\Payments\BankAccounts;
 use App\Modules\Payments\PaymentFlow;
 use App\Support\Http\ApiProblem;
 use Database\Seeders\PermissionSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
@@ -21,6 +23,8 @@ uses(DatabaseTruncation::class, PreparesCheckout::class);
 
 beforeEach(function () {
     $this->prepareCheckout();
+    $this->rts['qty'] = 1;
+    DB::table('product_variants')->where('sku', 'A1')->update(['rts_price_amount' => 13500]);
     ($this->login)($this->buyer);
     app(CustomerCart::class)->set($this->buyer->id, $this->rts);
     [$quote] = ($this->finalQuote)($this->body);
@@ -47,6 +51,26 @@ beforeEach(function () {
         return $staff;
     };
 });
+
+function komerceFixture(string $name): array
+{
+    return json_decode(file_get_contents(__DIR__.'/../../Fixtures/komerce/'.$name), true, flags: JSON_THROW_ON_ERROR);
+}
+
+function createKomerceIntent(object $test, string $type = 'va'): array
+{
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 1]);
+    $invoice = DB::table('invoices')->where('number', $test->invoice->number)->firstOrFail();
+    Cache::forget('komerce.payment.methods');
+    $response = ($test->write)('payments', [
+        'invoice_numbers' => [$invoice->number],
+        'payment_type' => $type,
+        ...($type === 'va' ? ['channel_code' => 'BCA'] : []),
+    ], 'gateway-'.$type.'-'.Str::uuid())->assertOk();
+
+    return [$response->json('data.number'), $response->json('data.external_ref')];
+}
 
 it('freezes encrypted instructions, derives the amount and isolates intents and account details', function () {
     $this->getJson('/api/v1/bank-accounts')->assertOk()->assertJsonMissingPath('data.0.account_number');
@@ -92,6 +116,268 @@ it('filters Komerce payment methods by amount and validates callback HMAC agains
         'CONTENT_TYPE' => 'application/json', 'HTTP_X_CALLBACK_API_KEY' => $signature,
     ], $raw)->assertOk();
     expect(DB::table('provider_webhook_events')->where('provider', 'KOMERCE_PAYMENT')->count())->toBe(1);
+});
+
+it('creates BCA VA and QRIS through gateway mode and returns encrypted instruction snapshots', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 1]);
+    ($this->login)($this->buyer);
+    $cart = $this->rts;
+    $cart['cart_version'] = (int) (DB::table('carts')->where(['user_id' => $this->buyer->id, 'status' => 'ACTIVE'])->value('version') ?? 0);
+    app(CustomerCart::class)->set($this->buyer->id, $cart);
+    $body = $this->body;
+    $body['cart_version'] = (int) DB::table('carts')->where(['user_id' => $this->buyer->id, 'status' => 'ACTIVE'])->value('version');
+    [$checkout] = ($this->finalQuote)($body);
+    ($this->confirm)($checkout, 'second-gateway-order')->assertCreated();
+    $secondInvoice = DB::table('invoices')->orderByDesc('id')->firstOrFail();
+
+    Cache::forget('komerce.payment.methods');
+    $methods = komerceFixture('methods.json');
+    $va = komerceFixture('documented-create-va.json');
+    $qris = komerceFixture('documented-create-qris.json');
+    Http::fake(function ($request) use ($methods, $va, $qris) {
+        if (str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/methods')) {
+            return Http::response($methods);
+        }
+        if (str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/payment/create')) {
+            return Http::response($request->data()['payment_type'] === 'qris' ? $qris : $va);
+        }
+
+        return Http::response([], 404);
+    });
+
+    $vaPayment = ($this->write)('payments', ['invoice_numbers' => [$this->invoice->number], 'payment_type' => 'va', 'channel_code' => 'BCA'], 'gateway-va')
+        ->assertOk()->assertJsonPath('data.external_ref', 'PAYMENT-VA-FIXTURE')
+        ->assertJsonPath('data.account_number', 'FIXTURE-VA-NUMBER')->assertJsonPath('data.payment_url', 'https://pay-sandbox.komerce.id/fixture');
+    $qrisPayment = ($this->write)('payments', ['invoice_numbers' => [$secondInvoice->number], 'payment_type' => 'qris'], 'gateway-qris')
+        ->assertOk()->assertJsonPath('data.external_ref', 'PAYMENT-QRIS-FIXTURE')
+        ->assertJsonPath('data.qr_string', 'FIXTURE-QRIS-PAYLOAD');
+
+    expect(DB::table('payments')->where('number', $vaPayment->json('data.number'))->value('instruction_snapshot_ciphertext'))->not->toContain('FIXTURE-VA-NUMBER')
+        ->and(DB::table('payments')->where('number', $qrisPayment->json('data.number'))->value('instruction_snapshot_ciphertext'))->not->toContain('FIXTURE-QRIS-PAYLOAD');
+    Http::assertSentCount(3);
+});
+
+it('filters gateway methods at the provider minimum and maximum amounts', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 1]);
+    Http::fake(['*api/v1/user/methods' => Http::response(komerceFixture('methods.json'))]);
+    Cache::forget('komerce.payment.methods');
+
+    $belowVaMinimum = $this->getJson('/api/v1/payment-methods?amount=9999')->assertOk()->json('data');
+    $atVaMinimum = $this->getJson('/api/v1/payment-methods?amount=10000')->assertOk()->json('data');
+    $atQrisMinimum = $this->getJson('/api/v1/payment-methods?amount=1000')->assertOk()->json('data');
+    $atQrisMaximum = $this->getJson('/api/v1/payment-methods?amount=9999999')->assertOk()->json('data');
+    $aboveQrisMaximum = $this->getJson('/api/v1/payment-methods?amount=10000000')->assertOk()->json('data');
+
+    expect(collect($belowVaMinimum)->where('payment_type', 'va'))->toBeEmpty()
+        ->and(collect($atVaMinimum)->where('payment_type', 'va')->pluck('bank_code'))->toContain('BCA')
+        ->and(collect($atQrisMinimum)->where('payment_type', 'qris'))->toHaveCount(1)
+        ->and(collect($atQrisMaximum)->where('payment_type', 'qris'))->toHaveCount(1)
+        ->and(collect($aboveQrisMaximum)->where('payment_type', 'qris'))->toBeEmpty();
+});
+
+it('marks a provider failure cancelled, replays the same idempotency result and leaves the invoice payable', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 1]);
+    $methods = komerceFixture('methods.json');
+    $error = komerceFixture('sandbox-create-error.json');
+    $created = komerceFixture('documented-create-va.json');
+    $createCount = 0;
+    Cache::forget('komerce.payment.methods');
+    Http::fake(function ($request) use ($methods, $error, $created, &$createCount) {
+        if (str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/methods')) {
+            return Http::response($methods);
+        }
+        if (str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/payment/create')) {
+            $createCount++;
+
+            return $createCount === 1 ? Http::response($error, 500) : Http::response($created);
+        }
+
+        return Http::response([], 404);
+    });
+    $request = ['invoice_numbers' => [$this->invoice->number], 'payment_type' => 'va', 'channel_code' => 'BCA'];
+    $this->postJson('/api/v1/payments', $request, ['Idempotency-Key' => 'gateway-failure'])
+        ->assertStatus(502)->assertJsonPath('code', 'PAYMENT_PROVIDER_FAILED');
+    $failed = DB::table('payments')->firstOrFail();
+    $this->assertDatabaseHas('payments', ['id' => $failed->id, 'status' => 'CANCELLED']);
+    $this->postJson('/api/v1/payments', $request, ['Idempotency-Key' => 'gateway-failure'])
+        ->assertStatus(502)->assertJsonPath('code', 'PAYMENT_PROVIDER_FAILED');
+    Http::assertSentCount(2);
+
+    $this->postJson('/api/v1/payments', $request, ['Idempotency-Key' => 'gateway-retry'])
+        ->assertOk()->assertJsonPath('data.status', 'UNPAID');
+    Http::assertSentCount(3);
+    expect(DB::table('payments')->where('status', 'CANCELLED')->count())->toBe(1)
+        ->and(DB::table('payments')->where('status', 'UNPAID')->count())->toBe(1);
+});
+
+it('returns INVOICE_EXPIRING for a VA invoice due in less than an hour', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 1]);
+    $orderDue = DB::table('orders')->where('id', $this->invoice->order_id)->value('payment_due_at');
+    $deadline = min(Carbon::parse($this->invoice->due_at)->timestamp, Carbon::parse($orderDue)->timestamp);
+    $this->travelTo(Carbon::createFromTimestamp($deadline)->subMinutes(30));
+    Http::fake(['*api/v1/user/methods' => Http::response(komerceFixture('methods.json'))]);
+    Cache::forget('komerce.payment.methods');
+
+    $this->postJson('/api/v1/payments', ['invoice_numbers' => [$this->invoice->number], 'payment_type' => 'va', 'channel_code' => 'BCA'], ['Idempotency-Key' => 'expiring-va'])
+        ->assertStatus(409)->assertJsonPath('code', 'INVOICE_EXPIRING');
+    Http::assertSentCount(1);
+});
+
+it('confirms gateway status before capturing once and ignores both callback replays', function () {
+    config([
+        'services.komerce.payment_key' => 'fake-payment-key',
+        'services.komerce.callback_key' => 'fake-callback-key',
+    ]);
+    $methods = komerceFixture('methods.json');
+    $created = komerceFixture('documented-create-va.json');
+    $paid = komerceFixture('documented-status-paid.json');
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response($methods),
+        '*api/v1/user/payment/create' => Http::response($created),
+        '*api/v1/user/payment/status/*' => Http::response($paid),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    $body = json_encode(['data' => ['payment_id' => $reference, 'status' => 'PAID']], JSON_THROW_ON_ERROR);
+    $signature = hash_hmac('sha256', $body, 'fake-callback-key');
+    $headers = ['CONTENT_TYPE' => 'application/json', 'HTTP_X_CALLBACK_API_KEY' => $signature];
+
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], $headers, $body)->assertOk();
+    $firstSnapshot = array_map(fn ($table) => DB::table($table)->count(), ['payment_allocations', 'outbox_events', 'audit_logs']);
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], $headers, $body)->assertOk();
+    $differentBody = json_encode(['data' => ['payment_id' => $reference, 'status' => 'PAID', 'amount' => 15000]], JSON_THROW_ON_ERROR);
+    $headers['HTTP_X_CALLBACK_API_KEY'] = hash_hmac('sha256', $differentBody, 'fake-callback-key');
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], $headers, $differentBody)->assertOk();
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'PAID']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'PAID']);
+    $this->assertDatabaseHas('orders', ['number' => DB::table('orders')->value('number'), 'status' => 'CONFIRMED', 'payment_status' => 'PAID']);
+    expect(DB::table('outbox_events')->where('event_type', 'InvoicePaid')->count())->toBe(1)
+        ->and(array_map(fn ($table) => DB::table($table)->count(), ['payment_allocations', 'outbox_events', 'audit_logs']))->toBe($firstSnapshot);
+    Http::assertSentCount(3);
+});
+
+it('opens reconciliation without capture when Komerce reports a different paid amount', function () {
+    config([
+        'services.komerce.payment_key' => 'fake-payment-key',
+        'services.komerce.callback_key' => 'fake-callback-key',
+    ]);
+    $methods = komerceFixture('methods.json');
+    $created = komerceFixture('documented-create-va.json');
+    $mismatch = komerceFixture('documented-status-paid.json');
+    $mismatch['data']['paid_amount'] = 14999;
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response($methods),
+        '*api/v1/user/payment/create' => Http::response($created),
+        '*api/v1/user/payment/status/*' => Http::response($mismatch),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    $body = json_encode(['data' => ['payment_id' => $reference, 'status' => 'PAID']], JSON_THROW_ON_ERROR);
+
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_CALLBACK_API_KEY' => hash_hmac('sha256', $body, 'fake-callback-key'),
+    ], $body)->assertOk();
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'UNPAID']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
+    $this->assertDatabaseCount('payment_reconciliations', 1);
+    $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
+});
+
+it('expires a gateway intent and makes its invoice available for another payment', function () {
+    config([
+        'services.komerce.payment_key' => 'fake-payment-key',
+        'services.komerce.callback_key' => 'fake-callback-key',
+    ]);
+    $methods = komerceFixture('methods.json');
+    $created = komerceFixture('documented-create-va.json');
+    $expired = komerceFixture('documented-status-expired.json');
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response($methods),
+        '*api/v1/user/payment/create' => Http::response($created),
+        '*api/v1/user/payment/status/*' => Http::response($expired),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    $body = json_encode(['data' => ['payment_id' => $reference, 'status' => 'EXPIRED']], JSON_THROW_ON_ERROR);
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_CALLBACK_API_KEY' => hash_hmac('sha256', $body, 'fake-callback-key'),
+    ], $body)->assertOk();
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'EXPIRED']);
+    expect(DB::transaction(fn () => PaymentFlow::reserveGateway($this->buyer->id, [$this->invoice->number], 'BCA', 'va')))
+        ->toStartWith('PAY-');
+});
+
+it('cancels failed gateway statuses, leaves invoices payable and rejects staff decisions', function () {
+    config([
+        'services.komerce.payment_key' => 'fake-payment-key',
+        'services.komerce.callback_key' => 'fake-callback-key',
+    ]);
+    $methods = komerceFixture('methods.json');
+    $created = komerceFixture('documented-create-va.json');
+    $failed = komerceFixture('documented-status-failed.json');
+    $failed['data']['payment_status'] = 'failed';
+    unset($failed['data']['status']);
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response($methods),
+        '*api/v1/user/payment/create' => Http::response($created),
+        '*api/v1/user/payment/status/*' => Http::response($failed),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    $body = json_encode(['data' => ['payment_id' => $reference, 'status' => 'failed']], JSON_THROW_ON_ERROR);
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_CALLBACK_API_KEY' => hash_hmac('sha256', $body, 'fake-callback-key'),
+    ], $body)->assertOk();
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'CANCELLED']);
+
+    $managed = DB::transaction(fn () => PaymentFlow::reserveGateway($this->buyer->id, [$this->invoice->number], 'BCA', 'va'));
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson('/api/v1/admin/payments/'.$managed.'/review-claims', ['action' => 'CLAIM'], ['Idempotency-Key' => 'provider-managed-claim'])
+        ->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MANAGED');
+    $this->postJson('/api/v1/admin/payments/'.$managed.'/decisions', ['decision' => 'REJECT', 'reason_code' => 'FAILED'], ['Idempotency-Key' => 'provider-managed-decision'])
+        ->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MANAGED');
+});
+
+it('processes due Komerce payments through the scheduled poll event', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    $methods = komerceFixture('methods.json');
+    $created = komerceFixture('documented-create-va.json');
+    $paid = komerceFixture('documented-status-paid.json');
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response($methods),
+        '*api/v1/user/payment/create' => Http::response($created),
+        '*api/v1/user/payment/status/*' => Http::response($paid),
+    ]);
+    [$number] = createKomerceIntent($this);
+    DB::table('payments')->where('number', $number)->update(['created_at' => now()->subMinutes(3)]);
+    $event = collect(app(Schedule::class)->events())
+        ->first(fn ($scheduled) => $scheduled->description === 'payments:komerce-poll');
+
+    expect($event)->not->toBeNull();
+    $event->run(app());
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'PAID']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'PAID']);
+    Http::assertSentCount(3);
+});
+
+it('keeps payment-methods in manual mode', function () {
+    $this->getJson('/api/v1/payment-methods?amount=15000')->assertOk()->assertJsonPath('data.0.code', 'MAIN');
 });
 
 it('requires ready bound evidence, extends only once and enforces a live reviewer lease', function () {
