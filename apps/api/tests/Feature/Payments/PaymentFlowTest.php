@@ -357,6 +357,31 @@ it('reconciles a Komerce payment reported paid after local expiry without captur
     Http::assertSentCount(4);
 });
 
+it('reconciles a Komerce payment reported paid after customer cancellation', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+        '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    ($this->write)("payments/$number/cancellations")->assertOk();
+
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'CANCELLED']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
+    $this->assertDatabaseCount('payment_reconciliations', 1);
+    $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
+    Http::assertSentCount(4);
+});
+
 it('cancels failed gateway statuses, leaves invoices payable and rejects staff decisions', function () {
     config([
         'services.komerce.payment_key' => 'fake-payment-key',

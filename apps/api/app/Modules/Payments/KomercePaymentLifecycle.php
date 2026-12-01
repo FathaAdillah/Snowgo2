@@ -12,7 +12,7 @@ final class KomercePaymentLifecycle
     public function confirm(string $providerReference): void
     {
         $payment = DB::table('payments')->where(['provider' => 'KOMERCE', 'external_ref' => $providerReference])->first();
-        if (! $payment || ! in_array($payment->status, ['UNPAID', 'EXPIRED'], true)) {
+        if (! $payment || ! in_array($payment->status, ['UNPAID', 'EXPIRED', 'CANCELLED'], true)) {
             return;
         }
         $status = $this->gateway->status($providerReference);
@@ -23,7 +23,7 @@ final class KomercePaymentLifecycle
         } elseif ($status['status'] === 'PAID') {
             $amount = $status['paid_amount'] ?? $status['amount'] ?? null;
             if (is_numeric($amount)) {
-                if ($payment->status === 'EXPIRED') {
+                if (in_array($payment->status, ['EXPIRED', 'CANCELLED'], true)) {
                     Reconciliations::openGateway($payment, $providerReference, (int) $amount);
                 } else {
                     Settlement::captureGateway($payment->number, $providerReference, (int) $amount);
@@ -41,7 +41,7 @@ final class KomercePaymentLifecycle
         foreach (DB::table('payments')->where('provider', 'KOMERCE')->whereNotNull('external_ref')
             ->where(fn ($query) => $query->where(fn ($live) => $live->whereIn('status', PaymentFlow::LIVE)
                 ->whereRaw("created_at <= clock_timestamp() - interval '2 minutes'")
-            )->orWhere(fn ($expired) => $expired->where('status', 'EXPIRED')
+            )->orWhere(fn ($expired) => $expired->whereIn('status', ['EXPIRED', 'CANCELLED'])
                 ->whereBetween('expires_at', [now()->subHours(25), now()])))
             ->orderBy('id')->limit(20)->get(['external_ref']) as $payment) {
             try {
