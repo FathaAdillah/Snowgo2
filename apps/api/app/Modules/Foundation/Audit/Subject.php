@@ -46,4 +46,5 @@ enum Subject: string
     case Reason = 'reason_code';
     case Unit = 'unit';
     case TaxClass = 'tax_class';
+    case CouponUsage = 'coupon_usage';
 }

@@ -4,6 +4,8 @@ Sumber status pengerjaan development. Setiap epic di bawah memiliki feature PRD,
 
 ## Ringkasan progres
 
+**TASK-040 · siklus kuota di kode:** checkout dapat menahan kuota dari baris yang diberi harga server, dan scheduler mencocokkan invoice awal dengan grup penerima diskon. Tidak ada input kupon publik atau perubahan harga aktif; integrasi harga dengan pajak, DP/pelunasan, tampilan checkout dan uji penerimaan penuh masih terbuka.
+
 **1 Desember 2026 · 37 dari 46 task selesai.** Status pengembangan mengacu pada `master` setelah [PR #66](https://github.com/FathaAdillah/Snowgo2/pull/66). Merge tidak berarti fitur sudah terpasang di trial atau siap dipakai di produksi.
 
 | Status | Jumlah task | Cakupan |
