@@ -24707,6 +24707,12 @@
                                                     },
                                                     "payment_url": {
                                                         "type": "string"
+                                                    },
+                                                    "provider_expires_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     }
                                                 },
                                                 "required": [
@@ -24941,6 +24947,12 @@
                                                 },
                                                 "payment_url": {
                                                     "type": "string"
+                                                },
+                                                "provider_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -25122,6 +25134,12 @@
                                                 },
                                                 "payment_url": {
                                                     "type": "string"
+                                                },
+                                                "provider_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -25324,6 +25342,12 @@
                                                 },
                                                 "payment_url": {
                                                     "type": "string"
+                                                },
+                                                "provider_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -25524,6 +25548,12 @@
                                                 },
                                                 "payment_url": {
                                                     "type": "string"
+                                                },
+                                                "provider_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -25746,6 +25776,12 @@
                                                     },
                                                     "payment_url": {
                                                         "type": "string"
+                                                    },
+                                                    "provider_expires_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     }
                                                 },
                                                 "required": [
@@ -25937,6 +25973,12 @@
                                                 },
                                                 "payment_url": {
                                                     "type": "string"
+                                                },
+                                                "provider_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -26146,6 +26188,12 @@
                                                 },
                                                 "payment_url": {
                                                     "type": "string"
+                                                },
+                                                "provider_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -26370,6 +26418,12 @@
                                                 },
                                                 "payment_url": {
                                                     "type": "string"
+                                                },
+                                                "provider_expires_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [

@@ -9998,6 +9998,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -10057,6 +10058,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -10124,6 +10126,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -10246,6 +10249,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -22758,6 +22762,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -22827,6 +22832,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -22890,6 +22896,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -22946,6 +22953,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
@@ -23008,6 +23016,7 @@ export interface operations {
                             payment_url?: string;
                             proof_ids: string[];
                             provider: string;
+                            provider_expires_at?: string | null;
                             qr_string?: string;
                             reason_code: string | null;
                             status: string;
