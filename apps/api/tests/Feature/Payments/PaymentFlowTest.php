@@ -565,6 +565,45 @@ it('rejects reopening while a Komerce case is open and when the provider has not
     $this->assertDatabaseCount('payment_reconciliations', 1);
 });
 
+it('returns a conflict when a gateway reconciliation is applied after seven days', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+        '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    DB::table('payments')->where('number', $number)->update(['expires_at' => now()->subDays(8)]);
+    expect(PaymentFlow::expireDue())->toBe(1);
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+    $id = (int) DB::table('payment_reconciliations')->value('id');
+
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payment-reconciliations/$id/reviews", [
+        'decision' => 'APPROVE',
+        'note' => 'Provider receipt verified',
+    ], ['Idempotency-Key' => 'approve-expired-reconciliation'])->assertOk();
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payment-reconciliations/$id/decisions", [
+        'decision' => 'APPLY',
+        'note' => 'Too late to recover',
+    ], ['Idempotency-Key' => 'apply-expired-reconciliation'])->assertStatus(409);
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'EXPIRED']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
+    $this->assertDatabaseHas('payment_reconciliations', ['id' => $id, 'status' => 'APPROVED']);
+    $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
+    expect(DB::table('payment_allocations')->where('payment_id', DB::table('payments')->where('number', $number)->value('id'))
+        ->whereNull('applied_at')->count())->toBe(1);
+});
+
 it('reconciles a Komerce payment reported paid after customer cancellation', function () {
     config([
         'services.komerce.payment_key' => 'fake-payment-key',

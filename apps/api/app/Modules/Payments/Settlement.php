@@ -72,7 +72,8 @@ final class Settlement
             || ($gatewayRecovery
                 ? ($recovery->payment_id !== $p->id || $recovery->provider !== 'KOMERCE' || $recovery->provider_ref !== $reference
                     || $recovery->amount !== $amount || $recovery->status !== 'APPROVED' || $recovery->reviewed_by === $actor
-                    || ! in_array($p->status, ['EXPIRED', 'CANCELLED'], true))
+                    || ! in_array($p->status, ['EXPIRED', 'CANCELLED'], true)
+                    || DB::scalar("SELECT ?::timestamptz + interval '7 days' <= clock_timestamp()", [$p->expires_at]))
                 : $p->status !== 'UNPAID')))) {
             throw self::conflict();
         }
