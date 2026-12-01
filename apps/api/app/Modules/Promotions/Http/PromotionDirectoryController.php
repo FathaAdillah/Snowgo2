@@ -14,7 +14,7 @@ final class PromotionDirectoryController
 {
     public const PROMOTION = 'array{id:int,name:string,kind:string,fixed_amount:int|null,percent_bps:int|null,min_spend_amount:int,max_discount_amount:int|null,priority:int,starts_at:string,ends_at:string,active:bool,automatic:bool}';
 
-    private const COUPON = 'array{id:int,promotion_id:int,code:string,quota:int,held_qty:int,used_qty:int,per_user_limit:int,active:bool}';
+    public const COUPON = 'array{id:int,promotion_id:int,code:string,quota:int,held_qty:int,used_qty:int,per_user_limit:int,active:bool}';
 
     private const META = 'array{request_id:string,page:int,per_page:int,last_page:int,total:int}';
 

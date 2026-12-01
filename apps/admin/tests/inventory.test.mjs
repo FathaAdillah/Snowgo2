@@ -19,7 +19,7 @@ const { adminNavigation, hasPageAccess } = await server.ssrLoadModule('/app/comp
 const { directorySources } = await server.ssrLoadModule('/app/composables/useDirectories.ts')
 const caseActions = await server.ssrLoadModule('/app/composables/useCaseAction.ts')
 const components = {}
-for (const name of ['AdminRowAction', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'ShippingPackageList']) {
+for (const name of ['AdminRowAction', 'CouponManager', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'ShippingPackageList']) {
   components[name] = await load(`components/${name}.vue`)
 }
 const wh = { id: 9, code: 'BDG', name: 'Bandung', active: true, is_default: false, district_code: '11.01.01', address: 'Jalan A' }
@@ -94,6 +94,25 @@ test('scoped targeting is separate from rule editing, and an empty selection can
   state.draft.value.all = true
   state.save()
   assert.deepEqual(state.action.value.body, { revision: 'rv1', audience: 'ALL', rule: null })
+})
+
+test('coupon editors create drafts and patch only changed limits; archival is separate', async () => {
+  const row = { id: 4, code: 'HEMAT', promotion_id: 2, quota: 10, per_user_limit: 3, held_qty: 2, used_qty: 0, active: true }
+  const show = (...actions) => render('components/CouponManager', actions.map(a => `promotions.coupon.${a}`), { rows: [row] })
+  assert.deepEqual((await show('view', 'update')).buttons, {})
+  const editor = await show('view', 'manage', 'update')
+  assert.deepEqual(Object.keys(editor.buttons), ['Edit kupon HEMAT'])
+  editor.buttons['Edit kupon HEMAT'].onClick()
+  editor.state.form.value.quota = 5
+  editor.state.save()
+  assert.deepEqual(editor.state.action.value.body, { quota: 5 })
+  const admin = await show('view', 'manage', 'update', 'create', 'archive')
+  admin.buttons['Arsipkan kupon HEMAT'].onClick()
+  assert.deepEqual(admin.state.action.value.body, { active: false })
+  admin.buttons['Tambah kupon'].onClick()
+  Object.assign(admin.state.form.value, { promotion_id: '2', code: 'BARU' })
+  admin.state.save()
+  assert.deepEqual(admin.state.action.value.body, { promotion_id: 2, code: 'BARU', quota: 1, per_user_limit: 1 })
 })
 
 test('shipping master actions have no visible text and keep tooltip, target, permissions and confirmation', async () => {
