@@ -599,6 +599,7 @@ test('status metadata uses Indonesian labels, semantic colors and readable fallb
   assert.deepEqual(statusMeta('UNDER_REVIEW'), { label: 'Sedang ditinjau', color: 'warning' })
   assert.deepEqual(statusMeta('CONVERTED_TO_ORDER'), { label: 'Menjadi pesanan', color: 'success' })
   assert.deepEqual(statusMeta('PAID'), { label: 'Lunas', color: 'success' })
+  assert.notEqual(statusMeta('RECEIVED').label, statusMeta('ACCEPTED').label)
   assert.deepEqual(statusMeta('SOME_NEW_VALUE'), { label: 'Some new value', color: 'neutral' })
   assert.deepEqual(statusMeta(true), { label: 'Aktif', color: 'success' })
   assert.deepEqual(statusMeta(false), { label: 'Nonaktif', color: 'neutral' })
