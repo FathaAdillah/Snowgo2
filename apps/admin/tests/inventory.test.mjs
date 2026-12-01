@@ -128,7 +128,7 @@ test('promotion actions require manage plus the action grant and send only edite
 })
 
 test('preorder campaign transitions follow status and require manage plus the action grant', async () => {
-  const row = { number: 'PO-1', name: 'Album', payment_scheme: 'FULL_ONLY', status: 'OPEN' }
+  const row = { number: 'PO-1', name: 'Album', payment_scheme: 'FULL_ONLY', status: 'OPEN', variants: [{ sku: 'A', reserved_qty: 0, confirmed_qty: 0 }] }
   const show = (...actions) => render('components/PreorderCampaignManager', actions.map(a => `preorders.campaign.${a}`), { rows: [row] })
   assert.deepEqual((await show('view', 'close')).buttons, {})
   const staff = await show('view', 'manage', 'close', 'start_procurement', 'cancel')
@@ -137,7 +137,11 @@ test('preorder campaign transitions follow status and require manage plus the ac
   assert.equal(staff.state.action.value.url, '/api/v1/admin/preorder-campaigns/PO-1/actions/CLOSE')
   assert.equal(staff.state.action.value.method, 'POST')
   row.status = 'CLOSED'
-  assert.deepEqual(Object.keys((await show('view', 'manage', 'close', 'start_procurement')).buttons), ['Mulai pengadaan kampanye Album'])
+  assert.deepEqual((await show('view', 'manage', 'start_procurement')).buttons, {})
+  row.variants[0].confirmed_qty = 2
+  assert.deepEqual(Object.keys((await show('view', 'manage', 'close', 'start_procurement', 'cancel')).buttons), ['Mulai pengadaan kampanye Album'])
+  row.variants[0].reserved_qty = 1
+  assert.deepEqual((await show('view', 'manage', 'start_procurement')).buttons, {})
 })
 
 test('scoped targeting is separate from rule editing, and an empty selection cannot become a global promotion', async () => {
