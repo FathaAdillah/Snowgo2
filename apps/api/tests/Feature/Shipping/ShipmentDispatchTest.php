@@ -15,6 +15,7 @@ use App\Support\Http\ApiProblem;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -392,7 +393,7 @@ it('marks Komerce connection failures uncertain', function () {
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('Connection timed out'));
+    Http::fake(fn () => throw new ConnectionException('Connection timed out'));
 
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-connection-timeout'])
         ->assertConflict()->assertJsonPath('code', 'PROVIDER_ORDER_UNCERTAIN');
