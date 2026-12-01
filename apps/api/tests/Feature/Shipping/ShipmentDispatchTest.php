@@ -308,9 +308,8 @@ it('requires a Komerce-selected quote before creating a Komerce order', function
         'services.komerce.shipper_phone' => '0215550100',
         'services.komerce.shipper_email' => 'warehouse@example.test',
     ]);
-    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, quoteProvider: 'API_CO_ID');
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    DB::table('provider_freights')->where('id', $shipment->provider_freight_id)->update(['provider' => 'API_CO_ID']);
     DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     Http::fake();
 
@@ -431,7 +430,11 @@ it('rejects shipment cancellation while Komerce order creation is in progress', 
 });
 
 it('cancels a provider order if the shipment was cancelled before the order response was saved', function () {
-    config(['services.komerce.delivery_key' => 'test-only']);
+    config([
+        'services.komerce.delivery_key' => 'test-only',
+        'services.komerce.shipper_phone' => '0215550100',
+        'services.komerce.shipper_email' => 'warehouse@example.test',
+    ]);
     $shipment = komerceReadyShipment($this, orderNo: null, state: 'NONE');
     DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     komerceMapShipmentRegions($shipment, $this->staff->id);
@@ -459,6 +462,10 @@ it('cancels a provider order if the shipment was cancelled before the order resp
 it('reprocesses the same Komerce delivery webhook after history refresh failure', function () {
     config(['services.komerce.delivery_key' => 'test-only']);
     $shipment = komerceReadyShipment($this);
+    DB::table('shipments')->where('id', $shipment->id)->update([
+        'provider_awb' => 'AWB-RECOVERY',
+        'tracking_number' => 'AWB-RECOVERY',
+    ]);
     Http::fakeSequence()
         ->push(['message' => 'temporary failure'], 503)
         ->push(['meta' => ['status' => 'success'], 'data' => ['history' => []]]);
@@ -590,6 +597,7 @@ function komerceReadyShipment(
     int $coverageStart = 0,
     string $checkoutKey = 'komerce-order',
     bool $paid = true,
+    string $quoteProvider = 'KOMERCE',
 ): object {
     config(['services.komerce.delivery_key' => 'test-only']);
     DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 1]);
@@ -629,7 +637,7 @@ function komerceReadyShipment(
         'eta_min_days' => 1,
         'eta_max_days' => 3,
         'expires_at' => now()->addDay(),
-        'provider' => 'KOMERCE',
+        'provider' => $quoteProvider,
     ]);
     $item = DB::table('order_items')->where('order_id', $order->id)->sole();
     $shipmentId = DB::table('shipments')->insertGetId([
