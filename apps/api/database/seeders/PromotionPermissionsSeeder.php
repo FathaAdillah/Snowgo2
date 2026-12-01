@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 final class PromotionPermissionsSeeder extends FeaturePermissions
 {
-    protected const ACTIONS = ['promotions.promotion.view', 'promotions.coupon.view', 'promotions.promotion.manage',
+    protected const ACTIONS = ['promotions.promotion.view', 'promotions.coupon.view', 'promotions.promotion.manage', 'promotions.promotion.target',
         'promotions.promotion.create', 'promotions.promotion.update', 'promotions.promotion.archive',
         'promotions.coupon.manage', 'promotions.coupon.create', 'promotions.coupon.update', 'promotions.coupon.archive'];
 
