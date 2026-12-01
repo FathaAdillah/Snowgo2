@@ -15,7 +15,7 @@ final class Reconciliations
     public static function rows(int $actor): Builder
     {
         return DB::table('payment_reconciliations as r')->join('payments as p', 'p.id', '=', 'r.payment_id')->join('reason_codes as c', 'c.id', '=', 'r.reason_id')
-            ->select('r.id', 'p.number as payment_number', 'r.amount', 'r.status', 'r.bank_tx_ref', 'c.code as reason_code', 'r.refund_transfer_ref', 'r.review_note', 'r.decision_note')
+            ->select('r.id', 'p.number as payment_number', 'r.amount', 'r.status', 'r.bank_tx_ref', 'r.provider', 'r.provider_ref', 'c.code as reason_code', 'r.refund_transfer_ref', 'r.review_note', 'r.decision_note')
             ->selectRaw('r.handled_by = ? as opened_by_me,coalesce(r.reviewed_by = ?,false) as reviewed_by_me', [$actor, $actor]);
     }
 
@@ -35,6 +35,27 @@ final class Reconciliations
         self::record($id, null, 'OPEN', $actor, 'PaymentReconciliationOpened');
 
         return $id;
+    }
+
+    public static function openGateway(object $payment, string $reference, int $amount): void
+    {
+        if ($amount < 1 || self::reason('AMOUNT_MISMATCH') < 1) {
+            return;
+        }
+        $orderId = DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')
+            ->where('a.payment_id', $payment->id)->value('i.order_id');
+        if (! $orderId) {
+            return;
+        }
+        $inserted = DB::table('payment_reconciliations')->insertOrIgnore([
+            'payment_id' => $payment->id, 'order_id' => $orderId, 'bank_account_id' => null,
+            'bank_tx_ref' => 'KOMERCE:'.$reference, 'amount' => $amount, 'provider' => 'KOMERCE',
+            'provider_ref' => $reference, 'handled_by' => null, 'reason_id' => self::reason('AMOUNT_MISMATCH'),
+        ]);
+        if ($inserted > 0) {
+            $id = (int) DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $reference])->value('id');
+            self::record($id, null, 'OPEN', null, 'PaymentGatewayAmountMismatch');
+        }
     }
 
     /** @param array<string,mixed> $input */
@@ -57,7 +78,15 @@ final class Reconciliations
             }
             $columns = ['finalized_by' => $actor, 'decision_note' => $input['note']];
             if ($action === 'APPLY') {
-                Settlement::capture(DB::table('payments')->where('id', $r->payment_id)->value('number'), $actor, $r->bank_tx_ref, $r->amount, $r);
+                if ($r->provider === 'KOMERCE') {
+                    $payment = DB::table('payments')->where('id', $r->payment_id)->firstOrFail();
+                    if ($r->amount !== $payment->amount) {
+                        throw Settlement::conflict();
+                    }
+                    Settlement::captureGateway($payment->number, $r->provider_ref, $r->amount);
+                } else {
+                    Settlement::capture(DB::table('payments')->where('id', $r->payment_id)->value('number'), $actor, $r->bank_tx_ref, $r->amount, $r);
+                }
                 $status = 'APPLIED';
                 $event = 'ReconciliationApplied';
             } else {
@@ -79,7 +108,7 @@ final class Reconciliations
         self::record($id, $r->status, $status, $actor, $event);
     }
 
-    private static function record(int $id, ?string $from, string $to, int $actor, string $event): void
+    private static function record(int $id, ?string $from, string $to, ?int $actor, string $event): void
     {
         app(Journal::class)->transition(Subject::Reconciliation, $id, 'status', $from, $to, (string) Str::ulid(), $actor);
         app(Journal::class)->audit($event, Subject::Reconciliation, $id, $actor, $from ? ['status' => $from] : null, ['status' => $to]);

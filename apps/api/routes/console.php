@@ -10,6 +10,7 @@ use App\Modules\Notifications\DispatchNotifications;
 use App\Modules\Orders\ChargeConsents;
 use App\Modules\Orders\CompleteDeliveredOrders;
 use App\Modules\Orders\OrderExpiry;
+use App\Modules\Payments\KomercePaymentLifecycle;
 use App\Modules\Payments\PaymentFlow;
 use App\Modules\Payments\Settlement;
 use App\Modules\Preorders\AllocationLifecycle;
@@ -96,6 +97,7 @@ Artisan::command('inventory:expire-holds', function (StockExpiry $expiry, StockR
 })->purpose('Release expired ACTIVE RTS stock holds once per order');
 Schedule::command('inventory:expire-holds')->everyMinute();
 Schedule::call(fn () => PaymentFlow::expireDue())->name('payments:expire')->everyMinute()->withoutOverlapping();
+Schedule::call(fn () => app(KomercePaymentLifecycle::class)->poll())->name('payments:komerce-poll')->everyTwoMinutes()->withoutOverlapping();
 Schedule::call(fn () => app(OrderExpiry::class)->expireRequestOrders())->name('orders:expire-request-orders')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => Settlement::closeWindows())->name('payments:close-windows')->hourly()->withoutOverlapping();
 Artisan::command('coupons:reconcile', function () {

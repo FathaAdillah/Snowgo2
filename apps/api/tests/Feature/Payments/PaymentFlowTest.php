@@ -10,8 +10,10 @@ use App\Modules\Payments\PaymentFlow;
 use App\Support\Http\ApiProblem;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\Feature\Checkout\PreparesCheckout;
 
@@ -60,6 +62,36 @@ it('freezes encrypted instructions, derives the amount and isolates intents and 
     $this->getJson('/api/v1/payments/'.$number)->assertNotFound();
     ($this->write)('payments', $this->intent)->assertNotFound();
     ($this->write)("payments/$number/cancellations")->assertNotFound();
+});
+
+it('filters Komerce payment methods by amount and validates callback HMAC against the exact raw body', function () {
+    config([
+        'services.komerce.payment_key' => 'fake-payment-key',
+        'services.komerce.callback_key' => 'fake-callback-key',
+        'services.komerce.payment_base_url' => 'https://api-sandbox.collaborator.komerce.id/user',
+    ]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 0]);
+    Cache::forget('komerce.payment.methods');
+    Http::fake(['*' => Http::response(['data' => [
+        ['payment_type' => 'va', 'display_name' => 'Bank Test', 'bank_code' => 'TEST', 'logo_url' => 'https://example.test/bank.svg', 'min_amount' => 10000, 'max_amount' => 999999999, 'currency' => 'IDR'],
+        ['payment_type' => 'qris', 'display_name' => 'QRIS', 'bank_code' => '', 'logo_url' => 'https://example.test/qris.svg', 'min_amount' => 1000, 'max_amount' => 9999999, 'currency' => 'IDR'],
+    ]])]);
+    $this->getJson('/api/v1/payment-methods?amount=5000')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.payment_type', 'qris');
+
+    $raw = '{ "data": { "payment_id": "unknown-payment", "status": "PAID" } }';
+    $signature = hash_hmac('sha256', $raw, 'fake-callback-key');
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], [
+        'CONTENT_TYPE' => 'application/json', 'HTTP_X_CALLBACK_API_KEY' => hash_hmac('sha256', '{"data":{"payment_id":"unknown-payment","status":"PAID"}}', 'fake-callback-key'),
+    ], $raw)->assertUnauthorized();
+    expect(DB::table('provider_webhook_events')->count())->toBe(0);
+
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], [
+        'CONTENT_TYPE' => 'application/json', 'HTTP_X_CALLBACK_API_KEY' => $signature,
+    ], $raw)->assertOk();
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], [
+        'CONTENT_TYPE' => 'application/json', 'HTTP_X_CALLBACK_API_KEY' => $signature,
+    ], $raw)->assertOk();
+    expect(DB::table('provider_webhook_events')->where('provider', 'KOMERCE_PAYMENT')->count())->toBe(1);
 });
 
 it('requires ready bound evidence, extends only once and enforces a live reviewer lease', function () {

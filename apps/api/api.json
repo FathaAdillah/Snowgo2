@@ -21950,6 +21950,247 @@
                 }
             }
         },
+        "/webhooks/komerce/payments": {
+            "post": {
+                "operationId": "webhooks.komerce.payments",
+                "tags": [
+                    "KomercePaymentWebhook"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "OK"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "received": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "received"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ],
+                                            "additionalProperties": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Status pembayaran belum dapat dikonfirmasi."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "const": "PAYMENT_PROVIDER_UNAVAILABLE"
+                                        },
+                                        "errors": {
+                                            "type": "null"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ],
+                                            "additionalProperties": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code",
+                                        "errors",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Referensi pembayaran tidak ditemukan."
+                                                },
+                                                "code": {
+                                                    "type": "string",
+                                                    "const": "INVALID_WEBHOOK"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message",
+                                                "code",
+                                                "errors",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Payload callback tidak valid."
+                                                },
+                                                "code": {
+                                                    "type": "string",
+                                                    "const": "INVALID_WEBHOOK"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message",
+                                                "code",
+                                                "errors",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Callback signature tidak valid."
+                                        },
+                                        "code": {
+                                            "type": "string",
+                                            "const": "INVALID_CALLBACK_SIGNATURE"
+                                        },
+                                        "errors": {
+                                            "type": "null"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ],
+                                            "additionalProperties": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "code",
+                                        "errors",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/admin/shipments/{number}/komerce-orders": {
             "post": {
                 "operationId": "shipping.shipment.komerce-order",
@@ -24195,6 +24436,76 @@
                 }
             }
         },
+        "/payment-methods": {
+            "get": {
+                "operationId": "payments.customer.methods",
+                "tags": [
+                    "Payment"
+                ],
+                "parameters": [
+                    {
+                        "name": "amount",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "additionalProperties": {}
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/payments": {
             "get": {
                 "operationId": "payments.customer.index",
@@ -24295,6 +24606,21 @@
                                                     "currency": {
                                                         "type": "string"
                                                     },
+                                                    "provider": {
+                                                        "type": "string"
+                                                    },
+                                                    "channel": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "external_ref": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "invoice_numbers": {
                                                         "type": "array",
                                                         "items": {
@@ -24345,6 +24671,15 @@
                                                     },
                                                     "account_number": {
                                                         "type": "string"
+                                                    },
+                                                    "payment_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "qr_string": {
+                                                        "type": "string"
+                                                    },
+                                                    "payment_url": {
+                                                        "type": "string"
                                                     }
                                                 },
                                                 "required": [
@@ -24352,6 +24687,9 @@
                                                     "status",
                                                     "amount",
                                                     "currency",
+                                                    "provider",
+                                                    "channel",
+                                                    "external_ref",
                                                     "invoice_numbers",
                                                     "expires_at",
                                                     "submitted_at",
@@ -24452,11 +24790,21 @@
                                     "bank_account_code": {
                                         "type": "string",
                                         "maxLength": 32
+                                    },
+                                    "payment_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "va",
+                                            "qris"
+                                        ]
+                                    },
+                                    "channel_code": {
+                                        "type": "string",
+                                        "maxLength": 24
                                     }
                                 },
                                 "required": [
-                                    "invoice_numbers",
-                                    "bank_account_code"
+                                    "invoice_numbers"
                                 ]
                             }
                         }
@@ -24491,6 +24839,21 @@
                                                 },
                                                 "currency": {
                                                     "type": "string"
+                                                },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "external_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "invoice_numbers": {
                                                     "type": "array",
@@ -24542,6 +24905,15 @@
                                                 },
                                                 "account_number": {
                                                     "type": "string"
+                                                },
+                                                "payment_id": {
+                                                    "type": "string"
+                                                },
+                                                "qr_string": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -24549,6 +24921,9 @@
                                                 "status",
                                                 "amount",
                                                 "currency",
+                                                "provider",
+                                                "channel",
+                                                "external_ref",
                                                 "invoice_numbers",
                                                 "expires_at",
                                                 "submitted_at",
@@ -24581,6 +24956,9 @@
                             }
                         }
                     },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
                     "409": {
                         "description": "An error",
                         "content": {
@@ -24590,9 +24968,6 @@
                                 }
                             }
                         }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -24646,6 +25021,21 @@
                                                 "currency": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "external_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "invoice_numbers": {
                                                     "type": "array",
                                                     "items": {
@@ -24696,6 +25086,15 @@
                                                 },
                                                 "account_number": {
                                                     "type": "string"
+                                                },
+                                                "payment_id": {
+                                                    "type": "string"
+                                                },
+                                                "qr_string": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -24703,6 +25102,9 @@
                                                 "status",
                                                 "amount",
                                                 "currency",
+                                                "provider",
+                                                "channel",
+                                                "external_ref",
                                                 "invoice_numbers",
                                                 "expires_at",
                                                 "submitted_at",
@@ -24821,6 +25223,21 @@
                                                 "currency": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "external_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "invoice_numbers": {
                                                     "type": "array",
                                                     "items": {
@@ -24871,6 +25288,15 @@
                                                 },
                                                 "account_number": {
                                                     "type": "string"
+                                                },
+                                                "payment_id": {
+                                                    "type": "string"
+                                                },
+                                                "qr_string": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -24878,6 +25304,9 @@
                                                 "status",
                                                 "amount",
                                                 "currency",
+                                                "provider",
+                                                "channel",
+                                                "external_ref",
                                                 "invoice_numbers",
                                                 "expires_at",
                                                 "submitted_at",
@@ -24991,6 +25420,21 @@
                                                 "currency": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "external_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "invoice_numbers": {
                                                     "type": "array",
                                                     "items": {
@@ -25041,6 +25485,15 @@
                                                 },
                                                 "account_number": {
                                                     "type": "string"
+                                                },
+                                                "payment_id": {
+                                                    "type": "string"
+                                                },
+                                                "qr_string": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -25048,6 +25501,9 @@
                                                 "status",
                                                 "amount",
                                                 "currency",
+                                                "provider",
+                                                "channel",
+                                                "external_ref",
                                                 "invoice_numbers",
                                                 "expires_at",
                                                 "submitted_at",
@@ -25186,6 +25642,21 @@
                                                     "currency": {
                                                         "type": "string"
                                                     },
+                                                    "provider": {
+                                                        "type": "string"
+                                                    },
+                                                    "channel": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "external_ref": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "invoice_numbers": {
                                                         "type": "array",
                                                         "items": {
@@ -25236,6 +25707,15 @@
                                                     },
                                                     "account_number": {
                                                         "type": "string"
+                                                    },
+                                                    "payment_id": {
+                                                        "type": "string"
+                                                    },
+                                                    "qr_string": {
+                                                        "type": "string"
+                                                    },
+                                                    "payment_url": {
+                                                        "type": "string"
                                                     }
                                                 },
                                                 "required": [
@@ -25243,6 +25723,9 @@
                                                     "status",
                                                     "amount",
                                                     "currency",
+                                                    "provider",
+                                                    "channel",
+                                                    "external_ref",
                                                     "invoice_numbers",
                                                     "expires_at",
                                                     "submitted_at",
@@ -25350,6 +25833,21 @@
                                                 "currency": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "external_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "invoice_numbers": {
                                                     "type": "array",
                                                     "items": {
@@ -25400,6 +25898,15 @@
                                                 },
                                                 "account_number": {
                                                     "type": "string"
+                                                },
+                                                "payment_id": {
+                                                    "type": "string"
+                                                },
+                                                "qr_string": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -25407,6 +25914,9 @@
                                                 "status",
                                                 "amount",
                                                 "currency",
+                                                "provider",
+                                                "channel",
+                                                "external_ref",
                                                 "invoice_numbers",
                                                 "expires_at",
                                                 "submitted_at",
@@ -25532,6 +26042,21 @@
                                                 "currency": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "external_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "invoice_numbers": {
                                                     "type": "array",
                                                     "items": {
@@ -25582,6 +26107,15 @@
                                                 },
                                                 "account_number": {
                                                     "type": "string"
+                                                },
+                                                "payment_id": {
+                                                    "type": "string"
+                                                },
+                                                "qr_string": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -25589,6 +26123,9 @@
                                                 "status",
                                                 "amount",
                                                 "currency",
+                                                "provider",
+                                                "channel",
+                                                "external_ref",
                                                 "invoice_numbers",
                                                 "expires_at",
                                                 "submitted_at",
@@ -25729,6 +26266,21 @@
                                                 "currency": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "channel": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "external_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "invoice_numbers": {
                                                     "type": "array",
                                                     "items": {
@@ -25779,6 +26331,15 @@
                                                 },
                                                 "account_number": {
                                                     "type": "string"
+                                                },
+                                                "payment_id": {
+                                                    "type": "string"
+                                                },
+                                                "qr_string": {
+                                                    "type": "string"
+                                                },
+                                                "payment_url": {
+                                                    "type": "string"
                                                 }
                                             },
                                             "required": [
@@ -25786,6 +26347,9 @@
                                                 "status",
                                                 "amount",
                                                 "currency",
+                                                "provider",
+                                                "channel",
+                                                "external_ref",
                                                 "invoice_numbers",
                                                 "expires_at",
                                                 "submitted_at",
@@ -34268,6 +34832,15 @@
                                                     "bank_tx_ref": {
                                                         "type": "string"
                                                     },
+                                                    "provider": {
+                                                        "type": "string"
+                                                    },
+                                                    "provider_ref": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "amount": {
                                                         "type": "integer"
                                                     },
@@ -34304,6 +34877,8 @@
                                                     "payment_number",
                                                     "status",
                                                     "bank_tx_ref",
+                                                    "provider",
+                                                    "provider_ref",
                                                     "amount",
                                                     "reason_code",
                                                     "refund_transfer_ref",
@@ -34410,6 +34985,15 @@
                                                 "bank_tx_ref": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "amount": {
                                                     "type": "integer"
                                                 },
@@ -34446,6 +35030,8 @@
                                                 "payment_number",
                                                 "status",
                                                 "bank_tx_ref",
+                                                "provider",
+                                                "provider_ref",
                                                 "amount",
                                                 "reason_code",
                                                 "refund_transfer_ref",
@@ -34580,6 +35166,15 @@
                                                 "bank_tx_ref": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "amount": {
                                                     "type": "integer"
                                                 },
@@ -34616,6 +35211,8 @@
                                                 "payment_number",
                                                 "status",
                                                 "bank_tx_ref",
+                                                "provider",
+                                                "provider_ref",
                                                 "amount",
                                                 "reason_code",
                                                 "refund_transfer_ref",
@@ -34752,6 +35349,15 @@
                                                 "bank_tx_ref": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "amount": {
                                                     "type": "integer"
                                                 },
@@ -34788,6 +35394,8 @@
                                                 "payment_number",
                                                 "status",
                                                 "bank_tx_ref",
+                                                "provider",
+                                                "provider_ref",
                                                 "amount",
                                                 "reason_code",
                                                 "refund_transfer_ref",
@@ -34927,6 +35535,15 @@
                                                 "bank_tx_ref": {
                                                     "type": "string"
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_ref": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "amount": {
                                                     "type": "integer"
                                                 },
@@ -34963,6 +35580,8 @@
                                                 "payment_number",
                                                 "status",
                                                 "bank_tx_ref",
+                                                "provider",
+                                                "provider_ref",
                                                 "amount",
                                                 "reason_code",
                                                 "refund_transfer_ref",

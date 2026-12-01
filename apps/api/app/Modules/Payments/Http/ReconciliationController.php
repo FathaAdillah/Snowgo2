@@ -16,7 +16,7 @@ final class ReconciliationController
     /**
      * Create a new class instance.
      */
-    public const ROW = 'array{id:int,payment_number:string,status:string,bank_tx_ref:string,amount:int,reason_code:string,refund_transfer_ref:string|null,opened_by_me:bool,reviewed_by_me:bool,review_note:string|null,decision_note:string|null}';
+    public const ROW = 'array{id:int,payment_number:string,status:string,bank_tx_ref:string,provider:string,provider_ref:string|null,amount:int,reason_code:string,refund_transfer_ref:string|null,opened_by_me:bool,reviewed_by_me:bool,review_note:string|null,decision_note:string|null}';
 
     public const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 

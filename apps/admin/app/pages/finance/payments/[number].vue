@@ -54,6 +54,9 @@ async function saved() {
           <span>{{ invoiceMoney(p.amount) }}</span>
         </div>
         <p>Invoice: {{ p.invoice_numbers.join(', ') }} · Batas: {{ inventoryTime(p.expires_at) }}</p>
+        <p v-if="p.provider !== 'MANUAL'">
+          Provider: {{ p.provider }} · Kanal: {{ p.channel || 'QRIS' }} · Referensi: {{ p.external_ref || 'Belum tersedia' }}
+        </p>
         <p v-if="p.claim_until">
           Klaim sampai {{ inventoryTime(p.claim_until) }}
         </p>
@@ -76,7 +79,7 @@ async function saved() {
         />
       </UCard>
       <div class="flex flex-wrap items-end gap-3">
-        <template v-if="can('payments.payment.review')">
+        <template v-if="(!p.provider || p.provider === 'MANUAL') && can('payments.payment.review')">
           <UButton
             v-if="p.status === 'WAITING_CONFIRMATION' || (p.claim_until && Date.parse(p.claim_until) <= Date.now())"
             label="Ambil review"
@@ -89,7 +92,7 @@ async function saved() {
             @click="confirm('review-claims', { action: 'RELEASE' }, `Lepas review ${number}`)"
           />
         </template>
-        <template v-if="p.status === 'UNDER_REVIEW' && p.claimed_by_me && can('payments.payment.verify')">
+        <template v-if="(!p.provider || p.provider === 'MANUAL') && p.status === 'UNDER_REVIEW' && p.claimed_by_me && can('payments.payment.verify')">
           <UFormField label="Referensi mutasi bank">
             <UInput
               v-model="reference"
