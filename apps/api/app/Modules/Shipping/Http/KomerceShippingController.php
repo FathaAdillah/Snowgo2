@@ -23,11 +23,13 @@ final class KomerceShippingController
 {
     public function createOrder(Request $request, string $number, KomerceDelivery $delivery, KomerceClient $komerce): JsonResponse
     {
+        $input = $request->validate(['acknowledge_uncertain' => 'sometimes|boolean']);
+        ApiInput::fields($request, $input);
         $this->requireDeliveryKey();
         $actor = $request->user();
 
-        return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.shipment.view', 'shipping.awb.create']), function () use ($actor, $number, $delivery, $komerce): Closure {
-            $prepared = $delivery->beginOrder($number, $actor->id);
+        return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.shipment.view', 'shipping.awb.create']), function () use ($actor, $number, $delivery, $komerce, $input): Closure {
+            $prepared = $delivery->beginOrder($number, $actor->id, (bool) ($input['acknowledge_uncertain'] ?? false));
             if ($prepared['existing_order_no'] !== null) {
                 try {
                     $komerce->request('delivery', 'GET', '/order/api/v1/orders/detail', ['order_no' => $prepared['existing_order_no']]);
@@ -41,13 +43,21 @@ final class KomerceShippingController
             } catch (KomerceFailure $failure) {
                 if ($failure->upstreamStatus !== null && $failure->upstreamStatus >= 400 && $failure->upstreamStatus < 500) {
                     $delivery->markFailed($prepared['shipment_id'], $actor->id);
+                    throw $this->providerProblem($failure, 'PROVIDER_ORDER_UNAVAILABLE');
                 }
-                throw $this->providerProblem($failure, 'PROVIDER_ORDER_UNAVAILABLE');
+                $delivery->markUncertain($prepared['shipment_id'], $actor->id);
+
+                return fn () => ApiResponse::error('PROVIDER_ORDER_UNCERTAIN', 'Periksa dashboard Komerce untuk memastikan order belum dibuat sebelum mencoba ulang.', 409);
             }
             $orderNo = $response['data']['order_no'] ?? null;
-            if (($response['meta']['status'] ?? null) !== 'success' || ! is_string($orderNo) || $orderNo === '') {
+            if (($response['meta']['status'] ?? null) !== 'success') {
                 $delivery->markFailed($prepared['shipment_id'], $actor->id);
                 throw new ApiProblem(502, 'PROVIDER_ORDER_FAILED', 'Komerce tidak membuat order pengiriman.');
+            }
+            if (! is_string($orderNo) || $orderNo === '') {
+                $delivery->markUncertain($prepared['shipment_id'], $actor->id);
+
+                return fn () => ApiResponse::error('PROVIDER_ORDER_UNCERTAIN', 'Periksa dashboard Komerce untuk memastikan order belum dibuat sebelum mencoba ulang.', 409);
             }
 
             if (! $delivery->saveOrder($prepared['shipment_id'], $orderNo, $actor->id)) {

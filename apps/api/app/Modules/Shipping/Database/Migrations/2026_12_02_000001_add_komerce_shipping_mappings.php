@@ -31,7 +31,7 @@ return new class extends Migration
                 ADD COLUMN provider_order_no varchar(64) UNIQUE,
                 ADD COLUMN provider_awb varchar(120),
                 ADD COLUMN provider_order_state varchar(20) NOT NULL DEFAULT 'NONE'
-                    CHECK(provider_order_state IN ('NONE','CREATING','CREATED','FAILED','AWB_ISSUED','PICKED_UP'));
+                    CHECK(provider_order_state IN ('NONE','CREATING','CREATED','FAILED','UNCERTAIN','AWB_ISSUED','PICKED_UP'));
             UPDATE shipments s SET provider=f.provider FROM provider_freights f WHERE s.provider_freight_id=f.id;
             SQL);
     }

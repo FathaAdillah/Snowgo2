@@ -16689,7 +16689,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    acknowledge_uncertain?: boolean;
+                };
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -16701,6 +16707,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "shipping.shipment.track": {

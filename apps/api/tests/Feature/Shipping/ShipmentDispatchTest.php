@@ -318,7 +318,7 @@ it('requires a Komerce-selected quote before creating a Komerce order', function
     Http::assertNothingSent();
 });
 
-it('marks malformed successful order responses failed so a retry can create the order', function (array $invalidResponse) {
+it('marks explicit Komerce refusals failed so a normal retry can create an order', function (array $invalidResponse) {
     config([
         'services.komerce.delivery_key' => 'test-only',
         'services.komerce.shipper_phone' => '0215550100',
@@ -339,8 +339,85 @@ it('marks malformed successful order responses failed so a retry can create the 
     Http::assertSentCount(2);
 })->with([
     'non-success meta' => [['meta' => ['status' => 'error'], 'data' => ['order_no' => 'KOM-INVALID']]],
-    'missing order number' => [['meta' => ['status' => 'success'], 'data' => []]],
 ]);
+
+it('keeps a successful Komerce response without order number uncertain and caches the same-key response', function () {
+    config([
+        'services.komerce.delivery_key' => 'test-only',
+        'services.komerce.shipper_phone' => '0215550100',
+        'services.komerce.shipper_email' => 'warehouse@example.test',
+    ]);
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    Http::fake(['*orders/store*' => Http::sequence()
+        ->push(['meta' => ['status' => 'success'], 'data' => []])
+        ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-ACKNOWLEDGED']])]);
+
+    $request = fn (array $body, string $key) => $this->postJson(
+        '/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders',
+        $body,
+        ['Idempotency-Key' => $key],
+    );
+    $request([], 'order-uncertain')->assertConflict()->assertJsonPath('code', 'PROVIDER_ORDER_UNCERTAIN');
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_order_state' => 'UNCERTAIN']);
+    $request([], 'order-uncertain')->assertConflict()->assertJsonPath('code', 'PROVIDER_ORDER_UNCERTAIN');
+    $request([], 'order-retry-without-ack')->assertConflict()->assertJsonPath('code', 'PROVIDER_ORDER_UNCERTAIN');
+    Http::assertSentCount(1);
+    $request(['acknowledge_uncertain' => true], 'order-retry-acknowledged')
+        ->assertOk()->assertJsonPath('data.provider_order_no', 'KOM-ACKNOWLEDGED');
+    Http::assertSentCount(2);
+});
+
+it('marks Komerce timeouts and server failures uncertain', function (int $status) {
+    config([
+        'services.komerce.delivery_key' => 'test-only',
+        'services.komerce.shipper_phone' => '0215550100',
+        'services.komerce.shipper_email' => 'warehouse@example.test',
+    ]);
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    Http::fake(['*orders/store*' => Http::response(['message' => 'temporary failure'], $status)]);
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-ambiguous-'.$status])
+        ->assertConflict()->assertJsonPath('code', 'PROVIDER_ORDER_UNCERTAIN');
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_order_state' => 'UNCERTAIN']);
+    Http::assertSentCount(1);
+})->with([503, 504]);
+
+it('marks Komerce connection failures uncertain', function () {
+    config([
+        'services.komerce.delivery_key' => 'test-only',
+        'services.komerce.shipper_phone' => '0215550100',
+        'services.komerce.shipper_email' => 'warehouse@example.test',
+    ]);
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('Connection timed out'));
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-connection-timeout'])
+        ->assertConflict()->assertJsonPath('code', 'PROVIDER_ORDER_UNCERTAIN');
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_order_state' => 'UNCERTAIN']);
+});
+
+it('marks Komerce 4xx refusals failed and permits retry', function () {
+    config([
+        'services.komerce.delivery_key' => 'test-only',
+        'services.komerce.shipper_phone' => '0215550100',
+        'services.komerce.shipper_email' => 'warehouse@example.test',
+    ]);
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    Http::fake(['*orders/store*' => Http::sequence()
+        ->push(['message' => 'refused'], 400)
+        ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED-4XX']])]);
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-4xx'])
+        ->assertStatus(502);
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_order_state' => 'FAILED']);
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-4xx'])
+        ->assertOk()->assertJsonPath('data.provider_order_no', 'KOM-RETRIED-4XX');
+    Http::assertSentCount(2);
+});
 
 it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', function () {
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, packing: 'PACKED', paid: false);
@@ -405,6 +482,31 @@ it('does not call Komerce to cancel a shipment without an idempotency key', func
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/cancellations', ['reason_code' => 'TEST_CANCEL'])
         ->assertUnprocessable();
     $this->assertDatabaseHas('shipments', ['number' => $shipment->number, 'status' => 'PENDING']);
+    Http::assertNothingSent();
+});
+
+it('cancels an uncertain Komerce shipment locally without an order number', function () {
+    $shipment = komerceReadyShipment($this, state: 'UNCERTAIN', orderNo: null);
+    DB::table('reason_codes')->updateOrInsert(['domain' => 'shipping', 'code' => 'TEST_CANCEL'], ['label' => 'Test cancellation', 'active' => true]);
+    Http::fake();
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/cancellations', ['reason_code' => 'TEST_CANCEL'], ['Idempotency-Key' => 'cancel-uncertain'])
+        ->assertOk();
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'status' => 'CANCELLED']);
+    Http::assertNothingSent();
+});
+
+it('rejects undocumented cancellation fields before calling Komerce', function () {
+    $shipment = komerceReadyShipment($this, state: 'CREATED', orderNo: 'KOM-UNKNOWN-FIELDS');
+    config(['services.komerce.delivery_key' => 'test-only']);
+    DB::table('reason_codes')->updateOrInsert(['domain' => 'shipping', 'code' => 'TEST_CANCEL'], ['label' => 'Test cancellation', 'active' => true]);
+    Http::fake();
+    $url = '/api/v1/admin/shipments/'.$shipment->number.'/cancellations';
+
+    $this->postJson($url, ['reason_code' => 'TEST_CANCEL', 'surprise' => true], ['Idempotency-Key' => 'cancel-unknown-body'])
+        ->assertUnprocessable();
+    $this->postJson($url.'?surprise=true', ['reason_code' => 'TEST_CANCEL'], ['Idempotency-Key' => 'cancel-unknown-query'])
+        ->assertUnprocessable();
     Http::assertNothingSent();
 });
 

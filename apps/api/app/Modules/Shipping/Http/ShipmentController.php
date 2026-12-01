@@ -133,6 +133,7 @@ final class ShipmentController
     public function cancel(Request $request, string $number): JsonResponse
     {
         $d = $request->validate(['reason_code' => 'required|string|max:48']);
+        ApiInput::fields($request, $d);
         $authorize = function () use ($request): string {
             $user = $request->user()->fresh();
             foreach ($request->route()->gatherMiddleware() as $middleware) {
