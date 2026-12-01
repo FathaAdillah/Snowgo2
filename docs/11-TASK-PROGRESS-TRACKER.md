@@ -8,6 +8,8 @@ Sumber status pengerjaan development. Setiap epic di bawah memiliki feature PRD,
 
 **Data presentasi:** isi 7 pesanan, baris barang, invoice dan katalog cocok sebelum/sesudah rilis (kolom baru sumber diskon tidak ikut perbandingan). Katalog publik tetap 8 produk. Tidak ada kupon atau pemakaian kupon; checkout belum menerapkan diskon. Seed trial tetap nonaktif dan database presentasi tidak dibersihkan.
 
+**Gate audit dependensi:** [PR #88](https://github.com/FathaAdillah/Snowgo2/pull/88) dan [PR #89](https://github.com/FathaAdillah/Snowgo2/pull/89) memperbarui `cross-spawn` ke 7.1.2 di lockfile; `npm audit --audit-level=high` kembali lulus (0 tinggi/kritis, 9 sedang). Perubahan hanya menyentuh tooling build, jadi trial tetap memakai `b080162` tanpa deploy ulang.
+
 **1 Desember 2026 · 38 dari 46 task selesai.** Status pengerjaan bukan persetujuan cutover produksi.
 
 | Status | Jumlah task | Cakupan |
