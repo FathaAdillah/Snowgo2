@@ -13,10 +13,13 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             ALTER TABLE payments ALTER COLUMN bank_account_id DROP NOT NULL;
             ALTER TABLE payments ADD COLUMN channel varchar(32);
+            ALTER TABLE payments ADD COLUMN provider_checked_at timestamptz;
             ALTER TABLE payments ADD CONSTRAINT payment_provider_destination CHECK (
                 (provider = 'MANUAL' AND bank_account_id IS NOT NULL AND channel IS NULL)
                 OR (provider = 'KOMERCE' AND bank_account_id IS NULL AND channel IS NOT NULL)
             );
+            CREATE INDEX komerce_payment_poll_order ON payments(provider_checked_at NULLS FIRST, id)
+                WHERE provider = 'KOMERCE' AND external_ref IS NOT NULL;
             ALTER TABLE payment_reconciliations ALTER COLUMN bank_account_id DROP NOT NULL;
             ALTER TABLE payment_reconciliations ALTER COLUMN handled_by DROP NOT NULL;
             ALTER TABLE payment_reconciliations ADD COLUMN provider varchar(24) NOT NULL DEFAULT 'MANUAL';
@@ -38,10 +41,11 @@ return new class extends Migration
                 END IF;
             END $$;
             DROP INDEX reconciliation_live_provider_ref;
+            DROP INDEX komerce_payment_poll_order;
             ALTER TABLE payment_reconciliations DROP COLUMN provider_ref, DROP COLUMN provider;
             ALTER TABLE payment_reconciliations ALTER COLUMN handled_by SET NOT NULL;
             ALTER TABLE payment_reconciliations ALTER COLUMN bank_account_id SET NOT NULL;
-            ALTER TABLE payments DROP CONSTRAINT payment_provider_destination, DROP COLUMN channel;
+            ALTER TABLE payments DROP CONSTRAINT payment_provider_destination, DROP COLUMN channel, DROP COLUMN provider_checked_at;
             ALTER TABLE payments ALTER COLUMN bank_account_id SET NOT NULL;
             SQL);
     }

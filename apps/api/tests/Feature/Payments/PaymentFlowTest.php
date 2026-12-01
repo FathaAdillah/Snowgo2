@@ -466,6 +466,44 @@ it('processes due Komerce payments through the scheduled poll event', function (
     Http::assertSentCount(3);
 });
 
+it('polls all 25 Komerce payments fairly across two runs and stamps failed checks', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    $references = [];
+    foreach (range(1, 25) as $index) {
+        $reference = 'POLL-'.str_pad((string) $index, 2, '0', STR_PAD_LEFT);
+        $references[] = $reference;
+        DB::table('payments')->insert([
+            'number' => 'PAY-POLL-'.str_pad((string) $index, 2, '0', STR_PAD_LEFT),
+            'user_id' => $this->buyer->id,
+            'bank_account_id' => null,
+            'instruction_snapshot_ciphertext' => 'test-ciphertext',
+            'provider' => 'KOMERCE',
+            'channel' => 'BCA',
+            'amount' => 15000,
+            'status' => 'UNPAID',
+            'expires_at' => now()->addHour(),
+            'external_ref' => $reference,
+            'created_at' => now()->subMinutes(5),
+        ]);
+    }
+    Http::fake(function ($request) use ($references) {
+        if (str_ends_with($request->url(), '/'.$references[0])) {
+            return Http::response(['meta' => ['status' => 'error']], 500);
+        }
+
+        return Http::response(['data' => ['payment_id' => basename(parse_url($request->url(), PHP_URL_PATH)), 'status' => 'PENDING']]);
+    });
+
+    $lifecycle = app(KomercePaymentLifecycle::class);
+    $lifecycle->poll();
+    expect(DB::table('payments')->whereNotNull('provider_checked_at')->count())->toBe(20);
+    expect(DB::table('payments')->where('external_ref', $references[0])->value('provider_checked_at'))->not->toBeNull();
+    $lifecycle->poll();
+
+    expect(DB::table('payments')->whereNotNull('provider_checked_at')->count())->toBe(25)
+        ->and(Http::recorded()->count())->toBe(25);
+});
+
 it('keeps payment-methods in manual mode', function () {
     $this->getJson('/api/v1/payment-methods?amount=15000')->assertOk()->assertJsonPath('data.0.code', 'MAIN');
 });

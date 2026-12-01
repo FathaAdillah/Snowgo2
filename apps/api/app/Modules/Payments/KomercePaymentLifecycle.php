@@ -43,11 +43,12 @@ final class KomercePaymentLifecycle
                 ->whereRaw("created_at <= clock_timestamp() - interval '2 minutes'")
             )->orWhere(fn ($expired) => $expired->whereIn('status', ['EXPIRED', 'CANCELLED'])
                 ->whereBetween('expires_at', [now()->subHours(25), now()])))
-            ->orderBy('id')->limit(20)->get(['external_ref']) as $payment) {
+            ->orderByRaw('provider_checked_at NULLS FIRST')->orderBy('id')->limit(20)->get(['id', 'external_ref']) as $payment) {
             try {
                 $this->confirm($payment->external_ref);
             } catch (KomerceFailure) {
-                continue;
+            } finally {
+                DB::table('payments')->where('id', $payment->id)->update(['provider_checked_at' => now()]);
             }
         }
     }
