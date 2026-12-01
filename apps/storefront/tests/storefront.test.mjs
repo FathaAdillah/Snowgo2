@@ -48,6 +48,21 @@ test('a slow or failed read cannot render the successful empty state', async () 
   assert.match(await render('StoreResult', { empty: false, status: 'success' }, 'Pesanan siap'), /Pesanan siap/)
 })
 
+test('order and invoice breakdowns show stored amounts, not a recalculated order balance', async () => {
+  const globals = { rupiah: n => `Rp ${n}` }
+  const display = (totalLabel, amounts) => render('PriceBreakdown', { totalLabel, amounts }, undefined, globals)
+  const order = await display('Total pesanan', { subtotal_amount: 100000, discount_amount: 20000, tax_amount: 8000, shipping_amount: 0, total_amount: 88000 })
+  for (const row of ['Subtotal</dt><dd>Rp 100000', 'Diskon</dt><dd>Rp -20000', 'Pajak</dt><dd>Rp 8000', 'Ongkir</dt><dd>Rp 0', 'Total pesanan', 'Rp 88000'])
+    assert.ok(order.replaceAll(/ data-v-[a-f0-9]+/g, '').includes(row), row)
+  const deposit = await display('Total tagihan', { subtotal_amount: 30000, discount_amount: 0, tax_amount: 3000, shipping_amount: 0, total_amount: 33000 })
+  assert.match(deposit, /Total tagihan/)
+  assert.match(deposit, /Rp 33000/)
+  assert.doesNotMatch(deposit, /Rp -0/)
+  const summary = await display('Total pesanan', { total_amount: 40000 })
+  assert.doesNotMatch(summary, /Diskon|Pajak|Ongkir|Subtotal/)
+  assert.match(summary, /Rp 40000/)
+})
+
 test('checkout address selection explains an empty result and associates field errors', async (t) => {
   const { default: AddressSelect } = await server.ssrLoadModule('/app/components/AddressSelect.vue')
   const { default: StoreResult } = await server.ssrLoadModule('/app/components/StoreResult.vue')

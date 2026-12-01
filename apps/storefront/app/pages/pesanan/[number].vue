@@ -1,7 +1,7 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'customer', key: route => route.path })
 const base = '/orders/' + encodeURIComponent(String(useRoute().params.number))
-const { data, status, refresh } = await useFetch<StoreRead<'/orders/{number}'>>('/api/v1' + base, { server: false })
+const { data, status, refresh } = await useFetch<StoreRead<'/orders/{number}'>>('/api/v1' + base, { server: false, query: { include: 'totals' } })
 const o = computed(() => data.value?.data)
 const { busy, problem, run } = useCustomerAction()
 const reason = ref('')
@@ -34,7 +34,10 @@ async function act(path: string, body: Record<string, unknown>, question: string
             <span>{{ i.qty }} × {{ i.name }} {{ i.variant }}</span>
             <span>{{ i.unit_amount != null ? rupiah(i.unit_amount) : '' }}</span>
           </div>
-          <strong>Total {{ rupiah(o.total_amount) }}</strong>
+          <PriceBreakdown
+            :amounts="o"
+            total-label="Total pesanan"
+          />
           <p v-if="o.address">
             {{ o.address.recipient }} · {{ o.address.line1 }} · {{ o.address.regions.district.name }} {{ o.address.postal_code }}
           </p>

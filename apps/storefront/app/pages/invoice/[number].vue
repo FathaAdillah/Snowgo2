@@ -33,7 +33,10 @@ async function pay() {
           >
             {{ line.qty }} × {{ line.description }} <strong>{{ rupiah(line.amount) }}</strong>
           </div>
-          <h3>Total {{ rupiah(i.total_amount) }}</h3>
+          <PriceBreakdown
+            :amounts="i"
+            total-label="Total tagihan"
+          />
           <PrivateDownload
             v-if="i.pdf_ready"
             :path="base + '/pdf'"
