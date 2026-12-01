@@ -50,7 +50,8 @@ it('gives initial directory grants only to the documented roles and preserves ex
     $this->seed(PermissionSeeder::class);
     foreach (['admin', 'content_manager', 'product_manager', 'warehouse', 'finance'] as $role) {
         $r = Role::findByName($role);
-        foreach (['promotions.promotion.view', 'promotions.coupon.view', 'promotions.promotion.create', 'promotions.promotion.update', 'promotions.promotion.manage', 'promotions.promotion.archive'] as $p) {
+        foreach (['promotions.promotion.view', 'promotions.coupon.view', 'promotions.promotion.create', 'promotions.promotion.update', 'promotions.promotion.manage', 'promotions.promotion.archive',
+            'promotions.coupon.manage', 'promotions.coupon.create', 'promotions.coupon.update', 'promotions.coupon.archive'] as $p) {
             expect($r->hasPermissionTo($p))->toBe(in_array($role, ['admin', 'content_manager'], true));
         }
     }

@@ -41,7 +41,7 @@ Ketiganya memakai **transfer bank manual**. Mengunggah bukti tidak mengubah invo
 | Dilewati untuk iterasi ini · TASK-038 | Latihan pemulihan lokal lulus. Restore backup staging tidak diuji karena tidak ada host QA terpisah; ini bukan persetujuan go-live. |
 | Menunggu keputusan · TASK-000, 039 | Satu badan usaha tanpa cabang dan satu gudang sudah dikonfirmasi. Signoff PO untuk go-live sudah tercatat; kebijakan transaksi, bukti staging dan signoff Finance, Gudang dan Platform masih terbuka. |
 | Selesai · TASK-044 | Keuangan → Dashboard Keuangan menampilkan penerimaan, refund, tren dan piutang saat ini. |
-| Dalam pengerjaan · TASK-040 | **Konten & Promo → Promo & Kupon** menampilkan direktori dan editor promosi umum sesuai izin. Pengelolaan kupon dan integrasi diskon ke checkout belum selesai. |
+| Dalam pengerjaan · TASK-040 | **Konten & Promo → Promo & Kupon** mendukung editor promosi serta pembuatan, perubahan kuota dan pengarsipan kupon sesuai izin. Diskon belum terintegrasi ke checkout. |
 | Direncanakan · TASK-041–043, 045 | Payment gateway, pelacakan kurir otomatis dan integrasi Shopee, keranjang tamu, transfer stok antargudang, serta laporan laba rugi berbasis HPP dan biaya operasional. |
 
 Lihat [tracker terkini beserta kriteria selesai per task](docs/11-TASK-PROGRESS-TRACKER.md) dan [keputusan bisnis yang masih terbuka](docs/01-BRD.md#asumsi-dan-pertanyaan-terbuka).
