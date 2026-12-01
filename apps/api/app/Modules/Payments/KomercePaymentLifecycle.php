@@ -15,6 +15,9 @@ final class KomercePaymentLifecycle
         if (! $payment || ! in_array($payment->status, ['UNPAID', 'EXPIRED', 'CANCELLED'], true)) {
             return;
         }
+        if (DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $providerReference])->exists()) {
+            return;
+        }
         $status = $this->gateway->status($providerReference);
         if ($status['status'] === 'EXPIRED') {
             if ($payment->status === 'UNPAID') {
