@@ -76,7 +76,8 @@ it('returns defaults, readiness details, staff identity modes, and public modes'
         ->assertJsonPath('data.shipping.options.0.label', 'api.co.id (ongkir realtime, resi manual)')
         ->assertJsonPath('data.shipping.options.1.label', 'RajaOngkir penuh (AWB, pickup, label, tracking)')
         ->assertJsonPath('data.shipping.options.1.reasons.0', 'KOMERCE_DELIVERY_KEY belum diisi')
-        ->assertJsonPath('data.shipping.options.1.reasons.1', 'Wilayah gudang belum dipetakan ke Komerce');
+        ->assertJsonPath('data.shipping.options.1.reasons.1', 'KOMERCE_SHIPPER_PHONE belum diisi')
+        ->assertJsonPath('data.shipping.options.1.reasons.2', 'Wilayah gudang belum dipetakan ke Komerce');
     $this->getJson('/api/v1/admin/auth/me')->assertOk()
         ->assertJsonPath('data.modes.payment', 'manual')
         ->assertJsonPath('data.modes.shipping', 'api_co_id');
