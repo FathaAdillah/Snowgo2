@@ -368,6 +368,31 @@ it('reprocesses the same Komerce delivery webhook after history refresh failure'
     Http::assertSentCount(2);
 });
 
+it('ignores a mismatched Komerce webhook AWB and records the event error', function () {
+    config(['services.komerce.delivery_key' => 'test-only']);
+    $shipment = komerceReadyShipment($this, orderNo: 'KOM-ORDER-SEC1');
+    DB::table('shipments')->where('id', $shipment->id)->update([
+        'tracking_number' => 'AWB-STORED',
+        'provider_awb' => 'AWB-STORED',
+    ]);
+    Http::fake();
+    $payload = ['order_no' => 'KOM-ORDER-SEC1', 'cnote' => 'AWB-UNTRUSTED', 'status' => 'Dikirim'];
+
+    $this->postJson('/api/v1/webhooks/komerce/delivery', $payload)->assertOk();
+
+    $event = DB::table('provider_webhook_events')->where('provider', 'KOMERCE_DELIVERY')->sole();
+    expect($event->processed_at)->toBeNull()
+        ->and($event->error)->toBe('Provider history refresh failed.');
+    $this->assertDatabaseHas('shipments', [
+        'id' => $shipment->id,
+        'tracking_number' => 'AWB-STORED',
+        'provider_awb' => 'AWB-STORED',
+        'status' => 'PENDING',
+    ]);
+    $this->assertDatabaseMissing('tracking_events', ['shipment_id' => $shipment->id]);
+    Http::assertNothingSent();
+});
+
 it('maps Komerce delivery history statuses and deduplicates webhook retries', function (string $raw, string $expected) {
     config(['services.komerce.delivery_key' => 'test-only']);
     $shipment = komerceReadyShipment($this);
