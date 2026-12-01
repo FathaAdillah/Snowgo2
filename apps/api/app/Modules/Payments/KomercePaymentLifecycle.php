@@ -12,26 +12,37 @@ final class KomercePaymentLifecycle
     public function confirm(string $providerReference): void
     {
         $payment = DB::table('payments')->where(['provider' => 'KOMERCE', 'external_ref' => $providerReference])->first();
-        if (! $payment || $payment->status !== 'UNPAID') {
+        if (! $payment || ! in_array($payment->status, ['UNPAID', 'EXPIRED'], true)) {
             return;
         }
         $status = $this->gateway->status($providerReference);
         if ($status['status'] === 'EXPIRED') {
-            PaymentFlow::gatewayExpired($payment->number);
+            if ($payment->status === 'UNPAID') {
+                PaymentFlow::gatewayExpired($payment->number);
+            }
         } elseif ($status['status'] === 'PAID') {
             $amount = $status['paid_amount'] ?? $status['amount'] ?? null;
             if (is_numeric($amount)) {
-                Settlement::captureGateway($payment->number, $providerReference, (int) $amount);
+                if ($payment->status === 'EXPIRED') {
+                    Reconciliations::openGateway($payment, $providerReference, (int) $amount);
+                } else {
+                    Settlement::captureGateway($payment->number, $providerReference, (int) $amount);
+                }
             }
         } elseif (in_array($status['status'], ['FAILED', 'CANCELLED', 'CANCELED', 'REJECTED', 'VOID', 'VOIDED'], true)) {
-            PaymentFlow::gatewayFailed($payment->number);
+            if ($payment->status === 'UNPAID') {
+                PaymentFlow::gatewayFailed($payment->number);
+            }
         }
     }
 
     public function poll(): void
     {
-        foreach (DB::table('payments')->where('provider', 'KOMERCE')->whereIn('status', PaymentFlow::LIVE)
-            ->whereNotNull('external_ref')->whereRaw("created_at <= clock_timestamp() - interval '2 minutes'")
+        foreach (DB::table('payments')->where('provider', 'KOMERCE')->whereNotNull('external_ref')
+            ->where(fn ($query) => $query->where(fn ($live) => $live->whereIn('status', PaymentFlow::LIVE)
+                ->whereRaw("created_at <= clock_timestamp() - interval '2 minutes'")
+            )->orWhere(fn ($expired) => $expired->where('status', 'EXPIRED')
+                ->whereBetween('expires_at', [now()->subHours(25), now()])))
             ->orderBy('id')->limit(20)->get(['external_ref']) as $payment) {
             try {
                 $this->confirm($payment->external_ref);

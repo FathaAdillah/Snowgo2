@@ -6,6 +6,7 @@ use App\Modules\Identity\Sessions\DeviceSessions;
 use App\Modules\Inventory\StockExpiry;
 use App\Modules\Inventory\StockReservations;
 use App\Modules\Payments\BankAccounts;
+use App\Modules\Payments\KomercePaymentLifecycle;
 use App\Modules\Payments\PaymentFlow;
 use App\Support\Http\ApiProblem;
 use Database\Seeders\PermissionSeeder;
@@ -328,6 +329,32 @@ it('expires a gateway intent and makes its invoice available for another payment
     $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'EXPIRED']);
     expect(DB::transaction(fn () => PaymentFlow::reserveGateway($this->buyer->id, [$this->invoice->number], 'BCA', 'va')))
         ->toStartWith('PAY-');
+});
+
+it('reconciles a Komerce payment reported paid after local expiry without capturing it', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+        '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    DB::table('payments')->where('number', $number)->update(['expires_at' => now()->subMinute()]);
+    expect(PaymentFlow::expireDue())->toBe(1);
+
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'EXPIRED']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
+    $this->assertDatabaseCount('payment_reconciliations', 1);
+    $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
+    Http::assertSentCount(4);
 });
 
 it('cancels failed gateway statuses, leaves invoices payable and rejects staff decisions', function () {
