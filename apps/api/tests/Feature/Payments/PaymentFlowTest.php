@@ -155,6 +155,13 @@ it('creates BCA VA and QRIS through gateway mode and returns encrypted instructi
 
     expect(DB::table('payments')->where('number', $vaPayment->json('data.number'))->value('instruction_snapshot_ciphertext'))->not->toContain('FIXTURE-VA-NUMBER')
         ->and(DB::table('payments')->where('number', $qrisPayment->json('data.number'))->value('instruction_snapshot_ciphertext'))->not->toContain('FIXTURE-QRIS-PAYLOAD');
+    $vaDeadline = min(Carbon::parse($this->invoice->due_at)->timestamp, Carbon::parse(
+        DB::table('orders')->where('id', $this->invoice->order_id)->value('payment_due_at')
+    )->timestamp);
+    expect(Carbon::parse(DB::table('payments')->where('number', $vaPayment->json('data.number'))->value('expires_at'))->timestamp)->toBe($vaDeadline);
+    Http::assertSent(fn ($request) => str_ends_with(parse_url($request->url(), PHP_URL_PATH), '/payment/create')
+        && $request->data()['payment_type'] === 'bank_transfer'
+        && $request->data()['expiry_duration'] === 3600);
     Http::assertSentCount(3);
 });
 
@@ -213,16 +220,19 @@ it('marks a provider failure cancelled, replays the same idempotency result and 
         ->and(DB::table('payments')->where('status', 'UNPAID')->count())->toBe(1);
 });
 
-it('returns INVOICE_EXPIRING for a VA invoice due in less than an hour', function () {
+it('uses the short local expiry thresholds for VA and QRIS', function () {
     config(['services.komerce.payment_key' => 'fake-payment-key']);
     DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 1]);
     $orderDue = DB::table('orders')->where('id', $this->invoice->order_id)->value('payment_due_at');
     $deadline = min(Carbon::parse($this->invoice->due_at)->timestamp, Carbon::parse($orderDue)->timestamp);
-    $this->travelTo(Carbon::createFromTimestamp($deadline)->subMinutes(30));
+    $this->travelTo(Carbon::createFromTimestamp($deadline)->subMinutes(4));
     Http::fake(['*api/v1/user/methods' => Http::response(komerceFixture('methods.json'))]);
     Cache::forget('komerce.payment.methods');
 
     $this->postJson('/api/v1/payments', ['invoice_numbers' => [$this->invoice->number], 'payment_type' => 'va', 'channel_code' => 'BCA'], ['Idempotency-Key' => 'expiring-va'])
+        ->assertStatus(409)->assertJsonPath('code', 'INVOICE_EXPIRING');
+    $this->travelTo(Carbon::createFromTimestamp($deadline)->subSeconds(30));
+    $this->postJson('/api/v1/payments', ['invoice_numbers' => [$this->invoice->number], 'payment_type' => 'qris'], ['Idempotency-Key' => 'expiring-qris'])
         ->assertStatus(409)->assertJsonPath('code', 'INVOICE_EXPIRING');
     Http::assertSentCount(1);
 });

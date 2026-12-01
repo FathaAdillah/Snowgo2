@@ -78,8 +78,8 @@ final class PaymentFlow
             $deadline = $deadline === null ? $due : min($deadline, $due);
         }
         $amount = $invoices->sum('total_amount');
-        $minimumDuration = $type === 'va' ? 3600 : 300;
-        if (strtotime($deadline) < now()->addSeconds($minimumDuration)->timestamp) {
+        $minimumWindow = $type === 'va' ? 300 : 60;
+        if (strtotime($deadline) < now()->addSeconds($minimumWindow)->timestamp) {
             throw new ApiProblem(409, 'INVOICE_EXPIRING', 'Batas pembayaran terlalu dekat untuk metode yang dipilih.');
         }
         if ($type === 'va' && (strlen($channel) > 24 || $channel === '')) {
@@ -88,7 +88,7 @@ final class PaymentFlow
         $number = 'PAY-'.Str::ulid();
         $id = DB::table('payments')->insertGetId([
             'number' => $number, 'user_id' => $owner, 'bank_account_id' => null, 'provider' => 'KOMERCE',
-            'channel' => $channel, 'amount' => $amount, 'expires_at' => min($deadline, now()->addSeconds($minimumDuration)->toISOString()),
+            'channel' => $channel, 'amount' => $amount, 'expires_at' => $deadline,
             'instruction_snapshot_ciphertext' => Crypt::encryptString('{}'),
         ]);
         foreach ($invoices as $invoice) {

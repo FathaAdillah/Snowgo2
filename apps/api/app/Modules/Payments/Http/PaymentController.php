@@ -124,7 +124,8 @@ final class PaymentController
             ];
             if ($data['payment_type'] === 'va') {
                 $body['channel_code'] = $channel;
-                $body['expiry_duration'] = 3600;
+                $deadline = DB::table('payments')->where('number', $number)->value('expires_at');
+                $body['expiry_duration'] = max(3600, strtotime($deadline) - now()->timestamp);
             }
             $callbackKey = config('services.komerce.callback_key');
             if (filled($callbackKey)) {
