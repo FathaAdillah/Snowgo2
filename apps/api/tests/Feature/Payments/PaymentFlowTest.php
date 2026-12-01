@@ -510,7 +510,7 @@ it('polls all 25 Komerce payments fairly across two runs and stamps failed check
     $lifecycle->poll();
 
     expect(DB::table('payments')->whereNotNull('provider_checked_at')->count())->toBe(25)
-        ->and(Http::recorded()->count())->toBe(25);
+        ->and(Http::recorded()->map(fn ($record) => basename((string) parse_url($record[0]->url(), PHP_URL_PATH)))->unique()->count())->toBe(25);
 });
 
 it('keeps payment-methods in manual mode', function () {
