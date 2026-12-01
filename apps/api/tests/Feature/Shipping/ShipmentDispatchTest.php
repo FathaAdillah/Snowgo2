@@ -391,9 +391,22 @@ it('calls the Komerce cancel endpoint before cancelling locally and preserves st
     });
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/cancellations', ['reason_code' => 'TEST_CANCEL'], ['Idempotency-Key' => 'cancel-provider-first'])
         ->assertOk();
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/cancellations', ['reason_code' => 'TEST_CANCEL'], ['Idempotency-Key' => 'cancel-provider-first'])
+        ->assertOk();
     $this->assertDatabaseHas('shipments', ['number' => $shipment->number, 'status' => 'CANCELLED']);
     Http::assertSentCount(1);
 
+});
+
+it('does not call Komerce to cancel a shipment without an idempotency key', function () {
+    $shipment = komerceReadyShipment($this);
+    DB::table('reason_codes')->updateOrInsert(['domain' => 'shipping', 'code' => 'TEST_CANCEL'], ['label' => 'Test cancellation', 'active' => true]);
+    Http::fake();
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/cancellations', ['reason_code' => 'TEST_CANCEL'])
+        ->assertUnprocessable();
+    $this->assertDatabaseHas('shipments', ['number' => $shipment->number, 'status' => 'PENDING']);
+    Http::assertNothingSent();
 });
 
 it('preserves local shipment state when Komerce refuses cancellation', function () {
