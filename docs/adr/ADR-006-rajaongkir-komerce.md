@@ -39,6 +39,28 @@ Opsi 3, dengan dua switch di **Pengaturan Toko** admin (permintaan PO 1 Desember
 - Mode **RajaOngkir penuh** mengambil ongkir checkout dari kalkulator Komship (`/tariff/api/v1/calculate`) karena order/AWB wajib memakai ID destinasi dan layanan yang sama. API Shipping Cost (`rajaongkir.komerce.id`) dipakai untuk cek ongkir internasional dan sebagai cadangan tracking.
 - Kunci rahasia (`RAJAONGKIR_COST_KEY`, `KOMERCE_DELIVERY_KEY`, `KOMERCE_PAYMENT_KEY`, `KOMERCE_CALLBACK_KEY`, `QRISLY_KEY`) dan `KOMERCE_ENV=sandbox|production` hanya di secret Dokploy, tidak bisa dilihat dari admin.
 
+### Fitur yang tampil per mode
+
+Switch menampilkan atau menyembunyikan fitur pendukung. API ikut menolak aksi milik mode yang tidak aktif (409), jadi penyembunyian menu bukan satu-satunya kontrol; izin role tidak diubah.
+
+| Area | Pembayaran Manual | Pembayaran RajaOngkir |
+|---|---|---|
+| Storefront | Pilih rekening tujuan, unggah bukti transfer | Pilih VA bank atau QRIS; status lunas otomatis dari callback |
+| Admin **Pembayaran** | Antrean verifikasi bukti oleh staf | Daftar transaksi gateway, hanya baca; tanpa tombol verifikasi |
+| Admin **Rekening Tujuan** | Tampil | Disembunyikan |
+| Admin **Rekonsiliasi** | Mutasi rekening vs invoice | Settlement Komerce (setelah potongan biaya) vs invoice |
+| Refund | Transfer manual oleh Finance | Tetap transfer manual: Payment Service tidak mendokumentasikan API refund |
+
+| Area | Pengiriman api.co.id | Pengiriman RajaOngkir penuh |
+|---|---|---|
+| Ongkir checkout | api.co.id dengan master kurir, layanan, dan tarif cadangan | Kalkulator Komship realtime; tidak memakai tabel master |
+| Admin **Kurir**, **Layanan Kurir**, **Tarif Kirim** | Tampil | Disembunyikan; diganti daftar kurir aktif dan alamat pickup di Pengaturan Toko |
+| Admin **Paket & Dispatch** | Input nomor resi manual | Tombol Buat AWB, Minta pickup, Cetak label (PDF, massal), Batalkan sebelum dikirim |
+| Admin **Tracking** | Status yang diisi staf | Webhook Komship + riwayat AWB |
+| Storefront **Lacak paket** | Status yang diisi staf | Timeline yang sama dengan Tracking admin, per paket |
+
+Peralihan mode tidak memutus pekerjaan berjalan: antrean verifikasi manual tetap tampil selama masih ada bukti transfer menunggu review, dan paket dengan resi manual tetap dilacak secara manual. Data master kurir dan tarif tidak dihapus agar bisa kembali ke api.co.id.
+
 Fakta dokumentasi yang membatasi desain: Shipping Delivery hanya untuk paket Enterprise dan memotong saldo deposit Komerce (metode `BANK TRANSFER`); QRIS Payment Service kedaluwarsa 5 menit; VA minimal Rp10.000 dengan masa berlaku minimal 1 jam; QRIS maksimal Rp10.000.000; webhook Komship tidak terdokumentasi bertanda tangan.
 
 Aturan yang tidak berubah:
