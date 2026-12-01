@@ -24,7 +24,7 @@ final class KomercePaymentLifecycle
             $amount = $status['paid_amount'] ?? $status['amount'] ?? null;
             if (is_numeric($amount)) {
                 if (in_array($payment->status, ['EXPIRED', 'CANCELLED'], true)) {
-                    Reconciliations::openGateway($payment, $providerReference, (int) $amount);
+                    DB::transaction(fn () => Reconciliations::openGateway($payment, $providerReference, (int) $amount));
                 } else {
                     Settlement::captureGateway($payment->number, $providerReference, (int) $amount);
                 }

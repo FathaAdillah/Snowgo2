@@ -386,7 +386,10 @@ it('reconciles a Komerce payment reported paid after local expiry without captur
 });
 
 it('reconciles a Komerce payment reported paid after customer cancellation', function () {
-    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    config([
+        'services.komerce.payment_key' => 'fake-payment-key',
+        'services.komerce.callback_key' => 'fake-callback-key',
+    ]);
     DB::table('reason_codes')->updateOrInsert(
         ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
         ['label' => 'Nominal tidak sesuai', 'active' => true],
@@ -399,9 +402,15 @@ it('reconciles a Komerce payment reported paid after customer cancellation', fun
     ]);
     [$number, $reference] = createKomerceIntent($this);
     ($this->write)("payments/$number/cancellations")->assertOk();
-
-    app(KomercePaymentLifecycle::class)->confirm($reference);
-    app(KomercePaymentLifecycle::class)->confirm($reference);
+    $body = json_encode(['data' => ['payment_id' => $reference, 'status' => 'PAID']], JSON_THROW_ON_ERROR);
+    $headers = [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_X_CALLBACK_API_KEY' => hash_hmac('sha256', $body, 'fake-callback-key'),
+    ];
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], $headers, $body)->assertOk();
+    $duplicateBody = json_encode(['data' => ['payment_id' => $reference, 'status' => 'PAID', 'amount' => 15000]], JSON_THROW_ON_ERROR);
+    $headers['HTTP_X_CALLBACK_API_KEY'] = hash_hmac('sha256', $duplicateBody, 'fake-callback-key');
+    $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], $headers, $duplicateBody)->assertOk();
 
     $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'CANCELLED']);
     $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
