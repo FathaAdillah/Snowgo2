@@ -508,6 +508,20 @@ it('keeps payment-methods in manual mode', function () {
     $this->getJson('/api/v1/payment-methods?amount=15000')->assertOk()->assertJsonPath('data.0.code', 'MAIN');
 });
 
+it('rejects Komerce proof submission after switching back to manual mode', function () {
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+    ]);
+    [$number] = createKomerceIntent($this);
+    DB::table('provider_modes')->where('key', 'payment')->update(['value' => 'manual']);
+
+    ($this->write)("payments/$number/proofs", ['file_id' => (string) Str::ulid()], 'provider-managed-proof')
+        ->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MANAGED');
+    expect(fn () => PaymentFlow::submit($number, $this->buyer->id, (string) Str::ulid()))
+        ->toThrow(ApiProblem::class);
+});
+
 it('requires ready bound evidence, extends only once and enforces a live reviewer lease', function () {
     $first = ($this->open)();
     $wrong = ($this->file)($first);

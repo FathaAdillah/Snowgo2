@@ -166,6 +166,7 @@ final class PaymentFlow
     public static function submit(string $number, int $actor, string $file): void
     {
         [$p,$orders] = self::lock($number, $actor);
+        self::assertManualProvider((string) $p->provider);
         if (! in_array($p->status, ['UNPAID', 'WAITING_CONFIRMATION'], true) || self::due($p->expires_at)
             || DB::table('invoices as i')->join('payment_allocations as a', 'i.id', '=', 'a.invoice_id')->where('a.payment_id', $p->id)->where('i.status', '!=', 'ISSUED')->exists()) {
             throw self::invalid();
@@ -246,6 +247,13 @@ final class PaymentFlow
                 throw self::invalid();
             }
             self::change($p, 'UNDER_REVIEW', 'PaymentReviewClaimed', $actor, ['claim_by' => $actor, 'claim_until' => now()->addMinutes(15)]);
+        }
+    }
+
+    public static function assertManualProvider(string $provider): void
+    {
+        if ($provider !== 'MANUAL') {
+            throw new ApiProblem(409, 'PROVIDER_MANAGED', 'Pembayaran provider dikelola oleh gateway.');
         }
     }
 

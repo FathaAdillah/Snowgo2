@@ -154,6 +154,8 @@ final class PaymentController
     public function proof(Request $request, string $number): JsonResponse
     {
         $data = $request->validate(['file_id' => 'required|string|ulid']);
+        $provider = DB::table('payments')->where('number', $number)->where('user_id', $request->user()->id)->value('provider') ?? abort(404);
+        PaymentFlow::assertManualProvider((string) $provider);
         if (app(ProviderModes::class)->payment() !== PaymentMode::Manual) {
             throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Bukti transfer manual tidak aktif pada mode pembayaran saat ini.');
         }
