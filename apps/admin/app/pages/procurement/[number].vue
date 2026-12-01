@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { Batch, BatchDetail } from '~/composables/useProcurement'
-import { batchStages, batchStatuses } from '~/composables/useProcurement'
 
 definePageMeta({ permission: 'procurement.batch.view', key: route => route.path })
 const number = String(useRoute().params.number)
@@ -40,7 +39,8 @@ const columns: TableColumn<Batch['items'][number]>[] = [
     <template v-else>
       <UCard>
         <div class="flex flex-wrap items-center gap-3">
-          <UBadge>{{ batchStatuses[batch.status] }}</UBadge><strong>{{ batchStages[batch.stage] }}</strong>
+          <StatusBadge :value="batch.status" />
+          <StatusBadge :value="batch.stage" />
         </div>
         <dl class="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
@@ -96,7 +96,7 @@ const columns: TableColumn<Batch['items'][number]>[] = [
             v-for="e in batch.stage_events"
             :key="e.stage"
           >
-            <strong>{{ batchStages[e.stage] }}</strong> · {{ inventoryTime(e.occurred_at) }} <span v-if="e.eta_date">· ETA {{ e.eta_date }}</span><p v-if="e.note">
+            <StatusBadge :value="e.stage" /> · {{ inventoryTime(e.occurred_at) }} <span v-if="e.eta_date">· ETA {{ e.eta_date }}</span><p v-if="e.note">
               {{ e.note }}
             </p>
           </li>

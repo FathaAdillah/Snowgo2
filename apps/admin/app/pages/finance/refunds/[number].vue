@@ -57,7 +57,12 @@ function transfer() {
     </p>
     <template v-else>
       <UCard>
-        <p>{{ row.order_number }} · {{ row.kind }} · {{ row.status }}</p><p>Diminta {{ formatRupiah(row.requested_amount) }} · {{ row.reason_code }}</p><p v-if="row.approved_amount">
+        <div class="flex flex-wrap items-center gap-2">
+          <span>{{ row.order_number }}</span>
+          <StatusBadge :value="row.kind" />
+          <StatusBadge :value="row.status" />
+        </div>
+        <p>Diminta {{ formatRupiah(row.requested_amount) }} · {{ row.reason_code }}</p><p v-if="row.approved_amount">
           Disetujui {{ formatRupiah(row.approved_amount) }}
         </p>
         <p v-if="row.cancel_order">

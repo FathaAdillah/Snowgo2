@@ -50,7 +50,8 @@ async function download(id: string) {
       :key="file.id"
       class="flex gap-2 items-center"
     >
-      <span>{{ file.id }} · {{ file.status }}</span>
+      <span>{{ file.id }}</span>
+      <StatusBadge :value="file.status" />
       <AdminRowAction
         v-if="file.status === 'READY' && can('foundation.file.download')"
         :label="`Unduh bukti ${file.id}`"

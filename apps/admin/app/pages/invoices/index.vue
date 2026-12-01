@@ -14,7 +14,7 @@ const columns: TableColumn<InvoicePage['data'][number] & { id: string }>[] = [
   { accessorKey: 'number', header: 'Invoice' }, { accessorKey: 'order_number', header: 'Pesanan' },
   { accessorKey: 'purpose', header: 'Jenis', cell: ({ row }) => invoicePurpose[row.original.purpose] },
   { accessorKey: 'total_amount', header: 'Total', cell: ({ row }) => invoiceMoney(row.original.total_amount) },
-  { accessorKey: 'status', header: 'Status', cell: ({ row }) => invoiceStatus[row.original.status] },
+  { accessorKey: 'status', header: 'Status' },
   { accessorKey: 'due_at', header: 'Jatuh tempo', cell: ({ row }) => inventoryTime(row.original.due_at) }, { id: 'actions', header: 'Aksi' }
 ]
 </script>
@@ -46,8 +46,11 @@ const columns: TableColumn<InvoicePage['data'][number] & { id: string }>[] = [
             placeholder="Nomor lengkap"
           />
         </UFormField>
-        <UFormField label="Status">
-          <USelect
+        <UFormField
+          label="Status"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="state"
             :items="[{ label: 'Semua status', value: 'all' }, ...Object.entries(invoiceStatus).map(([value, label]) => ({ value, label }))]"
           />

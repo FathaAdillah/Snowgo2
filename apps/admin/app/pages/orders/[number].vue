@@ -40,7 +40,13 @@ function change(next: 'CANCEL' | 'COMPLETE') {
     </p>
     <template v-else>
       <UCard>
-        <p>{{ row.method }} · {{ row.status }} · {{ row.payment_status }} · {{ row.fulfillment_status }}</p><p>{{ formatRupiah(row.total_amount) }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <StatusBadge :value="row.method" />
+          <StatusBadge :value="row.status" />
+          <StatusBadge :value="row.payment_status" />
+          <StatusBadge :value="row.fulfillment_status" />
+        </div>
+        <p>{{ formatRupiah(row.total_amount) }}</p>
         <p
           v-for="item in row.items"
           :key="String(item.id)"
@@ -67,7 +73,7 @@ function change(next: 'CANCEL' | 'COMPLETE') {
           v-for="entry in row.history"
           :key="entry.occurred_at + entry.dimension"
         >
-          {{ entry.occurred_at }} · {{ entry.dimension }} · {{ entry.to_status }}
+          {{ entry.occurred_at }} · {{ entry.dimension }} · <StatusBadge :value="entry.to_status" />
         </p>
       </UCard>
       <div

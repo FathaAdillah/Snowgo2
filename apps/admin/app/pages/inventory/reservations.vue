@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { InventoryList } from '~/composables/useInventory'
+import { reservationStatuses } from '~/utils/status'
 
 definePageMeta({ permission: 'inventory.reservation.view' })
 useHead({ title: 'Reservasi Stok · Snowego Admin' })
@@ -8,8 +9,7 @@ type Reservations = InventoryList<'/admin/stock-reservations'>
 const order = ref('')
 const state = ref('all')
 const before = ref('')
-const statuses: Record<string, string> = { ACTIVE: 'Aktif', COMMITTED: 'Dialokasikan', EXPIRED: 'Kedaluwarsa', RELEASED: 'Dilepas', CONSUMED: 'Selesai' }
-const statusOptions = [{ label: 'Semua status', value: 'all' }, ...Object.entries(statuses).map(([value, label]) => ({ label, value }))]
+const statusOptions = [{ label: 'Semua status', value: 'all' }, ...Object.entries(reservationStatuses).map(([value, label]) => ({ label, value }))]
 const { params, changePage } = useInventoryPaging(() => ({
   order: order.value.trim() || undefined, status: state.value === 'all' ? undefined : state.value,
   expires_before: before.value ? `${before.value}T00:00:00+07:00` : undefined
@@ -51,8 +51,11 @@ const columns: TableColumn<Reservations['data'][number]>[] = [
             placeholder="Nomor lengkap"
           />
         </UFormField>
-        <UFormField label="Status">
-          <USelect
+        <UFormField
+          label="Status"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="state"
             :items="statusOptions"
           />
@@ -65,12 +68,7 @@ const columns: TableColumn<Reservations['data'][number]>[] = [
         </UFormField>
       </template>
       <template #status="{ item }">
-        <UBadge
-          variant="subtle"
-          :color="item.status === 'ACTIVE' ? 'warning' : item.status === 'COMMITTED' ? 'success' : 'neutral'"
-        >
-          {{ statuses[item.status] ?? item.status }}
-        </UBadge>
+        <StatusBadge :value="item.status" />
       </template>
     </InventoryListTable>
   </section>

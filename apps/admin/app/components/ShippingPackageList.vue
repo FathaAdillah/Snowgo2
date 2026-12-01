@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
 import type { InventoryAction } from '~/composables/useInventory'
+import { statusMeta } from '~/utils/status'
 
 type Page = paths['/admin/shipments']['get']['responses'][200]['content']['application/json']
 type Package = Page['data'][number]
 const { trackingView = false } = defineProps<{ trackingView?: boolean }>()
 const { can, csrf } = useAdminAuth()
 const allowed = (action: string) => can('shipping.shipment.manage') && can(`shipping.shipment.${action}`)
-const filter = ref(trackingView ? 'FAILED' : 'Semua')
-const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'Semua' ? undefined : filter.value }))
+const filter = ref(trackingView ? 'FAILED' : 'all')
+const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'all' ? undefined : filter.value }))
 const url = `${inventoryApi}/shipments`
 const { data, status, refresh } = useFetch<Page>(url, { ...inventoryFetch, query: params })
 const rows = computed(() => (data.value?.data ?? []).map(s => ({ ...s, id: s.number })))
@@ -103,9 +104,9 @@ async function saved() {
       @retry="refresh()"
     >
       <template #filters>
-        <USelect
+        <StatusSelect
           v-model="filter"
-          :items="['Semua', 'PENDING', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'FAILED', 'DELIVERED', 'RETURNED', 'CANCELLED']"
+          :items="[{ label: 'Semua status', value: 'all' }, ...['PENDING', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'FAILED', 'DELIVERED', 'RETURNED', 'CANCELLED'].map(value => ({ value, label: statusMeta(value).label }))]"
         />
       </template><template #actions="{ item }">
         <AdminRowAction
@@ -260,7 +261,7 @@ async function saved() {
           v-for="(event, i) in selected.tracking"
           :key="i"
         >
-          {{ event.status }} · {{ new Date(event.occurred_at).toLocaleString('id-ID') }}
+          <StatusBadge :value="event.status" /> · {{ new Date(event.occurred_at).toLocaleString('id-ID') }}
         </li>
       </ol>
       <form
@@ -269,9 +270,9 @@ async function saved() {
         @submit.prevent="ask(`shipments/${selected.number}/tracking-events`, { status: nextStatus, occurred_at: new Date(eventTime).toISOString(), ...(eventNote ? { note: eventNote } : {}) }, `Catat ${nextStatus} untuk ${selected.number}`)"
       >
         <UFormField label="Status pelacakan">
-          <USelect
+          <StatusSelect
             v-model="nextStatus"
-            :items="trackingOptions[selected.status]"
+            :items="(trackingOptions[selected.status] ?? []).map(value => ({ value, label: statusMeta(value).label }))"
           />
         </UFormField>
         <UFormField label="Waktu kejadian">

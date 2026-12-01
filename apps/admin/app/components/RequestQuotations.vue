@@ -2,6 +2,7 @@
 import type { RequestCase } from '~/composables/useRequestOrders'
 import type { InventoryAction } from '~/composables/useInventory'
 import { inventoryTime } from '~/composables/useInventory'
+import { statusMeta } from '~/utils/status'
 
 type Quote = RequestCase['quotations'][number]
 const props = defineProps<{ record: RequestCase }>()
@@ -83,9 +84,7 @@ function saved() {
       class="space-y-2 border-b border-default py-3"
     >
       <h3 class="font-semibold">
-        {{ q.number }} · Versi {{ q.version }} <UBadge variant="subtle">
-          {{ q.status }}
-        </UBadge>
+        {{ q.number }} · Versi {{ q.version }} <StatusBadge :value="q.status" />
       </h3>
       <p>{{ money(q.total_amount) }} · {{ q.deposit_amount ? `DP ${money(q.deposit_amount)}` : 'Bayar penuh' }} · Berlaku sampai {{ inventoryTime(q.valid_until) }}</p>
       <p v-if="q.shipping_estimate_amount != null">
@@ -163,9 +162,9 @@ function saved() {
           />
         </UFormField>
         <UFormField label="Termin">
-          <USelect
+          <StatusSelect
             v-model="term"
-            :items="['FULL', 'DEPOSIT']"
+            :items="['FULL', 'DEPOSIT'].map(value => ({ value, label: statusMeta(value).label }))"
           />
         </UFormField>
         <UFormField

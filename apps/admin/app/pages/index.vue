@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { methodLabels } from '~/utils/status'
+
 definePageMeta({ permission: 'reporting.dashboard.view' })
 
 useHead({ title: 'Dashboard · Snowego Admin' })
@@ -26,12 +28,6 @@ const queues = computed(() => summary.value
       { label: 'Refund Terbuka', value: summary.value.open_refunds, icon: 'i-lucide-hand-coins' }
     ]
   : [])
-
-const methodLabels: Record<string, { label: string, color: string }> = {
-  ready_stock: { label: 'Siap Kirim', color: 'bg-primary' },
-  preorder: { label: 'Preorder', color: 'bg-secondary' },
-  request_order: { label: 'Request Order', color: 'bg-warning' }
-}
 
 const methods = computed(() => {
   const rows = summary.value?.by_method ?? []
@@ -131,7 +127,7 @@ const methods = computed(() => {
                 class="flex flex-col gap-1.5"
               >
                 <div class="flex items-center justify-between text-sm">
-                  <span class="font-medium text-highlighted">{{ method.label }}</span>
+                  <StatusBadge :value="method.method" />
                   <span class="text-muted">{{ method.orders_count }} pesanan<span v-if="method.paid_amount !== null"> · {{ formatCompactRupiah(method.paid_amount) }}</span></span>
                 </div>
                 <div class="h-2.5 overflow-hidden rounded-full bg-elevated">

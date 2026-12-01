@@ -49,7 +49,10 @@ async function saved() {
     />
     <template v-else-if="p">
       <UCard>
-        <p>{{ p.status }} · {{ invoiceMoney(p.amount) }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <StatusBadge :value="p.status" />
+          <span>{{ invoiceMoney(p.amount) }}</span>
+        </div>
         <p>Invoice: {{ p.invoice_numbers.join(', ') }} · Batas: {{ inventoryTime(p.expires_at) }}</p>
         <p v-if="p.claim_until">
           Klaim sampai {{ inventoryTime(p.claim_until) }}

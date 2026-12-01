@@ -18,8 +18,9 @@ const requestOrders = await server.ssrLoadModule('/app/composables/useRequestOrd
 const { adminNavigation, hasPageAccess } = await server.ssrLoadModule('/app/composables/useAdminNavigation.ts')
 const { directorySources } = await server.ssrLoadModule('/app/composables/useDirectories.ts')
 const caseActions = await server.ssrLoadModule('/app/composables/useCaseAction.ts')
+const { statusMeta } = await server.ssrLoadModule('/app/utils/status.ts')
 const components = {}
-for (const name of ['AdminRowAction', 'CouponManager', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'ShippingPackageList']) {
+for (const name of ['AdminRowAction', 'CouponManager', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'ShippingPackageList', 'StatusBadge', 'StatusSelect']) {
   components[name] = await load(`components/${name}.vue`)
 }
 const wh = { id: 9, code: 'BDG', name: 'Bandung', active: true, is_default: false, district_code: '11.01.01', address: 'Jalan A' }
@@ -221,6 +222,7 @@ test('saving a reopened draft preserves cleared options instead of restoring the
 async function render(path, grants, fixture = {}, props = {}) {
   const requests = []
   const buttons = {}
+  const selectItems = []
   let pager, retry, state, meta
   Object.assign(globalThis, inventory, procurement, requestOrders, caseActions, {
     formatRupiah: String, computed, reactive, ref, watch, useTemplateRef, useHead() {}, definePageMeta(value) { meta = value },
@@ -239,9 +241,16 @@ async function render(path, grants, fixture = {}, props = {}) {
   app.component('DashboardDateRangePicker', () => h('span'))
   app.component('DashboardFinanceTrend', () => h('svg'))
   app.component('UTooltip', (_, { attrs, slots }) => h('span', { 'data-tooltip': attrs.text }, slots.default()))
-  for (const name of ['UCard', 'UFormField', 'UBadge', 'UInput', 'USelect', 'USelectMenu', 'UCheckbox', 'UTextarea', 'ConfirmAdminAction', 'ShippingMasterTable', 'ProcurementCreate', 'CaseEvidence', 'CaseCreate']) {
+  for (const name of ['UCard', 'UFormField', 'UBadge', 'UInput', 'USelectMenu', 'UCheckbox', 'UTextarea', 'ConfirmAdminAction', 'ShippingMasterTable', 'ProcurementCreate', 'CaseEvidence', 'CaseCreate']) {
     app.component(name, (_, { attrs, slots }) => h('div', [attrs.label, slots.header?.(), slots.default?.()]))
   }
+  app.component('USelect', (_, { attrs, slots }) => {
+    const items = Array.isArray(attrs.items) ? attrs.items : []
+    selectItems.push(items)
+    const modelValue = attrs.modelValue ?? attrs['model-value']
+    const item = items.find(option => option.value === modelValue)
+    return h('div', [slots.default?.({ item }), ...(slots['item-label'] ? items.map(item => slots['item-label']({ item })) : [])])
+  })
   app.component('UAlert', (_, { attrs }) => {
     retry = attrs.actions?.[0].onClick
     return h('aside', attrs.title)
@@ -262,7 +271,7 @@ async function render(path, grants, fixture = {}, props = {}) {
       h('td', slots[`${id ?? accessorKey}-cell`]?.({ row: { original } }) ?? original[accessorKey])))))
   })
   const html = await renderToString(app)
-  return { html, buttons, requests, state, pager, retry, meta }
+  return { html, buttons, requests, state, pager, retry, meta, selectItems }
 }
 
 test('report presets use the new WIB day at the UTC month boundary', async (t) => {
@@ -584,4 +593,35 @@ test('warehouse can inspect a received return and cannot authorize its resolutio
   assert.match((await show('RECEIVED', 'inspect')).html, /Simpan inspeksi/)
   assert.doesNotMatch((await show('ACCEPTED', 'inspect')).html, /Catat hasil resolusi/)
   assert.match((await show('ACCEPTED', 'review', 'resolve')).html, /Catat hasil resolusi/)
+})
+
+test('status metadata uses Indonesian labels, semantic colors and readable fallbacks', () => {
+  assert.deepEqual(statusMeta('UNDER_REVIEW'), { label: 'Sedang ditinjau', color: 'warning' })
+  assert.deepEqual(statusMeta('CONVERTED_TO_ORDER'), { label: 'Menjadi pesanan', color: 'success' })
+  assert.deepEqual(statusMeta('PAID'), { label: 'Lunas', color: 'success' })
+  assert.deepEqual(statusMeta('SOME_NEW_VALUE'), { label: 'Some new value', color: 'neutral' })
+  assert.deepEqual(statusMeta(true), { label: 'Aktif', color: 'success' })
+  assert.deepEqual(statusMeta(false), { label: 'Nonaktif', color: 'neutral' })
+  assert.deepEqual(statusMeta(null), { label: '—', color: 'neutral' })
+  assert.deepEqual(statusMeta(''), { label: '—', color: 'neutral' })
+})
+
+test('InventoryListTable renders a localized status capsule instead of the enum text', async () => {
+  const { html } = await render('components/InventoryListTable', [], {}, {
+    title: 'Retur', status: 'success', rows: [{ id: 1, status: 'UNDER_REVIEW' }],
+    columns: [{ accessorKey: 'status', header: 'Status' }]
+  })
+  assert.match(html, /Sedang ditinjau/)
+  assert.doesNotMatch(html, />UNDER_REVIEW</)
+})
+
+test('returns status filter items use localized labels rather than raw enums', async () => {
+  const { html, selectItems } = await render('pages/returns/index', ['returns.return.view'], { rows: [] })
+  const statuses = selectItems.find(items => items.some(item => item.value === 'UNDER_REVIEW'))
+  assert.ok(statuses)
+  assert.equal(statuses.find(item => item.value === 'UNDER_REVIEW').label, 'Sedang ditinjau')
+  assert.equal(statuses.find(item => item.value === 'CONVERTED_TO_ORDER'), undefined)
+  assert.ok(statuses.every(item => item.label === 'Semua status' || item.label !== item.value))
+  assert.match(html, /Sedang ditinjau/)
+  assert.doesNotMatch(html, />UNDER_REVIEW</)
 })

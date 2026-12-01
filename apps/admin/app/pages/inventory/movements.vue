@@ -2,6 +2,7 @@
 import type { TableColumn } from '@nuxt/ui'
 import type { paths } from '@snowego/api-types'
 import { movementLabels, type InventoryList } from '~/composables/useInventory'
+import { statusMeta } from '~/utils/status'
 
 definePageMeta({ permission: 'inventory.movement.view', key: route => route.fullPath })
 useHead({ title: 'Mutasi Stok · Snowego Admin' })
@@ -30,7 +31,7 @@ function next() {
 }
 const columns: TableColumn<Ledger['data'][number]>[] = [
   { accessorKey: 'id', header: 'Mutasi' }, { accessorKey: 'occurred_at', header: 'Waktu', cell: ({ row }) => inventoryTime(row.original.occurred_at) },
-  { accessorKey: 'level_id', header: 'ID saldo' }, { accessorKey: 'type', header: 'Jenis', cell: ({ row }) => movementLabels[row.original.type] ?? row.original.type },
+  { accessorKey: 'level_id', header: 'ID saldo' }, { accessorKey: 'type', header: 'Jenis' },
   { accessorKey: 'on_hand_delta', header: 'Perubahan fisik' }, { accessorKey: 'reserved_delta', header: 'Perubahan reservasi' },
   { accessorKey: 'committed_delta', header: 'Perubahan alokasi' }, { accessorKey: 'reason_code', header: 'Alasan' }
 ]
@@ -66,10 +67,13 @@ const columns: TableColumn<Ledger['data'][number]>[] = [
               placeholder="Semua saldo"
             />
           </UFormField>
-          <UFormField label="Jenis">
-            <USelect
+          <UFormField
+            label="Jenis"
+            class="shrink-0"
+          >
+            <StatusSelect
               v-model="type"
-              :items="[{ label: 'Semua jenis', value: 'all' }, ...Object.entries(movementLabels).map(([value, label]) => ({ value, label }))]"
+              :items="[{ label: 'Semua jenis', value: 'all' }, ...Object.keys(movementLabels).map(value => ({ value, label: statusMeta(value).label }))]"
             />
           </UFormField>
           <UFormField label="Dari (WIB)">

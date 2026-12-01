@@ -2,6 +2,7 @@
 import type { TableColumn } from '@nuxt/ui'
 import type { StaffList, StaffRoleOptions } from '@snowego/api-types'
 import type { StaffStatusFilter } from '~/composables/useStaffFilters'
+import { statusMeta } from '~/utils/status'
 
 definePageMeta({ permission: 'admin.staff.view' })
 useHead({ title: 'Pengguna · Snowego Admin' })
@@ -24,9 +25,7 @@ const columns: TableColumn<Staff>[] = [
 ]
 const statuses = [
   { label: 'Semua status', value: 'all' },
-  { label: 'Aktif', value: 'active' },
-  { label: 'Diundang', value: 'invited' },
-  { label: 'Nonaktif', value: 'disabled' }
+  ...(['active', 'invited', 'disabled'] as const).map(value => ({ label: statusMeta(value).label, value }))
 ] satisfies { label: string, value: StaffStatusFilter }[]
 const { query, statusFilter, params, changePage, applyFilters } = useStaffFilters()
 const { data, error, refresh, status: listStatus } = useFetch<StaffList>(base, {
@@ -194,7 +193,7 @@ async function saved() {
           size="lg"
           class="w-full sm:w-80"
         />
-        <USelect
+        <StatusSelect
           v-model="statusFilter"
           :items="statuses"
           aria-label="Filter status pengguna"
@@ -246,12 +245,7 @@ async function saved() {
           </div>
         </template>
         <template #status-cell="{ row: { original: staff } }">
-          <UBadge
-            :color="!staff.active ? 'neutral' : staff.mfa_confirmed ? 'success' : 'warning'"
-            variant="subtle"
-          >
-            {{ !staff.active ? 'Nonaktif' : staff.mfa_confirmed ? 'Aktif' : 'Diundang' }}
-          </UBadge>
+          <StatusBadge :value="!staff.active ? 'disabled' : staff.mfa_confirmed ? 'active' : 'invited'" />
         </template>
         <template #actions-cell="{ row: { original: staff } }">
           <span
