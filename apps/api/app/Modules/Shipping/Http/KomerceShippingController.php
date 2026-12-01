@@ -2,8 +2,6 @@
 
 namespace App\Modules\Shipping\Http;
 
-use App\Modules\Administration\ProviderModes;
-use App\Modules\Administration\ShippingMode;
 use App\Modules\Foundation\Idempotency\IdempotentMutation;
 use App\Modules\Shipping\KomerceDelivery;
 use App\Modules\Shipping\Packages;
@@ -18,13 +16,14 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 final class KomerceShippingController
 {
-    public function createOrder(Request $request, string $number, KomerceDelivery $delivery, KomerceClient $komerce, ProviderModes $modes): JsonResponse
+    public function createOrder(Request $request, string $number, KomerceDelivery $delivery, KomerceClient $komerce): JsonResponse
     {
-        $this->requireMode($modes);
+        $this->requireDeliveryKey();
         $actor = $request->user();
 
         return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.shipment.view', 'shipping.awb.create']), function () use ($actor, $number, $delivery, $komerce): Closure {
@@ -47,20 +46,32 @@ final class KomerceShippingController
             }
             $orderNo = $response['data']['order_no'] ?? null;
             if (($response['meta']['status'] ?? null) !== 'success' || ! is_string($orderNo) || $orderNo === '') {
+                $delivery->markFailed($prepared['shipment_id'], $actor->id);
                 throw new ApiProblem(502, 'PROVIDER_ORDER_FAILED', 'Komerce tidak membuat order pengiriman.');
             }
 
-            return function () use ($delivery, $prepared, $orderNo, $actor, $number) {
-                $delivery->saveOrder($prepared['shipment_id'], $orderNo, $actor->id);
+            if (! $delivery->saveOrder($prepared['shipment_id'], $orderNo, $actor->id)) {
+                try {
+                    $cancelled = $komerce->request('delivery', 'PUT', '/order/api/v1/orders/cancel', body: ['order_no' => $orderNo]);
+                    if (($cancelled['meta']['status'] ?? null) !== 'success') {
+                        Log::warning('Komerce order cancellation refused after local shipment cancellation.', ['shipment_id' => $prepared['shipment_id']]);
+                    }
+                } catch (\Throwable $failure) {
+                    Log::warning('Komerce order cancellation failed after local shipment cancellation.', [
+                        'shipment_id' => $prepared['shipment_id'],
+                        'exception' => $failure::class,
+                    ]);
+                }
+                throw new ApiProblem(409, 'SHIPMENT_CANCELLED', 'Paket sudah dibatalkan sebelum order Komerce tersimpan.');
+            }
 
-                return ApiResponse::success(Packages::detail($number));
-            };
+            return fn () => ApiResponse::success(Packages::detail($number));
         })->header('Cache-Control', 'private, no-store');
     }
 
-    public function pickup(Request $request, KomerceClient $komerce, ProviderModes $modes, KomerceDelivery $delivery): JsonResponse
+    public function pickup(Request $request, KomerceClient $komerce, KomerceDelivery $delivery): JsonResponse
     {
-        $this->requireMode($modes);
+        $this->requireDeliveryKey();
         $data = $request->validate([
             'shipment_numbers' => 'required|array|list|min:1|max:50',
             'shipment_numbers.*' => 'required|string|max:40|distinct',
@@ -158,9 +169,9 @@ final class KomerceShippingController
         })->header('Cache-Control', 'private, no-store');
     }
 
-    public function labels(Request $request, KomerceClient $komerce, ProviderModes $modes): Response
+    public function labels(Request $request, KomerceClient $komerce): Response
     {
-        $this->requireMode($modes);
+        $this->requireDeliveryKey();
         $data = $request->validate([
             'numbers' => 'required|array|list|min:1|max:50',
             'numbers.*' => 'required|string|max:40|distinct',
@@ -192,10 +203,10 @@ final class KomerceShippingController
         ]);
     }
 
-    private function requireMode(ProviderModes $modes): void
+    private function requireDeliveryKey(): void
     {
-        if ($modes->shipping() !== ShippingMode::RajaOngkir) {
-            throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Mode pengiriman Komerce tidak aktif.');
+        if (blank(config('services.komerce.delivery_key'))) {
+            throw new ApiProblem(409, 'KOMERCE_DELIVERY_KEY_MISSING', 'KOMERCE_DELIVERY_KEY belum diisi');
         }
     }
 

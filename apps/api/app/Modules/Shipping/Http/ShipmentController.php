@@ -133,25 +133,42 @@ final class ShipmentController
     public function cancel(Request $request, string $number): JsonResponse
     {
         $d = $request->validate(['reason_code' => 'required|string|max:48']);
-        $providerOrder = DB::transaction(fn () => Packages::preflightCancel($number, $d['reason_code']));
-        if ($providerOrder !== null) {
-            try {
-                $result = app(KomerceClient::class)->request('delivery', 'PUT', '/order/api/v1/orders/cancel', body: ['order_no' => $providerOrder]);
-            } catch (KomerceFailure $failure) {
-                throw new ApiProblem(
-                    409,
-                    'PROVIDER_CANCEL_REFUSED',
-                    'Komerce belum menyetujui pembatalan order.',
-                    $failure->retryAfter === null ? [] : ['retry_after' => $failure->retryAfter],
-                    $failure->retryAfter === null ? [] : ['Retry-After' => (string) $failure->retryAfter],
-                );
+        $authorize = function () use ($request): string {
+            $user = $request->user()->fresh();
+            foreach ($request->route()->gatherMiddleware() as $middleware) {
+                if (str_starts_with($middleware, 'can:')) {
+                    abort_unless($user?->can(substr($middleware, 4)), 403);
+                }
             }
-            if (($result['meta']['status'] ?? null) !== 'success') {
-                throw new ApiProblem(409, 'PROVIDER_CANCEL_REFUSED', 'Komerce menolak pembatalan order.');
-            }
-        }
 
-        return self::write($request, $d, fn () => Packages::detail(Packages::act($number, 'cancel', $d, $request->user()->id)));
+            return 'user:'.$request->user()->id;
+        };
+
+        return app(IdempotentMutation::class)->runPrepared($request, $authorize, function () use ($authorize, $request, $number, $d): Closure {
+            $authorize();
+            $providerOrder = DB::transaction(fn () => Packages::preflightCancel($number, $d['reason_code']));
+            if ($providerOrder !== null) {
+                if (blank(config('services.komerce.delivery_key'))) {
+                    throw new ApiProblem(409, 'KOMERCE_DELIVERY_KEY_MISSING', 'KOMERCE_DELIVERY_KEY belum diisi');
+                }
+                try {
+                    $result = app(KomerceClient::class)->request('delivery', 'PUT', '/order/api/v1/orders/cancel', body: ['order_no' => $providerOrder]);
+                } catch (KomerceFailure $failure) {
+                    throw new ApiProblem(
+                        409,
+                        'PROVIDER_CANCEL_REFUSED',
+                        'Komerce belum menyetujui pembatalan order.',
+                        $failure->retryAfter === null ? [] : ['retry_after' => $failure->retryAfter],
+                        $failure->retryAfter === null ? [] : ['Retry-After' => (string) $failure->retryAfter],
+                    );
+                }
+                if (($result['meta']['status'] ?? null) !== 'success') {
+                    throw new ApiProblem(409, 'PROVIDER_CANCEL_REFUSED', 'Komerce menolak pembatalan order.');
+                }
+            }
+
+            return fn () => ApiResponse::success(Packages::detail(Packages::act($number, 'cancel', $d, $request->user()->id)));
+        })->header('Cache-Control', 'private, no-store');
     }
 
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]

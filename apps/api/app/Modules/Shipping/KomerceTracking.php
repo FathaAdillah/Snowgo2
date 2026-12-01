@@ -54,12 +54,19 @@ final class KomerceTracking implements TrackingProvider
 
     public function refreshFromHint(string $orderNo, string $awb): void
     {
-        $shipment = DB::table('shipments')->where('provider', 'KOMERCE')
-            ->where(fn ($query) => $query->where('provider_order_no', $orderNo)->orWhere('tracking_number', $awb))->first();
-        $tracking = trim($awb) !== '' ? $awb : ($shipment->tracking_number ?? '');
-        if ($shipment && $tracking !== '') {
-            $this->refreshShipment($shipment, $tracking);
+        $shipment = DB::table('shipments')->where(['provider' => 'KOMERCE', 'provider_order_no' => $orderNo])->first();
+        if (! $shipment) {
+            return;
         }
+        $tracking = $shipment->provider_awb ?: $shipment->tracking_number;
+        if (! is_string($tracking) || trim($tracking) === '') {
+            return;
+        }
+        if (trim($awb) !== $tracking) {
+            throw new \UnexpectedValueException('Delivery webhook AWB does not match the shipment.');
+        }
+
+        $this->refreshShipment($shipment, $tracking);
     }
 
     /** @return array<string,mixed> */

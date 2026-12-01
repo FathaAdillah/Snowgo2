@@ -227,9 +227,6 @@ final class Packages
             if ($end > $i->qty - $i->cancelled_qty || (! $rts && $end > $i->received_qty)) {
                 throw self::quantity();
             }
-            if (! $rts && DB::scalar('SELECT int8range(?, ?) && ?::int8multirange', [$l->coverage_start, $end, self::unpaidUnits($i)])) {
-                throw self::invalid();
-            }
             if ($rts) {
                 $hold = DB::table('stock_reservations')->where(['order_item_id' => $i->id, 'status' => 'COMMITTED'])->value('id') ?? throw self::quantity();
                 app(StockReservations::class)->ship($o->id, $hold, $l->qty, $l->id);
@@ -253,6 +250,9 @@ final class Packages
 
     public static function assertCancelable(object $shipment, string $reasonCode): int
     {
+        if ($shipment->provider_order_state === 'CREATING') {
+            throw new ApiProblem(409, 'PROVIDER_REQUEST_IN_PROGRESS', 'Permintaan order Komerce sebelumnya masih perlu direkonsiliasi.');
+        }
         if (DB::scalar("WITH RECURSIVE billed AS (
             SELECT i.id,i.status FROM invoices i JOIN order_charge_consents c ON c.invoice_id=i.id JOIN shipping_quotes q ON q.id=c.quote_id WHERE q.shipment_id=?
             UNION ALL SELECT i.id,i.status FROM invoices i JOIN billed b ON i.replaces_invoice_id=b.id
@@ -316,13 +316,25 @@ final class Packages
 
     public static function requireDispatchReady(object $order, object $shipment): bool
     {
+        $rts = $order->selling_method === 'READY_TO_SHIP';
         if ($shipment->packing_status !== 'READY_FOR_DISPATCH' || DB::table('order_transition_holds')->where('order_id', $order->id)
             ->when($shipment->replacement_return_id, fn ($q) => $q->where(fn ($hold) => $hold->where('kind', '!=', 'DISPUTE')
                 ->orWhereNotIn('source_ref', DB::table('returns')->where(['order_id' => $order->id, 'status' => 'ACCEPTED'])->whereIn('resolution', ['REPLACEMENT', 'SHIP_MISSING_ITEM'])->select('number'))))->exists()
             || ! DB::table('invoices')->where(['order_id' => $order->id, 'status' => 'PAID'])->whereIn('purpose', ['FULL_PAYMENT', 'DEPOSIT'])->exists()) {
             throw self::invalid();
         }
-        $rts = $order->selling_method === 'READY_TO_SHIP';
+        if (! $rts && $shipment->replacement_return_id === null) {
+            foreach (DB::table('shipment_items')->where('shipment_id', $shipment->id)->get(['order_item_id', 'coverage_start', 'qty']) as $line) {
+                $item = DB::table('order_items')->where('id', $line->order_item_id)->firstOrFail();
+                if (DB::scalar('SELECT int8range(?, ?) && ?::int8multirange', [
+                    $line->coverage_start,
+                    $line->coverage_start + $line->qty,
+                    self::unpaidUnits($item),
+                ])) {
+                    throw self::invalid();
+                }
+            }
+        }
         if (! $rts && $shipment->shipping_amount > 0) {
             $invoice = DB::table('order_charge_consents as c')->join('shipping_quotes as q', 'q.id', '=', 'c.quote_id')
                 ->where(['q.shipment_id' => $shipment->id, 'c.status' => 'ACCEPTED'])->value('c.invoice_id');

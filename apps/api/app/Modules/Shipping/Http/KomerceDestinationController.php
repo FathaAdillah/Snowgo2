@@ -20,6 +20,9 @@ final class KomerceDestinationController
     {
         $data = $request->validate(['keyword' => 'required|string|min:2|max:120']);
         ApiInput::fields($request, $data);
+        if (blank(config('services.komerce.delivery_key'))) {
+            throw new ApiProblem(409, 'KOMERCE_DELIVERY_KEY_MISSING', 'KOMERCE_DELIVERY_KEY belum diisi');
+        }
 
         try {
             $response = $komerce->request('delivery', 'GET', '/tariff/api/v1/destination/search', ['keyword' => $data['keyword']]);

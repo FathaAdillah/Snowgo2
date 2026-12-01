@@ -33,16 +33,21 @@ final class KomerceDelivery
         });
     }
 
-    public function saveOrder(int $shipment, string $orderNo, int $actor): void
+    public function saveOrder(int $shipment, string $orderNo, int $actor): bool
     {
-        DB::transaction(function () use ($shipment, $orderNo, $actor) {
+        return DB::transaction(function () use ($shipment, $orderNo, $actor): bool {
             $row = DB::table('shipments')->where('id', $shipment)->lockForUpdate()->firstOrFail();
+            if ($row->status === 'CANCELLED') {
+                return false;
+            }
             if ($row->provider_order_no !== null) {
-                return;
+                return true;
             }
             DB::table('shipments')->where('id', $shipment)->update(['provider_order_no' => $orderNo, 'provider_order_state' => 'CREATED']);
             app(Journal::class)->audit('KomerceOrderCreated', Subject::Shipment, $shipment, $actor, ['status' => 'CREATING'], ['status' => 'CREATED']);
             app(Outbox::class)->record('KomerceOrderCreated', 'shipment', $shipment, ['provider_order_no' => $orderNo]);
+
+            return true;
         });
     }
 
