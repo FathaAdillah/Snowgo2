@@ -26,7 +26,7 @@ return new class extends Migration
             ALTER TABLE payment_reconciliations ADD COLUMN provider_ref varchar(160);
             CREATE UNIQUE INDEX reconciliation_live_provider_ref
                 ON payment_reconciliations(provider, provider_ref)
-                WHERE provider <> 'MANUAL';
+                WHERE provider <> 'MANUAL' AND status <> 'REJECTED';
             SQL);
     }
 

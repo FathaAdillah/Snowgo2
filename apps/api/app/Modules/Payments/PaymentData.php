@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 
 final class PaymentData
 {
-    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string,provider_expires_at?:string|null';
+    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,latest_reconciliation_status?:string|null,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string,provider_expires_at?:string|null';
 
     public const ONE = 'array{success:bool,message:string,data:array{'.self::FIELDS.'},meta:array{request_id:string}}';
 
@@ -51,7 +51,12 @@ final class PaymentData
         $staff = $request->routeIs('payments.staff.*');
         $p = self::rows($staff ? null : $actor->id)->where('p.number', $number)->first() ?? abort(404);
 
-        return ApiResponse::success(self::present($p, $actor->id, ! $staff, ! $staff || $actor->can('payments.proof.view')))->header('Cache-Control', 'private, no-store');
+        $data = self::present($p, $actor->id, ! $staff, ! $staff || $actor->can('payments.proof.view'));
+        if ($staff && $p->provider === 'KOMERCE') {
+            $data['latest_reconciliation_status'] = DB::table('payment_reconciliations')->where('payment_id', $p->id)->orderByDesc('id')->value('status');
+        }
+
+        return ApiResponse::success($data)->header('Cache-Control', 'private, no-store');
     }
 
     /** @param array<string,mixed> $data

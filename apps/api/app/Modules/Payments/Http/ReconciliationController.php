@@ -42,7 +42,9 @@ final class ReconciliationController
     #[Response(200, type: self::ONE)]
     public function open(Request $request, string $number): JsonResponse
     {
-        $data = $request->validate(['bank_tx_ref' => 'required|string|max:160', 'received_amount' => 'required|integer|min:1', 'reason_code' => 'required|string|max:48']);
+        $data = Reconciliations::gatewayReopenCandidate($number)
+            ? $request->validate(['reason_code' => 'required|string|max:48'])
+            : $request->validate(['bank_tx_ref' => 'required|string|max:160', 'received_amount' => 'required|integer|min:1', 'reason_code' => 'required|string|max:48']);
 
         return PaymentData::mutate($request, $data, ['payments.reconciliation.view', 'payments.payment.recover'], fn () => $this->show($request, Reconciliations::open($number, $request->user()->id, $data)));
     }

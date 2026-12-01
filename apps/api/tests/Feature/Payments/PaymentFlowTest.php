@@ -477,6 +477,94 @@ it('does not reopen a rejected late Komerce reconciliation during polling', func
     Http::assertSentCount(3);
 });
 
+it('reopens a rejected Komerce case after reconfirmation and permits approved recovery', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+        '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    DB::table('payments')->where('number', $number)->update(['expires_at' => now()->subMinute()]);
+    expect(PaymentFlow::expireDue())->toBe(1);
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+    $oldCase = (int) DB::table('payment_reconciliations')->value('id');
+
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payment-reconciliations/$oldCase/reviews", [
+        'decision' => 'REJECT',
+        'reason_code' => 'AMOUNT_MISMATCH',
+        'note' => 'Receipt was not verifiable',
+    ], ['Idempotency-Key' => 'reject-before-reopen'])->assertOk();
+    $this->getJson("/api/v1/admin/payments/$number")->assertOk()->assertJsonPath('data.latest_reconciliation_status', 'REJECTED');
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $newCase = $this->postJson("/api/v1/admin/payments/$number/reconciliations", ['reason_code' => 'AMOUNT_MISMATCH'], [
+        'Idempotency-Key' => 'reopen-komerce-case',
+    ])->assertOk()->assertJsonPath('data.status', 'OPEN')->json('data.id');
+    expect($newCase)->not->toBe($oldCase);
+    expect((int) DB::table('payment_reconciliations')->where('id', $newCase)->value('amount'))->toBe(15000);
+
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payment-reconciliations/$newCase/reviews", [
+        'decision' => 'APPROVE',
+        'note' => 'Provider receipt verified',
+    ], ['Idempotency-Key' => 'approve-reopened-case'])->assertOk();
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payment-reconciliations/$newCase/decisions", [
+        'decision' => 'APPLY',
+        'note' => 'Recover verified receipt',
+    ], ['Idempotency-Key' => 'apply-reopened-case'])->assertOk();
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'PAID']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'PAID']);
+    $this->assertDatabaseCount('payment_reconciliations', 2);
+});
+
+it('rejects reopening while a Komerce case is open and when the provider has not paid', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    $paid = komerceFixture('documented-status-paid.json');
+    $expired = komerceFixture('documented-status-expired.json');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+        '*api/v1/user/payment/status/*' => Http::sequence()->push($paid)->push($expired),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    DB::table('payments')->where('number', $number)->update(['expires_at' => now()->subMinute()]);
+    expect(PaymentFlow::expireDue())->toBe(1);
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payments/$number/reconciliations", ['reason_code' => 'AMOUNT_MISMATCH'], [
+        'Idempotency-Key' => 'reopen-open-case',
+    ])->assertStatus(409);
+    $caseId = (int) DB::table('payment_reconciliations')->value('id');
+    $this->postJson("/api/v1/admin/payment-reconciliations/$caseId/reviews", [
+        'decision' => 'REJECT',
+        'reason_code' => 'AMOUNT_MISMATCH',
+        'note' => 'Cannot confirm this receipt',
+    ], ['Idempotency-Key' => 'reject-before-unpaid-reopen'])->assertOk();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payments/$number/reconciliations", ['reason_code' => 'AMOUNT_MISMATCH'], [
+        'Idempotency-Key' => 'reopen-unpaid-provider',
+    ])->assertStatus(409);
+    $this->assertDatabaseCount('payment_reconciliations', 1);
+});
+
 it('reconciles a Komerce payment reported paid after customer cancellation', function () {
     config([
         'services.komerce.payment_key' => 'fake-payment-key',

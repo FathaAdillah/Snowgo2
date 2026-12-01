@@ -6,6 +6,7 @@ use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Files\StoredFiles;
 use App\Modules\Foundation\Outbox\Outbox;
+use App\Support\Providers\KomerceFailure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -28,6 +29,37 @@ final class Reconciliations
     public static function open(string $number, int $actor, array $input): int
     {
         [$p,$orders] = PaymentFlow::lock($number, null);
+        if ($p->provider === 'KOMERCE') {
+            if (! in_array($p->status, ['EXPIRED', 'CANCELLED'], true) || blank($p->external_ref)
+                || DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $p->external_ref])->where('status', '!=', 'REJECTED')->exists()) {
+                throw Settlement::conflict();
+            }
+            try {
+                $status = app(KomercePayments::class)->status($p->external_ref);
+            } catch (KomerceFailure) {
+                throw Settlement::conflict();
+            }
+            $amount = $status['paid_amount'] ?? $status['amount'] ?? null;
+            $providerReference = $status['payment_id'] ?? $status['transaction_id'] ?? null;
+            if ($status['status'] !== 'PAID' || (is_string($providerReference) && $providerReference !== $p->external_ref)
+                || ! is_numeric($amount) || (int) $amount < 1) {
+                throw Settlement::conflict();
+            }
+            $id = DB::table('payment_reconciliations')->insertGetId([
+                'payment_id' => $p->id,
+                'order_id' => $orders->firstOrFail()->id,
+                'bank_account_id' => null,
+                'bank_tx_ref' => 'KOMERCE:'.$p->external_ref,
+                'handled_by' => $actor,
+                'amount' => (int) $amount,
+                'provider' => 'KOMERCE',
+                'provider_ref' => $p->external_ref,
+                'reason_id' => self::reason($input['reason_code']),
+            ]);
+            self::record($id, null, 'OPEN', $actor, 'PaymentReconciliationOpened');
+
+            return $id;
+        }
         DB::table('bank_accounts')->where('id', $p->bank_account_id)->lockForUpdate()->firstOrFail();
         $ref = ['bank_account_id' => $p->bank_account_id, 'bank_tx_ref' => mb_strtoupper(trim($input['bank_tx_ref']))];
         Settlement::guardReceipt($p, $ref['bank_tx_ref']);
@@ -35,6 +67,12 @@ final class Reconciliations
         self::record($id, null, 'OPEN', $actor, 'PaymentReconciliationOpened');
 
         return $id;
+    }
+
+    public static function gatewayReopenCandidate(string $number): bool
+    {
+        return DB::table('payments')->where('number', $number)->where('provider', 'KOMERCE')
+            ->whereIn('status', ['EXPIRED', 'CANCELLED'])->exists();
     }
 
     public static function openGateway(object $payment, string $reference, int $amount): void

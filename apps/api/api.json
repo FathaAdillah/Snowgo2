@@ -24690,6 +24690,12 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "latest_reconciliation_status": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "bank_code": {
                                                         "type": "string"
                                                     },
@@ -24930,6 +24936,12 @@
                                                         "type": "string"
                                                     }
                                                 },
+                                                "latest_reconciliation_status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "bank_code": {
                                                     "type": "string"
                                                 },
@@ -25116,6 +25128,12 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "latest_reconciliation_status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "bank_code": {
                                                     "type": "string"
@@ -25325,6 +25343,12 @@
                                                         "type": "string"
                                                     }
                                                 },
+                                                "latest_reconciliation_status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "bank_code": {
                                                     "type": "string"
                                                 },
@@ -25530,6 +25554,12 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "latest_reconciliation_status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "bank_code": {
                                                     "type": "string"
@@ -25759,6 +25789,12 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "latest_reconciliation_status": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "bank_code": {
                                                         "type": "string"
                                                     },
@@ -25955,6 +25991,12 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "latest_reconciliation_status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "bank_code": {
                                                     "type": "string"
@@ -26170,6 +26212,12 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "latest_reconciliation_status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "bank_code": {
                                                     "type": "string"
@@ -26400,6 +26448,12 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "latest_reconciliation_status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "bank_code": {
                                                     "type": "string"
@@ -35198,22 +35252,12 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
-                                    "bank_tx_ref": {
-                                        "type": "string",
-                                        "maxLength": 160
-                                    },
-                                    "received_amount": {
-                                        "type": "integer",
-                                        "minimum": 1
-                                    },
                                     "reason_code": {
                                         "type": "string",
                                         "maxLength": 48
                                     }
                                 },
                                 "required": [
-                                    "bank_tx_ref",
-                                    "received_amount",
                                     "reason_code"
                                 ]
                             }

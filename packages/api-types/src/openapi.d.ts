@@ -9993,6 +9993,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -10053,6 +10054,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -10121,6 +10123,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -10162,9 +10165,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    bank_tx_ref: string;
                     reason_code: string;
-                    received_amount: number;
                 };
             };
         };
@@ -10244,6 +10245,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -22757,6 +22759,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -22827,6 +22830,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -22891,6 +22895,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -22948,6 +22953,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;
@@ -23011,6 +23017,7 @@ export interface operations {
                             external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
                             payment_id?: string;
                             payment_url?: string;

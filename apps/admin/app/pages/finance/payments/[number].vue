@@ -124,6 +124,19 @@ async function saved() {
             @click="confirm('decisions', { decision: 'REJECT', reason_code: reason.trim() }, `Tolak ${number}: ${reason}`)"
           />
         </template>
+        <template v-if="p.provider === 'KOMERCE' && p.latest_reconciliation_status === 'REJECTED' && can('payments.payment.recover')">
+          <UFormField label="Kode alasan rekonsiliasi">
+            <UInput
+              v-model="reason"
+              maxlength="48"
+            />
+          </UFormField>
+          <UButton
+            label="Buka ulang rekonsiliasi"
+            :disabled="!reason.trim()"
+            @click="confirm('reconciliations', { reason_code: reason.trim() }, `Buka ulang rekonsiliasi ${number}`)"
+          />
+        </template>
         <UButton
           variant="outline"
           label="Perbarui"
