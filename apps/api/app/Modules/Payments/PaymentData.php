@@ -35,7 +35,7 @@ final class PaymentData
     public static function present(object $p, int $actor, bool $instruction, bool $proof): array
     {
         $data = ['number' => $p->number, 'status' => $p->status, 'amount' => $p->amount, 'currency' => $p->currency,
-            'provider' => $p->provider, 'channel' => $p->channel, 'external_ref' => $p->external_ref, 'reason_code' => $p->reason_code,
+            'provider' => $p->provider, 'channel' => $p->channel === null ? null : mb_strtoupper($p->channel), 'external_ref' => $p->external_ref, 'reason_code' => $p->reason_code,
             'claimed_by_me' => $p->claim_by === $actor, 'invoice_numbers' => json_decode($p->invoice_numbers, true, flags: JSON_THROW_ON_ERROR),
             'proof_ids' => $proof ? json_decode($p->proof_ids ?? '[]', true, flags: JSON_THROW_ON_ERROR) : []];
         foreach (['expires_at', 'submitted_at', 'verified_at', 'claim_until'] as $field) {

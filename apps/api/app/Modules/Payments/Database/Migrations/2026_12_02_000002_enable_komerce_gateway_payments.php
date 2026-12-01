@@ -16,7 +16,7 @@ return new class extends Migration
             ALTER TABLE payments ADD COLUMN provider_checked_at timestamptz;
             ALTER TABLE payments ADD CONSTRAINT payment_provider_destination CHECK (
                 (provider = 'MANUAL' AND bank_account_id IS NOT NULL AND channel IS NULL)
-                OR (provider = 'KOMERCE' AND bank_account_id IS NULL AND channel IS NOT NULL)
+                OR (provider = 'KOMERCE' AND bank_account_id IS NULL AND channel IS NOT NULL AND channel = upper(channel))
             );
             CREATE INDEX komerce_payment_poll_order ON payments(provider_checked_at NULLS FIRST, id)
                 WHERE provider = 'KOMERCE' AND external_ref IS NOT NULL;

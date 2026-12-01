@@ -167,6 +167,16 @@ it('creates BCA VA and QRIS through gateway mode and returns encrypted instructi
 });
 
 it('limits QRIS local expiry and exposes provider expiry when the invoice deadline is later', function () {
+    DB::table('settings')->where('key', 'inventory.reservation_ttl_minutes')->update(['value' => 180]);
+    $cart = $this->rts;
+    $cart['cart_version'] = (int) (DB::table('carts')->where(['user_id' => $this->buyer->id, 'status' => 'ACTIVE'])->value('version') ?? 0);
+    app(CustomerCart::class)->set($this->buyer->id, $cart);
+    $body = $this->body;
+    $body['cart_version'] = (int) DB::table('carts')->where(['user_id' => $this->buyer->id, 'status' => 'ACTIVE'])->value('version');
+    [$checkout] = ($this->finalQuote)($body);
+    ($this->confirm)($checkout, 'long-deadline-qris-order')->assertCreated();
+    $this->invoice = DB::table('invoices')->orderByDesc('id')->firstOrFail();
+
     config(['services.komerce.payment_key' => 'fake-payment-key']);
     $created = komerceFixture('documented-create-qris.json');
     $providerExpiry = now()->addMinutes(4)->toISOString();
@@ -179,9 +189,12 @@ it('limits QRIS local expiry and exposes provider expiry when the invoice deadli
 
     [$number] = createKomerceIntent($this, 'qris');
     $detail = $this->getJson('/api/v1/payments/'.$number)->assertOk()->json('data');
-    expect(Carbon::parse($detail['expires_at'])->timestamp)->toBe(Carbon::parse($providerExpiry)->timestamp)
+    expect(DB::table('payments')->where('number', $number)->value('channel'))->toBe('QRIS')
+        ->and(Carbon::parse($detail['expires_at'])->timestamp)->toBe(Carbon::parse($providerExpiry)->timestamp)
+        ->and(Carbon::parse($detail['expires_at'])->timestamp)->toBeLessThanOrEqual(now()->addMinutes(5)->timestamp)
         ->and(Carbon::parse($detail['provider_expires_at'])->timestamp)->toBe(Carbon::parse($providerExpiry)->timestamp)
-        ->and(Carbon::parse($this->invoice->due_at)->timestamp)->toBeGreaterThan(Carbon::parse($providerExpiry)->timestamp);
+        ->and(Carbon::parse($this->invoice->due_at)->timestamp)
+        ->toBeGreaterThan(now()->addHours(2)->timestamp);
 });
 
 it('filters gateway methods at the provider minimum and maximum amounts', function () {

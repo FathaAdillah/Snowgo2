@@ -55,7 +55,7 @@ async function saved() {
         </div>
         <p>Invoice: {{ p.invoice_numbers.join(', ') }} · Batas: {{ inventoryTime(p.expires_at) }}</p>
         <p v-if="p.provider !== 'MANUAL'">
-          Provider: {{ p.provider }} · Kanal: {{ p.channel || 'QRIS' }} · Referensi: {{ p.external_ref || 'Belum tersedia' }}
+          Provider: {{ p.provider }} · Kanal: {{ p.channel?.toUpperCase() || 'QRIS' }} · Referensi: {{ p.external_ref || 'Belum tersedia' }}
         </p>
         <p v-if="p.claim_until">
           Klaim sampai {{ inventoryTime(p.claim_until) }}

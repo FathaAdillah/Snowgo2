@@ -100,7 +100,7 @@ final class PaymentController
                 ->select('i.number', 'i.total_amount', 'i.order_id')->get();
             abort_unless($rows->count() === count($data['invoice_numbers']), 404);
             $amount = $rows->sum('total_amount');
-            $channel = $data['payment_type'] === 'va' ? $data['channel_code'] : '';
+            $channel = $data['payment_type'] === 'va' ? $data['channel_code'] : 'QRIS';
             try {
                 $available = $gateway->methods($amount);
             } catch (KomerceFailure $exception) {
