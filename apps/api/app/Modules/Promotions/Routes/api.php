@@ -2,6 +2,7 @@
 
 use App\Modules\Identity\Http\Middleware\EnsureIdentity;
 use App\Modules\Identity\Http\Middleware\StaffOrigin;
+use App\Modules\Promotions\Http\CouponEditorController;
 use App\Modules\Promotions\Http\PromotionDirectoryController;
 use App\Modules\Promotions\Http\PromotionEditorController;
 use Illuminate\Support\Facades\Route;
@@ -15,4 +16,8 @@ Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdenti
     });
     Route::get('coupons', [PromotionDirectoryController::class, 'couponList'])->middleware('can:promotions.coupon.view')->name('coupons.index');
     Route::get('coupons/{id}', [PromotionDirectoryController::class, 'coupon'])->whereNumber('id')->middleware('can:promotions.coupon.view')->name('coupons.show');
+    Route::middleware(['can:promotions.coupon.view', 'can:promotions.coupon.manage'])->group(function () {
+        Route::post('coupons', [CouponEditorController::class, 'create'])->middleware('can:promotions.coupon.create')->name('coupons.create');
+        Route::patch('coupons/{id}', [CouponEditorController::class, 'update'])->whereNumber('id')->middleware('can:promotions.coupon.update')->name('coupons.update');
+    });
 });

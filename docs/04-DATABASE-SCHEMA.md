@@ -1209,6 +1209,8 @@ Hold pemakaian Phase 2. Aktif menghitung HELD dan USED
 
 **Constraint dan indeks tambahan** · U(coupon_id,checkout_id); I(coupon_id,user_id,status); I(status,expires_at).
 
+Sumber diskon terkunci di `order_items.promotion_id` dan `coupon_id`; FK pasangan mencegah kupon dari promo lain. FK dan snapshot nominal tetap utuh setelah promo diarsipkan. Rekonsiliasi memproses hanya grup dengan baris berkupon dan mencocokkan total potongan tersebut ke nilai hold. Semua invoice awal eligible (termasuk revisinya) lunas → `USED`. Semua order eligible batal/kedaluwarsa, seluruh invoice telah `VOID` dan tidak ada alokasi pembayaran yang pernah diterapkan → `RELEASED`. Hasil campuran (sebagian lunas, sebagian batal) tetap `HELD` sampai kebijakan Finance ditetapkan; kedaluwarsa waktu saja tidak melepas kuota selama transfer masih bisa dipulihkan.
+
 ### DB-CNT-001 — content_entries
 
 Halaman, FAQ, banner. Perubahan konten terbit diaudit; render whitelist

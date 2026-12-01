@@ -14,6 +14,7 @@ use App\Modules\Payments\PaymentFlow;
 use App\Modules\Payments\Settlement;
 use App\Modules\Preorders\AllocationLifecycle;
 use App\Modules\Preorders\CampaignWindow;
+use App\Modules\Promotions\CheckoutCoupon;
 use App\Modules\RequestOrders\QuotationLifecycle;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
@@ -96,6 +97,10 @@ Schedule::command('inventory:expire-holds')->everyMinute();
 Schedule::call(fn () => PaymentFlow::expireDue())->name('payments:expire')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => app(OrderExpiry::class)->expireRequestOrders())->name('orders:expire-request-orders')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => Settlement::closeWindows())->name('payments:close-windows')->hourly()->withoutOverlapping();
+Artisan::command('coupons:reconcile', function () {
+    $this->info('Coupon holds settled: '.CheckoutCoupon::reconcile());
+})->purpose('Settle held quota from verified initial invoices and terminal orders');
+Schedule::command('coupons:reconcile')->everyMinute()->withoutOverlapping();
 Artisan::command('preorders:advance-windows', function (CampaignWindow $window) {
     $this->info('Campaign windows advanced: '.$window->advanceDue());
 });

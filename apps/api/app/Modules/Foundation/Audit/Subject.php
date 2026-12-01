@@ -30,6 +30,7 @@ enum Subject: string
     case Warehouse = 'warehouse';
     case Product = 'product';
     case Promotion = 'promotion';
+    case Coupon = 'coupon';
     case ContentEntry = 'content_entry';
     case Variant = 'variant';
     case Category = 'category';
@@ -46,4 +47,5 @@ enum Subject: string
     case Reason = 'reason_code';
     case Unit = 'unit';
     case TaxClass = 'tax_class';
+    case CouponUsage = 'coupon_usage';
 }

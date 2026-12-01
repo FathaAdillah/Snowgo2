@@ -203,6 +203,7 @@ Dijalankan otomatis tiap menit. Panggil manual bila scheduler sempat mati.
 | `preorders:advance-windows` | Buka/tutup jendela kampanye preorder sesuai jadwal. |
 | `preorders:expire-holds` | Kedaluwarsakan pesanan preorder yang belum dibayar. |
 | `quotations:expire` | Kedaluwarsakan penawaran Request Order. |
+| `coupons:reconcile` | Rekonsiliasi hold kupon dari baris order yang benar-benar mendapat diskon. Aman diulang setelah scheduler pulih; bukan penghapusan semua hold yang melewati TTL. |
 | `orders:reconcile-expired-stock` | Satu kali sesudah upgrade lama: tutup checkout yang stoknya kedaluwarsa sebelum lifecycle order ada. |
 
 ## Sinkronisasi data master
