@@ -83,6 +83,11 @@ function select(row: Package) {
 function ask(path: string, body: Record<string, unknown>, label: string) {
   action.value = { url: `${inventoryApi}/${path}`, body, method: 'POST', label }
 }
+function retryUncertainOrder() {
+  if (selected.value && window.confirm('Sudah memeriksa dashboard Komerce dan memastikan order belum dibuat?')) {
+    ask(`shipments/${selected.value.number}/komerce-orders`, { acknowledge_uncertain: true }, `Coba ulang order ${selected.value.number}`)
+  }
+}
 async function showQuote(row: Package) {
   try {
     const result = await $fetch<{ data: { id: string, amount: number }[] }>(`${inventoryApi}/shipping-quotes`, { method: 'POST', body: { order_number: row.order_number, shipment_number: row.number }, headers: { 'X-XSRF-TOKEN': await csrf(), 'Idempotency-Key': crypto.randomUUID() } })
@@ -270,11 +275,26 @@ async function saved() {
         v-if="selected.status === 'PENDING'"
         class="space-y-3"
       >
-        <StatusBadge v-if="komerceMode" :value="selected.provider_order_state" />
+        <UBadge
+          v-if="selected.provider_order_state === 'UNCERTAIN'"
+          color="warning"
+          variant="soft"
+        >
+          Status order Komerce belum pasti
+        </UBadge>
+        <StatusBadge
+          v-else-if="komerceMode"
+          :value="selected.provider_order_state"
+        />
         <UButton
           v-if="komerceMode && selected.provider === 'KOMERCE' && can('shipping.awb.create') && ['NONE', 'FAILED'].includes(selected.provider_order_state)"
           label="Buat AWB Komerce"
           @click="ask(`shipments/${selected.number}/komerce-orders`, {}, `Buat AWB ${selected.number}`)"
+        />
+        <UButton
+          v-if="komerceMode && selected.provider === 'KOMERCE' && selected.provider_order_state === 'UNCERTAIN' && can('shipping.awb.create')"
+          label="Coba ulang setelah pemeriksaan"
+          @click="retryUncertainOrder"
         />
         <UButton
           v-if="komerceMode && selected.provider_order_no && can('shipping.label.print')"
