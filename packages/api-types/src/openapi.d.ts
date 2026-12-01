@@ -9705,6 +9705,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;
@@ -16377,6 +16378,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;
@@ -16453,6 +16455,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;
@@ -16509,6 +16512,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;
@@ -16573,6 +16577,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;
@@ -16648,6 +16653,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;
@@ -16740,6 +16746,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;
@@ -24899,6 +24906,7 @@ export interface operations {
                             order_number: string;
                             packing_status: string;
                             provider: string;
+                            provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
                             service_code: string;

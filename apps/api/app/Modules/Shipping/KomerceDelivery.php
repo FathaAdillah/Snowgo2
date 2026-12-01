@@ -46,6 +46,22 @@ final class KomerceDelivery
         });
     }
 
+    public function saveAwbIssued(int $shipment, string $awb): void
+    {
+        DB::transaction(function () use ($shipment, $awb) {
+            $row = DB::table('shipments')->where('id', $shipment)->lockForUpdate()->firstOrFail();
+            if ($row->provider !== 'KOMERCE' || $row->status !== 'PENDING'
+                || ! in_array($row->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
+                || ($row->provider_awb !== null && $row->provider_awb !== $awb)) {
+                throw Packages::invalid();
+            }
+            DB::table('shipments')->where('id', $shipment)->update([
+                'provider_awb' => $awb,
+                'provider_order_state' => 'AWB_ISSUED',
+            ]);
+        });
+    }
+
     public function markFailed(int $shipment, int $actor): void
     {
         DB::transaction(function () use ($shipment, $actor) {
