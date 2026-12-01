@@ -49,7 +49,7 @@ test('region mapping remains available to authorized staff in any shipping mode'
 
   assert.match(table.html, /Petakan/)
   assert.ok(table.buttons.Petakan)
-  assert.deepEqual(table.requests.map(request => request.url), [`${inventory.inventoryApi}/${source.endpoint}`])
+  assert.deepEqual(table.requests.map(request => request.url()), [`${inventory.inventoryApi}/${source.endpoint}`])
 })
 
 test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
