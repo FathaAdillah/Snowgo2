@@ -655,7 +655,7 @@ it('returns a conflict when a gateway reconciliation is applied after seven days
         ->whereNull('applied_at')->count())->toBe(1);
 });
 
-it('reconciles a Komerce payment reported paid after customer cancellation', function () {
+it('keeps a cancelled Komerce invoice payable through order expiry and recovers a late payment', function () {
     config([
         'services.komerce.payment_key' => 'fake-payment-key',
         'services.komerce.callback_key' => 'fake-callback-key',
@@ -672,6 +672,11 @@ it('reconciles a Komerce payment reported paid after customer cancellation', fun
     ]);
     [$number, $reference] = createKomerceIntent($this);
     ($this->write)("payments/$number/cancellations")->assertOk();
+    DB::table('stock_expiry_work')->where('order_id', $this->invoice->order_id)->update(['due_at' => now()->subMinute()]);
+    expect(app(StockExpiry::class)->run(app(StockReservations::class)))->toBe(1);
+    $this->assertDatabaseHas('orders', ['id' => $this->invoice->order_id, 'status' => 'EXPIRED']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
+
     $body = json_encode(['data' => ['payment_id' => $reference, 'status' => 'PAID']], JSON_THROW_ON_ERROR);
     $headers = [
         'CONTENT_TYPE' => 'application/json',
@@ -683,10 +688,40 @@ it('reconciles a Komerce payment reported paid after customer cancellation', fun
     $this->call('POST', '/api/v1/webhooks/komerce/payments', [], [], [], $headers, $duplicateBody)->assertOk();
 
     $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'CANCELLED']);
-    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
     $this->assertDatabaseCount('payment_reconciliations', 1);
     $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
+
+    $reconciliation = (int) DB::table('payment_reconciliations')->value('id');
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payment-reconciliations/$reconciliation/reviews", [
+        'decision' => 'APPROVE',
+        'note' => 'Provider receipt verified',
+    ], ['Idempotency-Key' => 'approve-cancelled-komerce-recovery'])->assertOk();
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->postJson("/api/v1/admin/payment-reconciliations/$reconciliation/decisions", [
+        'decision' => 'APPLY',
+        'note' => 'Recover paid receipt',
+    ], ['Idempotency-Key' => 'apply-cancelled-komerce-recovery'])->assertOk();
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'PAID']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'PAID']);
+    expect(DB::table('outbox_events')->where('event_type', 'InvoicePaid')->count())->toBe(1);
+    expect(DB::table('payment_allocations')->where('payment_id', DB::table('payments')->where('number', $number)->value('id'))
+        ->whereNotNull('applied_at')->count())->toBe(1);
     Http::assertSentCount(3);
+});
+
+it('does not preserve Komerce cancellations without a provider reference during order expiry', function () {
+    $number = DB::transaction(fn () => PaymentFlow::reserveGateway($this->buyer->id, [$this->invoice->number], 'BCA', 'va'));
+    PaymentFlow::gatewayFailed($number);
+    $this->assertDatabaseHas('payments', ['number' => $number, 'provider' => 'KOMERCE', 'status' => 'CANCELLED', 'external_ref' => null]);
+
+    DB::table('stock_expiry_work')->where('order_id', $this->invoice->order_id)->update(['due_at' => now()->subMinute()]);
+    expect(app(StockExpiry::class)->run(app(StockReservations::class)))->toBe(1);
+    $this->assertDatabaseHas('orders', ['id' => $this->invoice->order_id, 'status' => 'EXPIRED']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'VOID']);
 });
 
 it('cancels failed gateway statuses, leaves invoices payable and rejects staff decisions', function () {

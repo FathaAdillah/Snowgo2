@@ -17,7 +17,10 @@ final class Settlement
     public static function awaitingRecovery(int $order): bool
     {
         return DB::table('invoices as i')->join('payment_allocations as a', 'a.invoice_id', '=', 'i.id')->join('payments as p', 'p.id', '=', 'a.payment_id')
-            ->where(['i.order_id' => $order, 'i.status' => 'ISSUED'])->whereIn('p.status', [...PaymentFlow::LIVE, 'EXPIRED'])->whereRaw("p.expires_at + interval '7 days' > clock_timestamp()")->exists();
+            ->where(['i.order_id' => $order, 'i.status' => 'ISSUED'])
+            ->where(fn ($query) => $query->whereIn('p.status', [...PaymentFlow::LIVE, 'EXPIRED'])
+                ->orWhere(fn ($cancelled) => $cancelled->where(['p.status' => 'CANCELLED', 'p.provider' => 'KOMERCE'])->whereNotNull('p.external_ref')))
+            ->whereRaw("p.expires_at + interval '7 days' > clock_timestamp()")->exists();
     }
 
     public static function closeWindows(): void
