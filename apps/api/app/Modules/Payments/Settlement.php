@@ -67,7 +67,13 @@ final class Settlement
         if (! $gateway) {
             $reference = mb_strtoupper(trim($reference));
         }
-        if (! $reference || $amount !== $p->amount || ($gateway && ($p->provider !== 'KOMERCE' || $p->external_ref !== $reference || $p->status !== 'UNPAID'))) {
+        $gatewayRecovery = $gateway && $recovery !== null;
+        if (! $reference || $amount !== $p->amount || ($gateway && ($p->provider !== 'KOMERCE' || $p->external_ref !== $reference
+            || ($gatewayRecovery
+                ? ($recovery->payment_id !== $p->id || $recovery->provider !== 'KOMERCE' || $recovery->provider_ref !== $reference
+                    || $recovery->amount !== $amount || $recovery->status !== 'APPROVED' || $recovery->reviewed_by === $actor
+                    || ! in_array($p->status, ['EXPIRED', 'CANCELLED'], true))
+                : $p->status !== 'UNPAID')))) {
             throw self::conflict();
         }
         if ($gateway) {
@@ -77,8 +83,8 @@ final class Settlement
             if (! DB::table('payment_proofs as pf')->join('stored_files as f', 'f.id', '=', 'pf.file_id')->where(['pf.payment_id' => $p->id, 'f.owner_type' => 'payment', 'f.owner_id' => $p->id, 'f.collection' => 'payment_proof', 'f.status' => 'READY', 'f.visibility' => 'PRIVATE'])->exists()) {
                 throw PaymentFlow::invalid();
             }
-        } elseif ($recovery->payment_id !== $p->id || $recovery->status !== 'APPROVED' || $recovery->reviewed_by === $actor || $p->status !== 'EXPIRED'
-            || DB::scalar("SELECT ?::timestamptz + interval '7 days' <= clock_timestamp()", [$p->expires_at])) {
+        } elseif (! $gateway && ($recovery->payment_id !== $p->id || $recovery->status !== 'APPROVED' || $recovery->reviewed_by === $actor || $p->status !== 'EXPIRED'
+            || DB::scalar("SELECT ?::timestamptz + interval '7 days' <= clock_timestamp()", [$p->expires_at]))) {
             throw self::conflict();
         }
         $rows = DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')->where('a.payment_id', $p->id)

@@ -39,7 +39,8 @@ final class Reconciliations
 
     public static function openGateway(object $payment, string $reference, int $amount): void
     {
-        if ($amount < 1 || self::reason('AMOUNT_MISMATCH') < 1) {
+        if ($amount < 1 || self::reason('AMOUNT_MISMATCH') < 1
+            || DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $reference])->exists()) {
             return;
         }
         $orderId = DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')
@@ -83,7 +84,7 @@ final class Reconciliations
                     if ($r->amount !== $payment->amount) {
                         throw Settlement::conflict();
                     }
-                    Settlement::captureGateway($payment->number, $r->provider_ref, $r->amount);
+                    Settlement::capture($payment->number, $actor, $r->provider_ref, $r->amount, $r, gateway: true);
                 } else {
                     Settlement::capture(DB::table('payments')->where('id', $r->payment_id)->value('number'), $actor, $r->bank_tx_ref, $r->amount, $r);
                 }

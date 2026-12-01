@@ -166,6 +166,24 @@ it('creates BCA VA and QRIS through gateway mode and returns encrypted instructi
     Http::assertSentCount(3);
 });
 
+it('limits QRIS local expiry and exposes provider expiry when the invoice deadline is later', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    $created = komerceFixture('documented-create-qris.json');
+    $providerExpiry = now()->addMinutes(4)->toISOString();
+    $created['data']['expires_at'] = $providerExpiry;
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response($created),
+    ]);
+
+    [$number] = createKomerceIntent($this, 'qris');
+    $detail = $this->getJson('/api/v1/payments/'.$number)->assertOk()->json('data');
+    expect(Carbon::parse($detail['expires_at'])->timestamp)->toBe(Carbon::parse($providerExpiry)->timestamp)
+        ->and(Carbon::parse($detail['provider_expires_at'])->timestamp)->toBe(Carbon::parse($providerExpiry)->timestamp)
+        ->and(Carbon::parse($this->invoice->due_at)->timestamp)->toBeGreaterThan(Carbon::parse($providerExpiry)->timestamp);
+});
+
 it('filters gateway methods at the provider minimum and maximum amounts', function () {
     config(['services.komerce.payment_key' => 'fake-payment-key']);
     DB::table('provider_modes')->updateOrInsert(['key' => 'payment'], ['value' => 'rajaongkir', 'revision' => 1]);
@@ -383,6 +401,67 @@ it('reconciles a Komerce payment reported paid after local expiry without captur
     $this->assertDatabaseCount('payment_reconciliations', 1);
     $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
     Http::assertSentCount(4);
+});
+
+it('applies an approved late-paid Komerce reconciliation exactly once', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+        '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    DB::table('payments')->where('number', $number)->update(['expires_at' => now()->subMinute()]);
+    expect(PaymentFlow::expireDue())->toBe(1);
+    app(KomercePaymentLifecycle::class)->confirm($reference);
+    $id = (int) DB::table('payment_reconciliations')->value('id');
+    $case = "admin/payment-reconciliations/$id";
+
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    ($this->write)("$case/reviews", ['decision' => 'APPROVE', 'note' => 'Provider receipt verified'])->assertOk();
+
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $apply = ['decision' => 'APPLY', 'note' => 'Recover late payment'];
+    ($this->write)("$case/decisions", $apply, 'apply-late-komerce')->assertOk()->assertJsonPath('data.status', 'APPLIED');
+    ($this->write)("$case/decisions", $apply, 'apply-late-komerce')->assertOk();
+
+    $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'PAID']);
+    $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'PAID']);
+    $this->assertDatabaseHas('orders', ['status' => 'CONFIRMED', 'payment_status' => 'PAID']);
+    expect(DB::table('outbox_events')->where('event_type', 'InvoicePaid')->count())->toBe(1)
+        ->and(DB::table('payment_allocations')->whereNotNull('applied_at')->count())->toBe(1);
+});
+
+it('does not reopen a rejected late Komerce reconciliation during polling', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    DB::table('reason_codes')->updateOrInsert(
+        ['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'],
+        ['label' => 'Nominal tidak sesuai', 'active' => true],
+    );
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+        '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
+    ]);
+    [$number, $reference] = createKomerceIntent($this);
+    DB::table('payments')->where('number', $number)->update(['expires_at' => now()->subMinute()]);
+    expect(PaymentFlow::expireDue())->toBe(1);
+    $lifecycle = app(KomercePaymentLifecycle::class);
+    $lifecycle->confirm($reference);
+    DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $reference])->update(['status' => 'REJECTED']);
+
+    $lifecycle->poll();
+
+    $this->assertDatabaseCount('payment_reconciliations', 1);
+    Http::assertSentCount(3);
 });
 
 it('reconciles a Komerce payment reported paid after customer cancellation', function () {
