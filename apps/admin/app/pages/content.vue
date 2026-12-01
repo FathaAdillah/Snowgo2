@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
+import { statusMeta } from '~/utils/status'
 
 definePageMeta({ permission: 'content.entry.view' })
 type Page = paths['/admin/content']['get']['responses'][200]['content']['application/json']
@@ -98,9 +99,9 @@ function save() {
         />
       </UFormField>
       <UFormField label="Jenis">
-        <USelect
+        <StatusSelect
           v-model="edit.type"
-          :items="['PAGE', 'FAQ', 'BANNER', 'FEATURED']"
+          :items="['PAGE', 'FAQ', 'BANNER', 'FEATURED'].map(value => ({ value, label: statusMeta(value).label }))"
         />
       </UFormField>
       <UFormField label="Isi">
@@ -111,7 +112,10 @@ function save() {
         />
       </UFormField>
       <UFormField label="ID gambar katalog terbit">
-        <UInput :model-value="edit.media_id ?? undefined" @update:model-value="edit.media_id = String($event)" />
+        <UInput
+          :model-value="edit.media_id ?? undefined"
+          @update:model-value="edit.media_id = String($event)"
+        />
       </UFormField>
       <UFormField label="Urutan">
         <UInput
@@ -121,16 +125,19 @@ function save() {
         />
       </UFormField>
       <UFormField label="Status">
-        <USelect
+        <StatusSelect
           v-model="edit.status"
-          :items="['DRAFT', ...(can('content.entry.publish') ? ['PUBLISHED'] : []), ...(can('content.entry.archive') ? ['ARCHIVED'] : [])]"
+          :items="['DRAFT', ...(can('content.entry.publish') ? ['PUBLISHED'] : []), ...(can('content.entry.archive') ? ['ARCHIVED'] : [])].map(value => ({ value, label: statusMeta(value).label }))"
         />
       </UFormField>
       <UFormField
         v-if="edit.status === 'PUBLISHED'"
         label="Waktu terbit (ISO 8601 beserta zona waktu, kosong untuk sekarang)"
       >
-        <UInput :model-value="edit.publish_at ?? undefined" @update:model-value="edit.publish_at = String($event)" />
+        <UInput
+          :model-value="edit.publish_at ?? undefined"
+          @update:model-value="edit.publish_at = String($event)"
+        />
       </UFormField>
       <div class="flex gap-2">
         <UButton

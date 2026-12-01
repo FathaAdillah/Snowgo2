@@ -16,7 +16,7 @@ const { params, changePage } = useInventoryPaging(() => ({
 const { data, status, refresh } = useFetch<RequestQueue>(caseApi, { ...inventoryFetch, query: params })
 const rows = computed(() => (data.value?.data ?? []).map(r => ({ ...r, id: r.number })))
 const columns: TableColumn<RequestCase & { id: string }>[] = [
-  { accessorKey: 'number', header: 'Nomor' }, { accessorKey: 'title', header: 'Judul' }, { id: 'status', header: 'Status' },
+  { accessorKey: 'number', header: 'Nomor' }, { accessorKey: 'title', header: 'Judul' }, { accessorKey: 'status', header: 'Status' },
   { accessorKey: 'created_at', header: 'Diajukan', cell: ({ row }) => inventoryTime(row.original.created_at) },
   { accessorKey: 'target_date', header: 'Target' }, { id: 'actions', header: 'Aksi' }
 ]
@@ -50,8 +50,11 @@ const columns: TableColumn<RequestCase & { id: string }>[] = [
             placeholder="Nomor lengkap"
           />
         </UFormField>
-        <UFormField label="Status">
-          <USelect
+        <UFormField
+          label="Status"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="state"
             :items="[{ label: 'Semua status', value: 'all' }, ...Object.entries(caseStatuses).map(([value, label]) => ({ value, label }))]"
           />
@@ -72,9 +75,7 @@ const columns: TableColumn<RequestCase & { id: string }>[] = [
         </UFormField>
       </template>
       <template #status="{ item }">
-        <UBadge variant="subtle">
-          {{ caseStatuses[item.status] }}
-        </UBadge>
+        <StatusBadge :value="item.status" />
       </template>
       <template #actions="{ item }">
         <AdminRowAction

@@ -5,6 +5,12 @@ export interface NavChild {
   label: string
   icon: string
   to?: string
+  mode?: { area: 'payment' | 'shipping', hideWhen: string }
+}
+
+export interface ProviderModeValues {
+  payment: string
+  shipping: string
 }
 
 export interface NavLink {
@@ -32,6 +38,18 @@ export function hasPageAccess(permission: unknown, can: (grant: string) => boole
   return Array.isArray(permission) && permission.every(p => typeof p === 'string') && permission.some(can)
 }
 
+export function filterNavigationByModes(entries: NavEntry[], modes?: ProviderModeValues | null): NavEntry[] {
+  return entries.reduce<NavEntry[]>((filtered, entry) => {
+    if (entry.type === 'link') {
+      filtered.push(entry)
+      return filtered
+    }
+    const children = entry.children.filter(child => !child.mode || !modes || modes[child.mode.area] !== child.mode.hideWhen)
+    if (children.length) filtered.push({ ...entry, children })
+    return filtered
+  }, [])
+}
+
 // Menu groups follow docs/07-ADMIN-MENU-MATRIX.md; entries without `to` are not built yet.
 export const adminNavigation: NavEntry[] = [
   { type: 'link', label: 'Dashboard', icon: 'i-lucide-layout-grid', to: '/', permission: 'reporting.dashboard.view' },
@@ -57,7 +75,7 @@ export const adminNavigation: NavEntry[] = [
       { label: 'Pembayaran', icon: 'i-lucide-credit-card', to: '/finance/payments', permission: 'payments.payment.view' },
       { label: 'Rekonsiliasi', icon: 'i-lucide-clipboard-check', to: '/finance/reconciliations', permission: 'payments.reconciliation.view' },
       { label: 'Refund', icon: 'i-lucide-hand-coins', to: '/finance/refunds', permission: 'refunds.refund.view' },
-      { label: 'Rekening Tujuan', icon: 'i-lucide-landmark', to: '/finance/banks', permission: 'payments.bank.view' },
+      { label: 'Rekening Tujuan', icon: 'i-lucide-landmark', to: '/finance/banks', permission: 'payments.bank.view', mode: { area: 'payment', hideWhen: 'rajaongkir' } },
       { label: 'Laporan Transaksi', icon: 'i-lucide-chart-column', to: '/finance/transactions', permission: 'reporting.transaction.view' }
     ]
   },
@@ -68,9 +86,9 @@ export const adminNavigation: NavEntry[] = [
     children: [
       { label: 'Paket & Dispatch', icon: 'i-lucide-package-check', to: '/shipping/packages', permission: 'shipping.shipment.view' },
       { label: 'Tracking', icon: 'i-lucide-map-pin', to: '/shipping/tracking', permission: 'shipping.shipment.view' },
-      { label: 'Kurir', icon: 'i-lucide-route', to: '/shipping/couriers', permission: 'shipping.courier.view' },
-      { label: 'Layanan Kurir', icon: 'i-lucide-route', to: '/shipping/courier-services', permission: 'shipping.service.view' },
-      { label: 'Tarif Kirim', icon: 'i-lucide-route', to: '/shipping/shipping-rates', permission: 'shipping.rate.view' }
+      { label: 'Kurir', icon: 'i-lucide-route', to: '/shipping/couriers', permission: 'shipping.courier.view', mode: { area: 'shipping', hideWhen: 'rajaongkir' } },
+      { label: 'Layanan Kurir', icon: 'i-lucide-route', to: '/shipping/courier-services', permission: 'shipping.service.view', mode: { area: 'shipping', hideWhen: 'rajaongkir' } },
+      { label: 'Tarif Kirim', icon: 'i-lucide-route', to: '/shipping/shipping-rates', permission: 'shipping.rate.view', mode: { area: 'shipping', hideWhen: 'rajaongkir' } }
     ]
   },
   {

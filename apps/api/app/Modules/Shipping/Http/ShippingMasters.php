@@ -2,6 +2,8 @@
 
 namespace App\Modules\Shipping\Http;
 
+use App\Modules\Administration\ProviderModes;
+use App\Modules\Administration\ShippingMode;
 use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
@@ -39,6 +41,9 @@ final class ShippingMasters
     private function save(Request $request, string $table, string $key, array $d, ?int $id = null): JsonResponse
     {
         return ShipmentController::write($request, $d, function () use ($request, $table, $key, $d, $id) {
+            if (app(ProviderModes::class)->shipping() !== ShippingMode::ApiCoId) {
+                throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Master pengiriman api.co.id tidak aktif pada mode pengiriman saat ini.');
+            }
             $prev = $id ? DB::table($table)->where('id', $id)->lockForUpdate()->first() ?? abort(404) : null;
             if (array_key_exists('active', $d) && ! (bool) $d['active']) {
                 abort_unless($request->user()->fresh()?->can('shipping.'.$key.'.archive'), 403);

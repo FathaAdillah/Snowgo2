@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
+import { statusMeta } from '~/utils/status'
 
 type Detail = paths['/admin/returns/{number}']['get']['responses'][200]['content']['application/json']
 definePageMeta({ permission: 'returns.return.view', key: route => route.fullPath })
@@ -50,7 +51,8 @@ const inspect = computed(() => can('returns.return.inspect'))
     </p>
     <template v-else>
       <UCard>
-        <p>{{ row.order_number }} · {{ row.shipment_number }} · {{ row.status }} · {{ row.reason_code }}</p>
+        <p>{{ row.order_number }} · {{ row.shipment_number }} · {{ row.reason_code }}</p>
+        <StatusBadge :value="row.status" />
         <p>{{ row.instructions }} {{ row.customer_tracking_number }}</p>
         <p
           v-for="l in row.items"
@@ -58,7 +60,10 @@ const inspect = computed(() => can('returns.return.inspect'))
         >
           {{ l.shipment_item_id }} · {{ l.qty }} diklaim · {{ l.accepted_qty }} diterima {{ l.disposition }}
         </p>
-        <p>{{ row.resolution }} {{ row.outcome_note }} {{ row.replacement_number }} {{ row.refund_number }}</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <StatusBadge :value="row.resolution" />
+          <span>{{ row.outcome_note }} {{ row.replacement_number }} {{ row.refund_number }}</span>
+        </div>
         <CaseEvidence
           owner="return"
           :number="number"
@@ -113,9 +118,9 @@ const inspect = computed(() => can('returns.return.inspect'))
         />
         <template v-if="inspect && ['RECEIVED', 'INSPECTING'].includes(row.status)">
           <UFormField label="Hasil inspeksi">
-            <USelect
+            <StatusSelect
               v-model="outcome"
-              :items="['ACCEPT', 'FAIL']"
+              :items="['ACCEPT', 'FAIL'].map(value => ({ value, label: statusMeta(value).label }))"
             />
           </UFormField>
           <UFormField label="Catatan inspeksi">
@@ -134,9 +139,9 @@ const inspect = computed(() => can('returns.return.inspect'))
               />
             </UFormField>
             <UFormField label="Kondisi">
-              <USelect
+              <StatusSelect
                 v-model="line.disposition"
-                :items="['RESTOCK', 'DAMAGE', 'NO_RECEIPT']"
+                :items="['RESTOCK', 'DAMAGE', 'NO_RECEIPT'].map(value => ({ value, label: statusMeta(value).label }))"
               />
             </UFormField>
           </div>
@@ -148,10 +153,10 @@ const inspect = computed(() => can('returns.return.inspect'))
         </template>
         <template v-if="review && can('returns.return.resolve') && ['ACCEPTED', 'INSPECTION_FAILED'].includes(row.status)">
           <UFormField label="Resolusi">
-            <USelect
+            <StatusSelect
               v-model="resolution"
               :disabled="!!row.resolution && !refundDeclined"
-              :items="row.status === 'INSPECTION_FAILED' ? ['REJECTED'] : refundDeclined ? ['REPLACEMENT', 'SHIP_MISSING_ITEM', 'REPAIR'] : ['REPLACEMENT', 'SHIP_MISSING_ITEM', 'REPAIR', 'REFUND']"
+              :items="(row.status === 'INSPECTION_FAILED' ? ['REJECTED'] : refundDeclined ? ['REPLACEMENT', 'SHIP_MISSING_ITEM', 'REPAIR'] : ['REPLACEMENT', 'SHIP_MISSING_ITEM', 'REPAIR', 'REFUND']).map(value => ({ value, label: statusMeta(value).label }))"
             />
           </UFormField>
           <UFormField label="Catatan hasil">

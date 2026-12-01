@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defaultRange, formatRupiah } from '~/composables/useDashboard'
 import { inventoryTime } from '~/composables/useInventory'
+import { statusMeta } from '~/utils/status'
 import type { paths } from '@snowego/api-types'
 
 definePageMeta({ permission: 'reporting.finance.view' })
@@ -10,8 +11,8 @@ const range = ref(defaultRange())
 const method = ref('all')
 const interval = ref('day')
 const methods = [
-  { value: 'all', label: 'Semua' }, { value: 'ready_stock', label: 'Siap Kirim' },
-  { value: 'preorder', label: 'Preorder' }, { value: 'request_order', label: 'Request Order' }
+  { value: 'all', label: 'Semua metode' },
+  ...(['ready_stock', 'preorder', 'request_order'] as const).map(value => ({ value, label: statusMeta(value).label }))
 ]
 const { data, status, refresh } = useFetch<Report>('/api/v1/admin/finance-dashboard', {
   ...inventoryFetch, query: computed(() => ({ ...range.value, interval: interval.value, method: method.value === 'all' ? undefined : method.value }))
@@ -39,8 +40,11 @@ const amounts = (row: Report['data']['trend'][number] | Report['data']['by_metho
       <UFormField label="Periode transaksi (WIB)">
         <DashboardDateRangePicker v-model="range" />
       </UFormField>
-      <UFormField label="Cara beli">
-        <USelect
+      <UFormField
+        label="Cara beli"
+        class="shrink-0"
+      >
+        <StatusSelect
           v-model="method"
           :items="methods"
         />
@@ -107,8 +111,12 @@ const amounts = (row: Report['data']['trend'][number] | Report['data']['by_metho
         </h2>
         <UTable
           :columns="[{ accessorKey: 'method', header: 'Cara beli' }, ...amountColumns]"
-          :data="report.by_method.map(row => ({ method: methods.find(m => m.value === row.method)?.label, ...amounts(row) }))"
-        />
+          :data="report.by_method.map(row => ({ ...row, ...amounts(row) }))"
+        >
+          <template #method-cell="{ row }">
+            <StatusBadge :value="row.original.method" />
+          </template>
+        </UTable>
       </UCard>
       <UCard>
         <h2 class="font-semibold">

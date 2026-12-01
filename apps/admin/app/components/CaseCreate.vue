@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { statusMeta } from '~/utils/status'
+
 const props = defineProps<{ mode: 'refund' | 'return' }>()
 const emit = defineEmits<{ saved: [], close: [] }>()
 const order = ref('')
@@ -47,9 +49,9 @@ function create() {
       </UFormField>
       <template v-else>
         <UFormField label="Jenis refund">
-          <USelect
+          <StatusSelect
             v-model="kind"
-            :items="['PARTIAL', 'FULL', 'ITEM']"
+            :items="['PARTIAL', 'FULL', 'ITEM'].map(value => ({ value, label: statusMeta(value).label }))"
           />
         </UFormField>
         <UFormField

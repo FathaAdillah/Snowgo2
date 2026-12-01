@@ -1349,6 +1349,38 @@ export interface paths {
         patch: operations["promotions.targets.update"];
         trace?: never;
     };
+    "/admin/provider-modes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin.provider-modes.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/provider-modes/{area}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["admin.provider-modes.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/reason-codes": {
         parameters: {
             query?: never;
@@ -3167,6 +3199,22 @@ export interface paths {
         patch: operations["customers.profile.update"];
         trace?: never;
     };
+    "/provider-modes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["provider-modes.public"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/refunds": {
         parameters: {
             query?: never;
@@ -4667,6 +4715,10 @@ export interface operations {
                             email: string;
                             id: number;
                             login_mfa_required: boolean;
+                            modes: {
+                                payment: string;
+                                shipping: string;
+                            };
                             permissions: string[];
                             roles: string[];
                             surface: string;
@@ -4712,6 +4764,10 @@ export interface operations {
                             email: string;
                             id: number;
                             login_mfa_required: boolean;
+                            modes: {
+                                payment: string;
+                                shipping: string;
+                            };
                             permissions: string[];
                             roles: string[];
                             surface: string;
@@ -12640,6 +12696,103 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "admin.provider-modes.index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            payment: {
+                                options: {
+                                    label: string;
+                                    ready: boolean;
+                                    reasons: string[];
+                                    value: string;
+                                }[];
+                                revision: number;
+                                value: string;
+                            };
+                            shipping: {
+                                options: {
+                                    label: string;
+                                    ready: boolean;
+                                    reasons: string[];
+                                    value: string;
+                                }[];
+                                revision: number;
+                                value: string;
+                            };
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+        };
+    };
+    "admin.provider-modes.update": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path: {
+                area: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    /** @enum {string} */
+                    value: "manual" | "rajaongkir" | "api_co_id";
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            revision: number;
+                            value: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
         };
     };
     "geography.reason-codes.index": {
@@ -22253,6 +22406,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22407,6 +22569,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             422: components["responses"]["ValidationException"];
         };
     };
@@ -22875,6 +23046,36 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "provider-modes.public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            payment: string;
+                            shipping: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
         };
     };
     "refunds.customer.index": {

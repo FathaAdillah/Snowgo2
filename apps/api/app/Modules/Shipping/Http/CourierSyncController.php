@@ -2,9 +2,12 @@
 
 namespace App\Modules\Shipping\Http;
 
+use App\Modules\Administration\ProviderModes;
+use App\Modules\Administration\ShippingMode;
 use App\Modules\Foundation\Idempotency\IdempotentMutation;
 use App\Modules\Shipping\CourierMasterSync;
 use App\Support\Http\ApiInput;
+use App\Support\Http\ApiProblem;
 use App\Support\Http\ApiResponse;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response;
@@ -27,6 +30,9 @@ final class CourierSyncController
                 && ($d['group'] === 'couriers'
                     ? $u->can('shipping.courier.manage') && $u->can('shipping.courier.create') && $u->can('shipping.courier.update')
                     : $u->can('geography.region.import')), 403);
+            if ($d['group'] === 'couriers' && app(ProviderModes::class)->shipping() !== ShippingMode::ApiCoId) {
+                throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Master kurir api.co.id tidak aktif pada mode pengiriman saat ini.');
+            }
 
             return 'user:'.$u->id;
         };

@@ -1,11 +1,14 @@
 <?php
 
 use App\Modules\Administration\Http\Controllers\OperationalController;
+use App\Modules\Administration\Http\Controllers\ProviderModesController;
 use App\Modules\Administration\Http\Controllers\RoleController;
 use App\Modules\Administration\Http\Controllers\StaffAccountController;
 use App\Modules\Identity\Http\Middleware\EnsureIdentity;
 use App\Modules\Identity\Http\Middleware\StaffOrigin;
 use Illuminate\Support\Facades\Route;
+
+Route::get('provider-modes', [ProviderModesController::class, 'publicModes'])->name('provider-modes.public');
 
 Route::prefix('admin/staff')->name('admin.staff.')->middleware([StaffOrigin::class, 'auth:web', EnsureIdentity::class.':staff'])->group(function () {
     Route::get('/', [StaffAccountController::class, 'index'])->middleware('can:admin.staff.view')->name('index');
@@ -29,4 +32,6 @@ Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdenti
     Route::get('settings', [OperationalController::class, 'settings'])->middleware('can:admin.setting.view')->name('admin.settings.index');
     Route::get('settings/{key}', [OperationalController::class, 'show'])->middleware('can:admin.setting.view')->name('admin.settings.show');
     Route::put('settings/{key}', [OperationalController::class, 'update'])->middleware(['can:admin.setting.view', 'can:admin.setting.manage'])->name('admin.settings.update');
+    Route::get('provider-modes', [ProviderModesController::class, 'index'])->middleware('can:admin.setting.view')->name('admin.provider-modes.index');
+    Route::put('provider-modes/{area}', [ProviderModesController::class, 'update'])->middleware(['can:admin.setting.view', 'can:admin.setting.manage'])->name('admin.provider-modes.update');
 });

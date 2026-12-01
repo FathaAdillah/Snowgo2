@@ -57,6 +57,8 @@ const columns = computed<TableColumn<Levels['data'][number]>[]>(() => [
         <USelect
           v-model="low"
           aria-label="Filter saldo"
+          class="min-w-44 w-auto shrink-0"
+          :ui="{ content: 'min-w-fit' }"
           :items="[{ label: 'Semua saldo', value: 'all' }, { label: 'Stok rendah', value: '1' }, { label: 'Di atas minimum', value: '0' }]"
         />
       </template>

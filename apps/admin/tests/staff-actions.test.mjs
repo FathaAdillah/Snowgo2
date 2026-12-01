@@ -1,22 +1,36 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { createServer } from 'vite'
 import { computed, createSSRApp, effectScope, h, nextTick, ref, watch } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
-const server = await createServer({ configFile: false, plugins: [vue()], server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+const server = await createServer({ configFile: false, plugins: [vue()], resolve: { alias: { '~': fileURLToPath(new URL('../app', import.meta.url)) } }, server: { middlewareMode: true, hmr: false }, appType: 'custom' })
 after(() => server.close())
 const { default: page } = await server.ssrLoadModule('/app/pages/staff.vue')
 const { default: roleCards } = await server.ssrLoadModule('/app/pages/roles/index.vue')
 const { default: rowAction } = await server.ssrLoadModule('/app/components/AdminRowAction.vue')
+const { default: statusBadge } = await server.ssrLoadModule('/app/components/StatusBadge.vue')
+const { default: statusSelect } = await server.ssrLoadModule('/app/components/StatusSelect.vue')
 const { useStaffFilters } = await server.ssrLoadModule('/app/composables/useStaffFilters.ts')
+const { adminNavigation, filterNavigationByModes } = await server.ssrLoadModule('/app/composables/useAdminNavigation.ts')
 const openRole = { id: 2, name: 'packing', display_name: 'Packing', description: '', members: 0, system: false, editable: true, deletable: true, permissions: ['foundation.file.view'] }
 const staff = { id: 2, email: 'staff@example.test', roles: ['admin'], active: true, manageable: true }
 const grants = new Set()
 Object.assign(globalThis, {
   computed, ref, watch, useStaffFilters, definePageMeta() {}, useHead() {}, useToast: () => ({}),
   useAdminAuth: () => ({ can: permission => grants.has(permission), user: ref({ id: 1 }) })
+})
+test('provider modes hide only the corresponding navigation entries', () => {
+  const hidden = filterNavigationByModes(adminNavigation, { payment: 'rajaongkir', shipping: 'rajaongkir' })
+    .flatMap(entry => entry.type === 'group' ? entry.children : [])
+    .map(entry => entry.label)
+  for (const label of ['Rekening Tujuan', 'Kurir', 'Layanan Kurir', 'Tarif Kirim']) assert.ok(!hidden.includes(label))
+  const visible = filterNavigationByModes(adminNavigation, { payment: 'manual', shipping: 'api_co_id' })
+    .flatMap(entry => entry.type === 'group' ? entry.children : [])
+    .map(entry => entry.label)
+  for (const label of ['Rekening Tujuan', 'Kurir', 'Layanan Kurir', 'Tarif Kirim']) assert.ok(visible.includes(label))
 })
 async function render(permissions, component = page, requests = [], buttons = {}, fixture = {}) {
   grants.clear()
@@ -33,9 +47,16 @@ async function render(permissions, component = page, requests = [], buttons = {}
   }
   const app = createSSRApp(component)
   app.component('AdminRowAction', rowAction)
+  app.component('StatusBadge', statusBadge)
+  app.component('StatusSelect', statusSelect)
   app.component('UTooltip', (_, { slots }) => slots.default())
   for (const name of ['UCard', 'UBadge', 'UFormField', 'UInput', 'UAlert', 'USelect']) {
-    app.component(name, { setup: (_, { attrs, slots }) => () => h('div', {}, [attrs.label, slots.header?.(), slots.default?.(), slots.footer?.()]) })
+    app.component(name, { setup: (_, { attrs, slots }) => () => {
+      const items = Array.isArray(attrs.items) ? attrs.items : []
+      const modelValue = attrs.modelValue ?? attrs['model-value']
+      const item = items.find(option => option.value === modelValue)
+      return h('div', {}, [attrs.label, slots.header?.(), slots.default?.({ item }), slots.footer?.()])
+    } })
   }
   app.component('ConfirmAdminAction', (_, { attrs }) => {
     fixture.confirm = attrs.action

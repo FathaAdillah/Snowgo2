@@ -2,6 +2,13 @@
 
 return [
     'api_co_id' => ['key' => env('API_CO_ID_KEY')],
+    'komerce' => [
+        'env' => env('KOMERCE_ENV', 'sandbox'),
+        'payment_key' => env('KOMERCE_PAYMENT_KEY'),
+        'callback_key' => env('KOMERCE_CALLBACK_KEY'),
+        'delivery_key' => env('KOMERCE_DELIVERY_KEY'),
+    ],
+    'rajaongkir' => ['cost_key' => env('RAJAONGKIR_COST_KEY')],
 
     /*
     |--------------------------------------------------------------------------

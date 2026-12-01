@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
+import { statusMeta } from '~/utils/status'
 
 type Page = paths['/admin/refunds']['get']['responses'][200]['content']['application/json']
 definePageMeta({ permission: 'refunds.refund.view' })
 const { can } = useAdminAuth()
 const creating = ref(false)
-const statuses = [{ label: 'Semua status', value: 'all' }, ...['REQUESTED', 'UNDER_REVIEW', 'APPROVED', 'PROCESSING', 'FAILED', 'COMPLETED', 'CANCELLED', 'REJECTED'].map(value => ({ label: value, value }))]
+const statuses = [{ label: 'Semua status', value: 'all' }, ...['REQUESTED', 'UNDER_REVIEW', 'APPROVED', 'PROCESSING', 'FAILED', 'COMPLETED', 'CANCELLED', 'REJECTED'].map(value => ({ label: statusMeta(value).label, value }))]
 const filter = ref('all')
 const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'all' ? undefined : filter.value }))
 const { data, status, refresh } = useFetch<Page>('/api/v1/admin/refunds', { ...inventoryFetch, query: params })
@@ -44,8 +45,11 @@ const columns = [{ accessorKey: 'number', header: 'Nomor' }, { accessorKey: 'ord
       @retry="refresh()"
     >
       <template #filters>
-        <UFormField label="Status">
-          <USelect
+        <UFormField
+          label="Status"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="filter"
             :items="statuses"
           />

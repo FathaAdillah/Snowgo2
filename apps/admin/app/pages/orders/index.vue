@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
+import { statusMeta } from '~/utils/status'
 
 type Page = paths['/admin/orders']['get']['responses'][200]['content']['application/json']
 definePageMeta({ permission: 'orders.order.view' })
 
-const statuses = [{ label: 'Semua status', value: 'all' }, ...['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'EXPIRED'].map(value => ({ label: value, value }))]
+const statuses = [{ label: 'Semua status', value: 'all' }, ...['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'EXPIRED'].map(value => ({ label: statusMeta(value).label, value }))]
 const filter = ref('all')
 const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'all' ? undefined : filter.value }))
 const { data, status, refresh } = useFetch<Page>('/api/v1/admin/orders', { ...inventoryFetch, query: params })
@@ -29,8 +30,11 @@ const columns = [{ accessorKey: 'number', header: 'Nomor' }, { accessorKey: 'met
       @retry="refresh()"
     >
       <template #filters>
-        <UFormField label="Status">
-          <USelect
+        <UFormField
+          label="Status"
+          class="shrink-0"
+        >
+          <StatusSelect
             v-model="filter"
             :items="statuses"
           />

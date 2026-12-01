@@ -6,7 +6,7 @@ useHead({ title: 'Rekening Tujuan · Finance' })
 type Page = paths['/admin/bank-accounts']['get']['responses'][200]['content']['application/json']
 type Bank = Page['data'][number]
 const url = '/api/v1/admin/bank-accounts'
-const { can } = useAdminAuth()
+const { can, user } = useAdminAuth()
 const may = (action: string) => can('payments.bank.manage') && can(`payments.bank.${action}`)
 const search = ref('')
 const { params, changePage } = useInventoryPaging(() => ({ q: search.value.trim() || undefined }))
@@ -31,7 +31,16 @@ async function saved() {
 </script>
 
 <template>
-  <section class="space-y-5">
+  <section v-if="user?.modes.payment === 'rajaongkir'">
+    <UAlert
+      color="info"
+      title="Menu ini tidak dipakai pada mode RajaOngkir"
+    />
+  </section>
+  <section
+    v-else
+    class="space-y-5"
+  >
     <header class="flex items-center justify-between">
       <h1 class="text-2xl font-bold">
         Rekening tujuan

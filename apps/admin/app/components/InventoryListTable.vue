@@ -1,7 +1,9 @@
 <script setup lang="ts" generic="T extends { id: number | string }">
+import { computed } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
+import StatusBadge from './StatusBadge.vue'
 
-defineProps<{
+const props = defineProps<{
   title: string
   rows: T[]
   columns: TableColumn<T>[]
@@ -9,6 +11,21 @@ defineProps<{
   meta?: { page: number, total: number, per_page: number }
 }>()
 const emit = defineEmits<{ retry: [], page: [page: number] }>()
+const statusKeys = new Set([
+  'status', 'payment_status', 'fulfillment_status', 'to_status', 'stage', 'kind', 'method',
+  'resolution', 'payment_scheme', 'active', 'type', 'packing_status', 'pdf_status', 'order_status'
+])
+function columnKey(column: TableColumn<T>): string | undefined {
+  const { accessorKey, id } = column as unknown as { accessorKey?: unknown, id?: unknown }
+  const key = typeof accessorKey === 'string' ? accessorKey : id
+  return typeof key === 'string' ? key : undefined
+}
+const statusColumns = computed(() => props.columns.map(columnKey).filter((key): key is string => !!key && statusKeys.has(key)))
+
+function statusValue(row: T, key: string): string | boolean | null | undefined {
+  const value = (row as unknown as Record<string, unknown>)[key]
+  return typeof value === 'string' || typeof value === 'boolean' ? value : null
+}
 </script>
 
 <template>
@@ -51,12 +68,25 @@ const emit = defineEmits<{ retry: [], page: [page: number] }>()
         </div>
       </template>
       <template
-        v-if="$slots.status"
-        #status-cell="{ row }"
+        v-for="key in statusColumns"
+        :key="key"
+        #[`${key}-cell`]="{ row }"
       >
         <slot
-          name="status"
+          v-if="$slots[`${key}-cell`]"
+          :name="`${key}-cell`"
+          :row="row"
           :item="row.original"
+        />
+        <slot
+          v-else-if="$slots[key]"
+          :name="key"
+          :item="row.original"
+          :row="row"
+        />
+        <StatusBadge
+          v-else
+          :value="statusValue(row.original, key)"
         />
       </template>
     </UTable>
