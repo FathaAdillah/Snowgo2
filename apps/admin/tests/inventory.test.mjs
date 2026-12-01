@@ -41,6 +41,17 @@ test('directory links accept the individual view permissions of their resources'
   assert.deepEqual(directorySources('constructor'), [])
 })
 
+test('region mapping remains available to authorized staff in any shipping mode', async () => {
+  const source = directorySources('regions')[0]
+  const table = await render('components/DirectoryTable', ['shipping.region.map'], {
+    rows: [{ id: 12, code: 'BDG', name: 'Bandung' }]
+  }, { source })
+
+  assert.match(table.html, /Pemetaan Komerce/)
+  assert.ok(table.buttons.Petakan)
+  assert.deepEqual(table.requests.map(request => request.url), [`${inventory.inventoryApi}/${source.endpoint}`])
+})
+
 test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
   const fixture = { params: { group: 'taxonomy' }, rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
   const { html, requests } = await render('pages/directory/[group]', ['catalog.brand.view'], fixture)

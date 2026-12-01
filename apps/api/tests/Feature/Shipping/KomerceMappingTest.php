@@ -36,6 +36,7 @@ beforeEach(function () {
 });
 
 it('proxies Komerce destinations and persists an audited idempotent region mapping', function () {
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 1]);
     Http::fake(['*destination/search*' => Http::response(['meta' => ['status' => 'success'], 'data' => [
         ['id' => 987654, 'label' => 'Kecamatan Contoh, Kota Contoh'],
     ]])]);
@@ -49,6 +50,21 @@ it('proxies Komerce destinations and persists an audited idempotent region mappi
     $this->assertDatabaseHas('komerce_destinations', ['region_id' => $this->district, 'destination_id' => '987654']);
     $this->assertDatabaseHas('audit_logs', ['action' => 'KomerceDestinationMapped', 'subject_type' => 'region']);
     Http::assertSentCount(1);
+});
+
+it('requires the delivery key only for Komerce destination search', function () {
+    config(['services.komerce.delivery_key' => null]);
+    Http::fake();
+
+    $this->getJson('/api/v1/admin/komerce-destinations?keyword=Contoh')
+        ->assertStatus(409)
+        ->assertJsonPath('code', 'KOMERCE_DELIVERY_KEY_MISSING')
+        ->assertJsonPath('message', 'KOMERCE_DELIVERY_KEY belum diisi');
+    $this->putJson('/api/v1/admin/regions/'.$this->district.'/komerce-destination', [
+        'destination_id' => '987654',
+        'label' => 'Kecamatan Contoh, Kota Contoh',
+    ], ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+    Http::assertNothingSent();
 });
 
 it('returns upstream retry-after details for destination rate limits', function () {

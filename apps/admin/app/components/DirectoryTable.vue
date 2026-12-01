@@ -7,12 +7,7 @@ const page = ref(1)
 const { data, status, refresh } = useFetch<DirectoryPage>(() => `${inventoryApi}/${source.endpoint}`, { ...inventoryFetch, query: { page } })
 const rows = computed(() => (data.value?.data ?? []).map(row => ({ ...row, id: 'id' in row ? row.id : row.number })))
 const { can } = useAdminAuth()
-const { data: publicModes } = useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', {
-  ...inventoryFetch,
-  immediate: source.endpoint === 'regions'
-})
 const mappingEnabled = computed(() => source.endpoint === 'regions'
-  && publicModes.value?.data.shipping === 'rajaongkir'
   && can('shipping.region.map'))
 const columns = computed(() => mappingEnabled.value
   ? [...source.columns, { accessorKey: 'komerce_destination_label', header: 'Pemetaan Komerce' }, { id: 'actions', header: 'Aksi' }]
