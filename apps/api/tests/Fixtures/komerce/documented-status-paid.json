@@ -1,0 +1,13 @@
+{
+  "meta": {
+    "message": "success",
+    "code": 200,
+    "status": "success"
+  },
+  "data": {
+    "payment_id": "PAYMENT-VA-FIXTURE",
+    "status": "PAID",
+    "amount": 15000,
+    "paid_amount": 15000
+  }
+}

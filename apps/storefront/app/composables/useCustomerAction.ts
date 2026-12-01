@@ -23,7 +23,8 @@ export function useRetryableCustomerWrite() {
       return result
     } catch (err) {
       const failure = err as { status?: number, data?: { code?: string } }
-      if (failure.status && failure.status < 500 && failure.data?.code !== 'REQUEST_IN_PROGRESS') pending = undefined
+      if (['PAYMENT_PROVIDER_UNAVAILABLE', 'PAYMENT_PROVIDER_FAILED'].includes(failure.data?.code ?? '')
+        || (failure.status && failure.status < 500 && failure.data?.code !== 'REQUEST_IN_PROGRESS')) pending = undefined
       throw err
     }
   }

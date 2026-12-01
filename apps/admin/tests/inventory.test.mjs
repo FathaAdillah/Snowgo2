@@ -294,6 +294,7 @@ async function render(path, grants, fixture = {}, props = {}) {
     setup: (p, ctx) => {
       state = component.setup(p, ctx)
       if (fixture.selected && state.selected) state.selected.value = fixture.selected
+      if (fixture.prepare) fixture.prepare(state)
 
       return state
     }
@@ -400,6 +401,49 @@ test('finance payment actions require their own grant and a claim belonging to t
   assert.doesNotMatch((await show(rows)).html, /Unduh bukti|Lepas review|Tolak/)
   assert.doesNotMatch((await show({ ...rows, claimed_by_me: false }, 'payments.payment.verify')).html, /Tolak/)
   assert.match((await show(rows, 'payments.payment.verify')).html, /Tolak/)
+})
+
+test('Komerce reconciliation actions require an expired payment without a live case and recovery access', async () => {
+  const number = 'PAY-KOMERCE'
+  const base = { number, amount: 10000, status: 'EXPIRED', provider: 'KOMERCE', invoice_numbers: ['INV-1'], proof_ids: [], expires_at: '2027-01-01T00:00:00Z', latest_reconciliation_status: null }
+  const show = (row, ...grants) => render('pages/finance/payments/[number]', ['payments.payment.view', ...grants], { rows: row, params: { number } })
+
+  const first = await show(base, 'payments.payment.recover')
+  assert.ok(first.buttons['Buka rekonsiliasi'])
+  assert.match(first.html, /Kode alasan rekonsiliasi/)
+  first.state.reason.value = 'AMOUNT_MISMATCH'
+  first.buttons['Buka rekonsiliasi'].onClick()
+  assert.equal(first.state.action.value.url, `/api/v1/admin/payments/${number}/reconciliations`)
+  assert.deepEqual(first.state.action.value.body, { reason_code: 'AMOUNT_MISMATCH' })
+
+  const rejected = await show({ ...base, status: 'CANCELLED', latest_reconciliation_status: 'REJECTED' }, 'payments.payment.recover')
+  assert.ok(rejected.buttons['Buka ulang rekonsiliasi'])
+  assert.match(rejected.html, /Kode alasan rekonsiliasi/)
+
+  const open = await show({ ...base, latest_reconciliation_status: 'OPEN' }, 'payments.payment.recover')
+  assert.equal(open.buttons['Buka rekonsiliasi'], undefined)
+  assert.doesNotMatch(open.html, /Kode alasan rekonsiliasi/)
+
+  const noPermission = await show(base)
+  assert.equal(noPermission.buttons['Buka rekonsiliasi'], undefined)
+  assert.doesNotMatch(noPermission.html, /Kode alasan rekonsiliasi/)
+})
+
+test('generic reconciliation links Komerce bank-field validation errors to payment detail', async () => {
+  const payment = 'PAY-KOMERCE/1'
+  const text = 'Pembayaran gateway Komerce dibuka dari halaman detail pembayaran.'
+  const page = await render('pages/finance/reconciliations', ['payments.reconciliation.view', 'payments.payment.recover'], {
+    rows: [],
+    prepare: (state) => {
+      state.payment.value = payment
+      state.action.value = { url: `/api/v1/admin/payments/${encodeURIComponent(payment)}/reconciliations`, method: 'POST', body: { bank_tx_ref: 'MANUAL-REFERENCE' }, label: 'Buka kasus' }
+      state.actionFailed({ data: { errors: { bank_tx_ref: ['The bank tx ref field is prohibited.'] } } })
+    }
+  })
+
+  assert.ok(page.buttons[text])
+  assert.equal(page.buttons[text].to, `/finance/payments/${encodeURIComponent(payment)}`)
+  assert.deepEqual(page.requests.map(request => request.url), ['/api/v1/admin/payment-reconciliations'])
 })
 
 test('warehouse screen separates create-only, view, update and archive', async () => {

@@ -1,0 +1,16 @@
+{
+  "meta": {
+    "message": "success",
+    "code": 200,
+    "status": "success"
+  },
+  "data": {
+    "payment_id": "PAYMENT-VA-FIXTURE",
+    "payment_type": "bank_transfer",
+    "channel_code": "BCA",
+    "account_number": "FIXTURE-VA-NUMBER",
+    "payment_url": "https://pay-sandbox.komerce.id/fixture",
+    "amount": 15000,
+    "expires_at": "2030-01-01T01:00:00+07:00"
+  }
+}

@@ -240,3 +240,32 @@ test('retrying an ambiguous checkout reuses its key and forwards the same CSRF-p
     delete globalThis.$fetch
   }
 })
+
+test('retrying after a Komerce provider failure starts a fresh payment attempt', async () => {
+  const { useRetryableCustomerWrite } = await server.ssrLoadModule('/app/composables/useCustomerAction.ts')
+  const calls = []
+  const write = useRetryableCustomerWrite()
+  globalThis.document = { cookie: 'XSRF-TOKEN=test%2Ftoken' }
+  globalThis.$fetch = async (path, options) => {
+    if (path === '/sanctum/csrf-cookie') return
+    calls.push(options)
+    let failure = null
+    if (calls.length === 1) failure = 'PAYMENT_PROVIDER_UNAVAILABLE'
+    else if (calls.length === 3) failure = 'PAYMENT_PROVIDER_FAILED'
+    if (failure) throw { status: 502, data: { code: failure } }
+    return { data: { number: 'PAY-TEST' } }
+  }
+  try {
+    const body = { invoice_numbers: ['INV-TEST'], payment_type: 'va', channel_code: 'BCA' }
+    await assert.rejects(write('/payments', body))
+    await write('/payments', body)
+    const nextBody = { ...body, invoice_numbers: ['INV-SECOND'] }
+    await assert.rejects(write('/payments', nextBody))
+    await write('/payments', nextBody)
+    assert.notEqual(calls[0].headers['Idempotency-Key'], calls[1].headers['Idempotency-Key'])
+    assert.notEqual(calls[2].headers['Idempotency-Key'], calls[3].headers['Idempotency-Key'])
+  } finally {
+    delete globalThis.document
+    delete globalThis.$fetch
+  }
+})

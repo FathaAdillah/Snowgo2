@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "message": "Payment service is temporarily unavailable. Please try again later",
+    "code": 500,
+    "status": "error"
+  },
+  "data": null
+}

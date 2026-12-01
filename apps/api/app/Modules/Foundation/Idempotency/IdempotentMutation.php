@@ -32,7 +32,7 @@ final class IdempotentMutation
      * @param  Closure():string  $authorize
      * @param  Closure():(Closure():JsonResponse)  $prepare  Stage external input only after a new claim, then return the DB mutation.
      */
-    public function runPrepared(Request $request, Closure $authorize, Closure $prepare): JsonResponse
+    public function runPrepared(Request $request, Closure $authorize, Closure $prepare, bool $cacheServerErrors = false): JsonResponse
     {
         $actor = $authorize();
         if ($actor === '' || ! $request->route() || DB::transactionLevel() !== 0) {
@@ -66,7 +66,7 @@ final class IdempotentMutation
         try {
             $mutate = $prepare();
 
-            return DB::transaction(function () use ($owned, $mutate) {
+            return DB::transaction(function () use ($owned, $mutate, $cacheServerErrors) {
                 if (! (clone $owned)->lockForUpdate()->first()) {
                     return $this->busy();
                 }
@@ -88,7 +88,7 @@ final class IdempotentMutation
                     }
                 }
                 $status = $response->getStatusCode();
-                if ($status >= 500 || in_array($status, [408, 425, 429], true)) {
+                if (($status >= 500 && ! $cacheServerErrors) || in_array($status, [408, 425, 429], true)) {
                     $owned->delete();
 
                     return $response;

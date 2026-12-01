@@ -32,7 +32,7 @@ final class ProviderModes
                 $reasons[] = 'KOMERCE_CALLBACK_KEY belum diisi';
             }
 
-            return [...$reasons, 'Adapter Payment Service belum tersedia'];
+            return $reasons;
         }
 
         if ($area === 'shipping' && $value === ShippingMode::RajaOngkir->value) {

@@ -71,7 +71,6 @@ it('returns defaults, readiness details, staff identity modes, and public modes'
         ->assertJsonPath('data.payment.options.1.label', 'RajaOngkir (VA & QRIS)')
         ->assertJsonPath('data.payment.options.1.reasons.0', 'KOMERCE_PAYMENT_KEY belum diisi')
         ->assertJsonPath('data.payment.options.1.reasons.1', 'KOMERCE_CALLBACK_KEY belum diisi')
-        ->assertJsonPath('data.payment.options.1.reasons.2', 'Adapter Payment Service belum tersedia')
         ->assertJsonPath('data.shipping.value', 'api_co_id')
         ->assertJsonPath('data.shipping.options.0.label', 'api.co.id (ongkir realtime, resi manual)')
         ->assertJsonPath('data.shipping.options.1.label', 'RajaOngkir penuh (AWB, pickup, label, tracking)')
@@ -91,7 +90,7 @@ it('requires step-up, blocks unready providers, audits successful revisions, and
     ($this->adminWrite)('unknown', ['value' => 'manual', 'revision' => 0], 'unknown-area')->assertNotFound();
     ($this->adminWrite)('payment', ['value' => 'invalid', 'revision' => 0], 'invalid-value')->assertUnprocessable();
     ($this->adminWrite)('payment', $body, 'not-ready')->assertStatus(409)->assertJsonPath('code', 'PROVIDER_NOT_READY')
-        ->assertJsonPath('errors.reasons.2', 'Adapter Payment Service belum tersedia');
+        ->assertJsonPath('errors.reasons', ['KOMERCE_PAYMENT_KEY belum diisi', 'KOMERCE_CALLBACK_KEY belum diisi']);
     $this->assertDatabaseHas('provider_modes', ['key' => 'payment', 'value' => 'manual', 'revision' => 0]);
     $this->assertDatabaseMissing('audit_logs', ['action' => 'ProviderModeChanged']);
     ($this->adminWrite)('payment', ['value' => 'manual', 'revision' => 0], 'same-value')->assertOk()

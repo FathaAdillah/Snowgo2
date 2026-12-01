@@ -19,6 +19,13 @@ const proof = ref('')
 const uploadError = ref('')
 const password = ref('')
 const totp = ref('')
+const gatewayHintPayment = ref('')
+const gatewayHint = computed(() => gatewayHintPayment.value
+  ? {
+      label: 'Pembayaran gateway Komerce dibuka dari halaman detail pembayaran.',
+      to: `/finance/payments/${encodeURIComponent(gatewayHintPayment.value)}`
+    }
+  : undefined)
 async function upload(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!selected.value || !file) return
@@ -43,7 +50,14 @@ async function upload(event: Event) {
 }
 const action = ref<{ url: string, method: 'POST', body: Record<string, unknown>, label: string }>()
 function ask(url: string, body: Record<string, unknown>, label: string) {
+  gatewayHintPayment.value = ''
   action.value = { url, method: 'POST', body, label }
+}
+function actionFailed(error: unknown) {
+  const errors = (error as { data?: { errors?: Record<string, unknown> } }).data?.errors
+  gatewayHintPayment.value = errors?.bank_tx_ref && action.value?.url.endsWith('/reconciliations')
+    ? payment.value.trim()
+    : ''
 }
 function select(id: unknown) {
   selected.value = data.value?.data.find(r => r.id === id)
@@ -51,6 +65,7 @@ function select(id: unknown) {
 }
 async function saved() {
   action.value = selected.value = undefined
+  gatewayHintPayment.value = ''
   await refresh()
 }
 </script>
@@ -196,12 +211,20 @@ async function saved() {
           label="Buka rekonsiliasi"
         />
       </form>
+      <UButton
+        v-if="gatewayHint"
+        class="mt-3"
+        variant="link"
+        :to="gatewayHint.to"
+        :label="gatewayHint.label"
+      />
     </UCard>
     <ConfirmAdminAction
       v-if="action"
       :action="action"
       @saved="saved"
       @cancel="action = undefined"
+      @failed="actionFailed"
     />
   </section>
 </template>

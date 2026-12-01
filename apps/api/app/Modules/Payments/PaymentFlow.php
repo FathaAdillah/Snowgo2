@@ -55,6 +55,110 @@ final class PaymentFlow
         return $number;
     }
 
+    /** @param list<string> $numbers */
+    public static function reserveGateway(int $owner, array $numbers, string $channel, string $type): string
+    {
+        $query = DB::table('invoices as i')->join('orders as o', 'o.id', '=', 'i.order_id')->where('o.user_id', $owner)->whereIn('i.number', $numbers);
+        $orders = DB::table('orders')->whereIn('id', (clone $query)->select('o.id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+        $invoices = $query->select('i.*')->orderBy('i.id')->lock('FOR UPDATE OF i')->get();
+        abort_unless($invoices->count() === count($numbers), 404);
+        $deadline = null;
+        foreach ($invoices as $invoice) {
+            $order = $orders[$invoice->order_id];
+            $due = $invoice->due_at;
+            if ($order->status === 'PENDING_PAYMENT') {
+                $extended = DB::table('payment_hold_extensions')->where('order_id', $order->id)->value('expires_at');
+                $due = $extended && $invoice->replaces_invoice_id === null ? $extended : min($due, $extended ?? $order->payment_due_at);
+            }
+            if ($invoice->total_amount <= 0 || $invoice->status !== 'ISSUED' || $invoice->currency !== 'IDR' || ! in_array($order->status, ['PENDING_PAYMENT', 'CONFIRMED'], true)
+                || RefundOrderCancellation::processing($order->id) || self::due($due) || DB::table('payment_allocations as a')->join('payments as p', 'p.id', '=', 'a.payment_id')
+                    ->where('a.invoice_id', $invoice->id)->where(fn ($q) => $q->whereIn('p.status', self::LIVE)->orWhereNotNull('a.applied_at'))->exists()) {
+                throw new ApiProblem(409, 'INVOICE_NOT_PAYABLE', 'Invoice is not available for a new payment.');
+            }
+            $deadline = $deadline === null ? $due : min($deadline, $due);
+        }
+        $amount = $invoices->sum('total_amount');
+        $minimumWindow = $type === 'va' ? 300 : 60;
+        if (strtotime($deadline) < now()->addSeconds($minimumWindow)->timestamp) {
+            throw new ApiProblem(409, 'INVOICE_EXPIRING', 'Batas pembayaran terlalu dekat untuk metode yang dipilih.');
+        }
+        if ($type === 'va' && (strlen($channel) > 24 || $channel === '')) {
+            throw new ApiProblem(422, 'INVALID_PAYMENT_METHOD', 'Bank VA tidak valid.');
+        }
+        $number = 'PAY-'.Str::ulid();
+        $id = DB::table('payments')->insertGetId([
+            'number' => $number, 'user_id' => $owner, 'bank_account_id' => null, 'provider' => 'KOMERCE',
+            'channel' => $channel, 'amount' => $amount, 'expires_at' => $deadline,
+            'instruction_snapshot_ciphertext' => Crypt::encryptString('{}'),
+        ]);
+        foreach ($invoices as $invoice) {
+            DB::table('payment_allocations')->insert(['payment_id' => $id, 'invoice_id' => $invoice->id, 'amount' => $invoice->total_amount]);
+        }
+        self::record($id, null, 'UNPAID', 'PaymentIntentCreated', $owner);
+
+        return $number;
+    }
+
+    /** @param array<string,mixed> $data */
+    public static function gatewayCreated(string $number, array $data): void
+    {
+        $payment = DB::table('payments')->where('number', $number)->lockForUpdate()->firstOrFail();
+        if ($payment->provider !== 'KOMERCE' || $payment->external_ref !== null || $payment->status !== 'UNPAID') {
+            throw self::invalid();
+        }
+        $details = $data;
+        foreach (['data', 'payment', 'transaction', 'payment_details', 'instructions', 'instruction', 'virtual_account'] as $key) {
+            if (is_array($data[$key] ?? null)) {
+                $details = array_merge($details, $data[$key]);
+            }
+        }
+        $reference = $details['payment_id'] ?? $details['transaction_id'] ?? $details['id'] ?? null;
+        if (! is_string($reference) || trim($reference) === '') {
+            throw self::invalid();
+        }
+        $snapshot = [
+            'payment_id' => $reference,
+            'account_number' => $details['account_number'] ?? $details['va_number'] ?? $details['virtual_account_number'] ?? $details['account_no'] ?? null,
+            'qr_string' => $details['qr_string'] ?? $details['qr_data'] ?? $details['qr_code'] ?? null,
+            'payment_url' => $details['payment_url'] ?? $details['pay_url'] ?? $details['redirect_url'] ?? $details['url'] ?? null,
+            'expires_at' => $details['expires_at'] ?? $details['expiry_date'] ?? $details['expired_at'] ?? $details['expiration_time'] ?? null,
+        ];
+        $providerExpiry = $snapshot['expires_at'] ? Carbon::parse($snapshot['expires_at']) : null;
+        $localExpiry = Carbon::parse($payment->expires_at);
+        if (strtolower((string) $payment->channel) === 'qris') {
+            $providerExpiry ??= now()->addMinutes(5);
+            $localExpiry = min($localExpiry, $providerExpiry);
+        }
+        $snapshot['provider_expires_at'] = $providerExpiry?->toISOString();
+        DB::table('payments')->where('id', $payment->id)->update([
+            'external_ref' => $reference,
+            'expires_at' => $localExpiry->toISOString(),
+            'instruction_snapshot_ciphertext' => Crypt::encryptString(json_encode($snapshot, JSON_THROW_ON_ERROR)),
+        ]);
+    }
+
+    public static function gatewayFailed(string $number): void
+    {
+        DB::transaction(function () use ($number) {
+            [$payment] = self::lock($number, null);
+            if ($payment->provider === 'KOMERCE' && $payment->status === 'UNPAID') {
+                self::change($payment, 'CANCELLED', 'PaymentGatewayFailed', null);
+                self::clearHolds($payment);
+            }
+        });
+    }
+
+    public static function gatewayExpired(string $number): void
+    {
+        DB::transaction(function () use ($number) {
+            [$payment] = self::lock($number, null);
+            if ($payment->provider === 'KOMERCE' && $payment->status === 'UNPAID') {
+                self::change($payment, 'EXPIRED', 'PaymentExpired', null);
+                self::clearHolds($payment);
+            }
+        });
+    }
+
     /** @return array{\stdClass,Collection<int,\stdClass>} */
     public static function lock(string $number, ?int $owner): array
     {
@@ -70,6 +174,7 @@ final class PaymentFlow
     public static function submit(string $number, int $actor, string $file): void
     {
         [$p,$orders] = self::lock($number, $actor);
+        self::assertManualProvider((string) $p->provider);
         if (! in_array($p->status, ['UNPAID', 'WAITING_CONFIRMATION'], true) || self::due($p->expires_at)
             || DB::table('invoices as i')->join('payment_allocations as a', 'i.id', '=', 'a.invoice_id')->where('a.payment_id', $p->id)->where('i.status', '!=', 'ISSUED')->exists()) {
             throw self::invalid();
@@ -129,6 +234,9 @@ final class PaymentFlow
     public static function claim(string $number, int $actor, string $action): void
     {
         [$p] = self::lock($number, null);
+        if ($p->provider !== 'MANUAL') {
+            throw new ApiProblem(409, 'PROVIDER_MANAGED', 'Pembayaran provider dikelola oleh gateway.');
+        }
         if (self::due($p->expires_at)) {
             throw self::invalid();
         }
@@ -150,6 +258,13 @@ final class PaymentFlow
         }
     }
 
+    public static function assertManualProvider(string $provider): void
+    {
+        if ($provider !== 'MANUAL') {
+            throw new ApiProblem(409, 'PROVIDER_MANAGED', 'Pembayaran provider dikelola oleh gateway.');
+        }
+    }
+
     public static function requireClaim(object $payment, int $actor): void
     {
         if ($payment->status !== 'UNDER_REVIEW' || $payment->claim_by !== $actor || self::due($payment->claim_until) || self::due($payment->expires_at)) {
@@ -160,6 +275,9 @@ final class PaymentFlow
     public static function finish(string $number, int $actor, ?string $reason): void
     {
         [$p] = self::lock($number, $reason === null ? $actor : null);
+        if ($reason !== null && $p->provider !== 'MANUAL') {
+            throw new ApiProblem(409, 'PROVIDER_MANAGED', 'Pembayaran provider dikelola oleh gateway.');
+        }
         if ($reason !== null) {
             self::requireClaim($p, $actor);
             $id = DB::table('reason_codes')->where(['domain' => 'payments', 'code' => $reason, 'active' => true])->sharedLock()->value('id') ?? throw self::invalid();

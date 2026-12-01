@@ -1,12 +1,42 @@
 <script setup lang="ts">
+import QRCode from 'qrcode'
+
 definePageMeta({ middleware: 'customer', key: route => route.path })
 const base = '/payments/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/payments/{number}'>>('/api/v1' + base, { server: false })
 const { data: providerModes } = await useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', { server: false })
 const payment = computed(() => data.value?.data)
+const paymentDeadline = computed(() => {
+  const localExpiry = payment.value?.expires_at
+  const providerExpiry = payment.value?.provider_expires_at
+  if (!localExpiry) return providerExpiry
+  if (!providerExpiry) return localExpiry
+
+  return Date.parse(providerExpiry) < Date.parse(localExpiry) ? providerExpiry : localExpiry
+})
+const qrImage = ref('')
+watch(() => payment.value?.qr_string, async (value) => {
+  qrImage.value = value ? await QRCode.toDataURL(value, { width: 256, margin: 1 }) : ''
+}, { immediate: true })
 const manualPayment = computed(() => providerModes.value?.data.payment === 'manual')
 const proof = ref('')
+let poll: ReturnType<typeof setInterval> | undefined
 const { busy, notice, problem, run } = useCustomerAction()
+async function copyAccountNumber() {
+  if (payment.value?.account_number) await navigator.clipboard.writeText(payment.value.account_number)
+}
+onMounted(() => {
+  poll = setInterval(async () => {
+    if (payment.value && ['PAID', 'EXPIRED', 'CANCELLED', 'REJECTED'].includes(payment.value.status)) {
+      if (poll) clearInterval(poll)
+      return
+    }
+    await refresh()
+  }, 5000)
+})
+onBeforeUnmount(() => {
+  if (poll) clearInterval(poll)
+})
 async function submit() {
   await customerWrite(base + '/proofs', 'POST', { file_id: proof.value })
   proof.value = ''
@@ -31,8 +61,35 @@ async function cancel() {
       <template v-if="payment">
         <div class="panel stack">
           <h2>{{ payment.number }}</h2>
-          <p>{{ payment.status }} · Batas waktu {{ payment.expires_at }}</p>
+          <p>{{ payment.status }} · Batas waktu {{ paymentDeadline }}</p>
           <strong>{{ rupiah(payment.amount) }}</strong>
+          <div v-if="payment.provider === 'KOMERCE'" class="stack">
+            <p>Metode: {{ payment.channel?.toUpperCase() || 'QRIS' }} · Referensi: {{ payment.external_ref }}</p>
+            <div v-if="payment.account_number">
+              <h3>Nomor Virtual Account</h3>
+              <strong>{{ payment.account_number }}</strong>
+              <button
+                class="subtle"
+                @click="copyAccountNumber"
+              >
+                Salin nomor
+              </button>
+            </div>
+            <div v-if="payment.qr_string">
+              <h3>QRIS</h3>
+              <img
+                v-if="qrImage"
+                :src="qrImage"
+                alt="Kode QRIS pembayaran"
+              >
+              <a
+                v-if="payment.payment_url"
+                :href="payment.payment_url"
+                target="_blank"
+                rel="noopener"
+              >Buka halaman pembayaran</a>
+            </div>
+          </div>
           <div v-if="manualPayment && payment.account_number">
             <h3>Rekening tujuan</h3>
             <p>{{ payment.bank_code }} · {{ payment.holder_name }}</p>

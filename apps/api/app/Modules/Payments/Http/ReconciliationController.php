@@ -6,17 +6,20 @@ use App\Modules\Payments\PaymentData;
 use App\Modules\Payments\Reconciliations;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiResponse;
+use Dedoc\Scramble\Attributes\BodyParameter;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 final class ReconciliationController
 {
     /**
      * Create a new class instance.
      */
-    public const ROW = 'array{id:int,payment_number:string,status:string,bank_tx_ref:string,amount:int,reason_code:string,refund_transfer_ref:string|null,opened_by_me:bool,reviewed_by_me:bool,review_note:string|null,decision_note:string|null}';
+    public const ROW = 'array{id:int,payment_number:string,status:string,bank_tx_ref:string,provider:string,provider_ref:string|null,amount:int,reason_code:string,refund_transfer_ref:string|null,opened_by_me:bool,reviewed_by_me:bool,review_note:string|null,decision_note:string|null}';
 
     public const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 
@@ -37,12 +40,20 @@ final class ReconciliationController
         return ApiResponse::success(Reconciliations::rows($request->user()->id)->where('r.id', $id)->first() ?? abort(404))->header('Cache-Control', 'private, no-store');
     }
 
+    #[BodyParameter('bank_tx_ref', description: 'Required for MANUAL payments and prohibited for KOMERCE payments.', required: false, type: 'string', infer: false)]
+    #[BodyParameter('received_amount', description: 'Required for MANUAL payments and prohibited for KOMERCE payments.', required: false, type: 'integer', infer: false)]
+    #[BodyParameter('reason_code', required: true, type: 'string', infer: false)]
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
     #[HeaderParameter('X-XSRF-TOKEN', required: true, type: 'string')]
     #[Response(200, type: self::ONE)]
     public function open(Request $request, string $number): JsonResponse
     {
-        $data = $request->validate(['bank_tx_ref' => 'required|string|max:160', 'received_amount' => 'required|integer|min:1', 'reason_code' => 'required|string|max:48']);
+        $provider = DB::table('payments')->where('number', $number)->value('provider') ?? abort(404);
+        $data = $request->validate([
+            'bank_tx_ref' => [Rule::requiredIf($provider === 'MANUAL'), Rule::prohibitedIf($provider === 'KOMERCE'), 'string', 'max:160'],
+            'received_amount' => [Rule::requiredIf($provider === 'MANUAL'), Rule::prohibitedIf($provider === 'KOMERCE'), 'integer', 'min:1'],
+            'reason_code' => ['required', 'string', 'max:48'],
+        ]);
 
         return PaymentData::mutate($request, $data, ['payments.reconciliation.view', 'payments.payment.recover'], fn () => $this->show($request, Reconciliations::open($number, $request->user()->id, $data)));
     }
