@@ -987,3 +987,20 @@ it('uses the review timeout without shortening the original order and stock dead
         ->and(strtotime(DB::table('stock_expiry_work')->value('due_at')))->toBe(strtotime($original))
         ->and(strtotime(DB::table('payments')->value('expires_at')))->toBeLessThan(strtotime($original));
 });
+
+it('hides latest Komerce reconciliation status from staff without reconciliation access', function () {
+    config(['services.komerce.payment_key' => 'fake-payment-key']);
+    Cache::forget('komerce.payment.methods');
+    Http::fake([
+        '*api/v1/user/methods' => Http::response(komerceFixture('methods.json')),
+        '*api/v1/user/payment/create' => Http::response(komerceFixture('documented-create-va.json')),
+    ]);
+    [$number] = createKomerceIntent($this);
+
+    $staff = ($this->finance)();
+    $staff->syncRoles([]);
+    $staff->givePermissionTo('payments.payment.view');
+    expect($staff->can('payments.payment.view'))->toBeTrue()
+        ->and($staff->can('payments.reconciliation.view'))->toBeFalse();
+    $this->getJson("/api/v1/admin/payments/$number")->assertOk()->assertJsonMissingPath('data.latest_reconciliation_status');
+});

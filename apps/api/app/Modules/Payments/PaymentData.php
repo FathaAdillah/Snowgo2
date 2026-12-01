@@ -52,7 +52,7 @@ final class PaymentData
         $p = self::rows($staff ? null : $actor->id)->where('p.number', $number)->first() ?? abort(404);
 
         $data = self::present($p, $actor->id, ! $staff, ! $staff || $actor->can('payments.proof.view'));
-        if ($staff && $p->provider === 'KOMERCE') {
+        if ($staff && $p->provider === 'KOMERCE' && $actor->can('payments.reconciliation.view')) {
             $data['latest_reconciliation_status'] = DB::table('payment_reconciliations')->where('payment_id', $p->id)->orderByDesc('id')->value('status');
         }
 
