@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 final class KomerceShippingController
@@ -50,11 +51,22 @@ final class KomerceShippingController
                 throw new ApiProblem(502, 'PROVIDER_ORDER_FAILED', 'Komerce tidak membuat order pengiriman.');
             }
 
-            return function () use ($delivery, $prepared, $orderNo, $actor, $number) {
-                $delivery->saveOrder($prepared['shipment_id'], $orderNo, $actor->id);
+            if (! $delivery->saveOrder($prepared['shipment_id'], $orderNo, $actor->id)) {
+                try {
+                    $cancelled = $komerce->request('delivery', 'PUT', '/order/api/v1/orders/cancel', body: ['order_no' => $orderNo]);
+                    if (($cancelled['meta']['status'] ?? null) !== 'success') {
+                        Log::warning('Komerce order cancellation refused after local shipment cancellation.', ['shipment_id' => $prepared['shipment_id']]);
+                    }
+                } catch (\Throwable $failure) {
+                    Log::warning('Komerce order cancellation failed after local shipment cancellation.', [
+                        'shipment_id' => $prepared['shipment_id'],
+                        'exception' => $failure::class,
+                    ]);
+                }
+                throw new ApiProblem(409, 'SHIPMENT_CANCELLED', 'Paket sudah dibatalkan sebelum order Komerce tersimpan.');
+            }
 
-                return ApiResponse::success(Packages::detail($number));
-            };
+            return fn () => ApiResponse::success(Packages::detail($number));
         })->header('Cache-Control', 'private, no-store');
     }
 

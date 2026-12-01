@@ -360,6 +360,42 @@ it('preserves local shipment state when Komerce refuses cancellation', function 
     Http::assertSentCount(1);
 });
 
+it('rejects shipment cancellation while Komerce order creation is in progress', function () {
+    $shipment = komerceReadyShipment($this);
+    DB::table('shipments')->where('id', $shipment->id)->update(['provider_order_no' => null, 'provider_order_state' => 'CREATING']);
+    DB::table('reason_codes')->updateOrInsert(['domain' => 'shipping', 'code' => 'TEST_CANCEL'], ['label' => 'Test cancellation', 'active' => true]);
+    Http::fake();
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/cancellations', ['reason_code' => 'TEST_CANCEL'], ['Idempotency-Key' => 'cancel-creating'])
+        ->assertStatus(409)->assertJsonPath('code', 'PROVIDER_REQUEST_IN_PROGRESS');
+    Http::assertNothingSent();
+});
+
+it('cancels a provider order if the shipment was cancelled before the order response was saved', function () {
+    config(['services.komerce.delivery_key' => 'test-only']);
+    $shipment = komerceReadyShipment($this, orderNo: null, state: 'NONE');
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    Http::fake(function ($request) use ($shipment) {
+        if (str_ends_with($request->url(), '/orders/store')) {
+            DB::table('shipments')->where('id', $shipment->id)->update(['status' => 'CANCELLED']);
+
+            return Http::response(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-ORPHAN']]);
+        }
+
+        return Http::response(['meta' => ['status' => 'success']]);
+    });
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'cancelled-order-response'])
+        ->assertStatus(409)->assertJsonPath('code', 'SHIPMENT_CANCELLED');
+    $this->assertDatabaseHas('shipments', [
+        'id' => $shipment->id,
+        'status' => 'CANCELLED',
+        'provider_order_no' => null,
+        'provider_order_state' => 'CREATING',
+    ]);
+    Http::assertSentCount(2);
+});
+
 it('reprocesses the same Komerce delivery webhook after history refresh failure', function () {
     config(['services.komerce.delivery_key' => 'test-only']);
     $shipment = komerceReadyShipment($this);

@@ -250,6 +250,9 @@ final class Packages
 
     public static function assertCancelable(object $shipment, string $reasonCode): int
     {
+        if ($shipment->provider_order_state === 'CREATING') {
+            throw new ApiProblem(409, 'PROVIDER_REQUEST_IN_PROGRESS', 'Permintaan order Komerce sebelumnya masih perlu direkonsiliasi.');
+        }
         if (DB::scalar("WITH RECURSIVE billed AS (
             SELECT i.id,i.status FROM invoices i JOIN order_charge_consents c ON c.invoice_id=i.id JOIN shipping_quotes q ON q.id=c.quote_id WHERE q.shipment_id=?
             UNION ALL SELECT i.id,i.status FROM invoices i JOIN billed b ON i.replaces_invoice_id=b.id
