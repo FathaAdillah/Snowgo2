@@ -69,12 +69,6 @@ final class Reconciliations
         return $id;
     }
 
-    public static function gatewayReopenCandidate(string $number): bool
-    {
-        return DB::table('payments')->where('number', $number)->where('provider', 'KOMERCE')
-            ->whereIn('status', ['EXPIRED', 'CANCELLED'])->exists();
-    }
-
     public static function openGateway(object $payment, string $reference, int $amount): void
     {
         if ($amount < 1 || self::reason('AMOUNT_MISMATCH') < 1

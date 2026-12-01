@@ -539,7 +539,7 @@ it('reopens a rejected Komerce case after reconfirmation and permits approved re
     app(KomercePaymentLifecycle::class)->confirm($reference);
     $oldCase = (int) DB::table('payment_reconciliations')->value('id');
 
-    ($this->finance)();
+    $reopenActor = ($this->finance)();
     $this->withSession(['staff.step_up' => now()->timestamp]);
     $this->postJson("/api/v1/admin/payment-reconciliations/$oldCase/reviews", [
         'decision' => 'REJECT',
@@ -560,12 +560,19 @@ it('reopens a rejected Komerce case after reconfirmation and permits approved re
         'decision' => 'APPROVE',
         'note' => 'Provider receipt verified',
     ], ['Idempotency-Key' => 'approve-reopened-case'])->assertOk();
-    ($this->finance)();
-    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $this->actingAs($reopenActor)->withHeader('Origin', 'http://admin.localhost')->withSession([
+        DeviceSessions::SURFACE_KEY => 'STAFF',
+        'staff.version' => $reopenActor->staff_session_version,
+        'staff.started' => now()->timestamp,
+        'staff.seen' => now()->timestamp,
+        'staff.step_up' => now()->timestamp,
+    ]);
     $this->postJson("/api/v1/admin/payment-reconciliations/$newCase/decisions", [
         'decision' => 'APPLY',
         'note' => 'Recover verified receipt',
     ], ['Idempotency-Key' => 'apply-reopened-case'])->assertOk();
+    ($this->write)("admin/payments/$number/reconciliations", ['reason_code' => 'AMOUNT_MISMATCH'], 'reopen-komerce-case')
+        ->assertOk()->assertJsonPath('data.id', $newCase)->assertJsonPath('data.status', 'OPEN');
 
     $this->assertDatabaseHas('payments', ['number' => $number, 'status' => 'PAID']);
     $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'PAID']);
