@@ -73,6 +73,29 @@ test('promotion actions require manage plus the action grant and send only edite
   assert.ok(admin.buttons['Tambah promosi'])
 })
 
+test('scoped targeting is separate from rule editing, and an empty selection cannot become a global promotion', async () => {
+  const grants = ['promotions.promotion.manage', 'promotions.promotion.view', 'promotions.promotion.update', 'promotions.promotion.target', 'catalog.product.view', 'catalog.category.view']
+  const row = { id: 4, name: 'Promo', active: false }
+  const manager = () => render('components/PromotionManager', grants, { rows: [row] })
+  assert.equal((await manager()).buttons['Atur target promosi Promo'], undefined)
+  grants.push('customers.customer.view')
+  assert.ok((await manager()).buttons['Atur target promosi Promo'])
+  const { state } = await render('components/PromotionTargets', grants, { rows: { revision: 'rv1', rule: { version: 1, customer_ids: [11] } } }, row)
+  state.save()
+  assert.deepEqual(state.action.value.body, { revision: 'rv1', audience: 'SELECTED', rule: { version: 1, customer_ids: [11] } })
+  state.action.value = undefined
+  state.draft.value.customer_ids = ''
+  state.save()
+  assert.equal(state.action.value, undefined)
+  assert.match(state.problem.value, /Pilih sedikitnya satu target/)
+  state.draft.value.product_ids = '3, 3'
+  state.save()
+  assert.equal(state.action.value, undefined)
+  state.draft.value.all = true
+  state.save()
+  assert.deepEqual(state.action.value.body, { revision: 'rv1', audience: 'ALL', rule: null })
+})
+
 test('shipping master actions have no visible text and keep tooltip, target, permissions and confirmation', async () => {
   const show = (active, ...actions) => render('components/ShippingMasterTable', actions.map(a => `shipping.courier.${a}`),
     { rows: [{ id: 9, name: 'JNE', active }] }, { title: 'Kurir', resource: 'couriers', grant: 'shipping.courier', fields: { name: 'Nama' } })
