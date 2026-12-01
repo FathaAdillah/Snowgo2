@@ -2,6 +2,8 @@
 
 namespace App\Modules\Payments\Http;
 
+use App\Modules\Administration\PaymentMode;
+use App\Modules\Administration\ProviderModes;
 use App\Modules\Payments\BankAccounts;
 use App\Modules\Payments\PaymentData;
 use App\Support\Http\ApiInput;
@@ -21,8 +23,12 @@ final class BankController
     public const PAGE = 'array{success:bool,message:string,data:list<'.self::BANK.'>,meta:array{request_id:string,page:int,last_page:int,per_page:int,total:int}}';
 
     #[Response(200, 'Active transfer destinations', type: 'array{success:bool,message:string,data:list<'.self::BANK.'>,meta:array{request_id:string}}')]
-    public function active(): JsonResponse
+    public function active(ProviderModes $modes): JsonResponse
     {
+        if ($modes->payment() !== PaymentMode::Manual) {
+            return ApiResponse::success([]);
+        }
+
         return ApiResponse::success(DB::table('bank_accounts')->select(BankAccounts::FIELDS)->where('active', true)->orderBy('code')->get());
     }
 

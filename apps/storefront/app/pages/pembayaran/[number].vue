@@ -2,7 +2,9 @@
 definePageMeta({ middleware: 'customer', key: route => route.path })
 const base = '/payments/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/payments/{number}'>>('/api/v1' + base, { server: false })
+const { data: providerModes } = await useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', { server: false })
 const payment = computed(() => data.value?.data)
+const manualPayment = computed(() => providerModes.value?.data.payment === 'manual')
 const proof = ref('')
 const { busy, notice, problem, run } = useCustomerAction()
 async function submit() {
@@ -31,7 +33,7 @@ async function cancel() {
           <h2>{{ payment.number }}</h2>
           <p>{{ payment.status }} · Batas waktu {{ payment.expires_at }}</p>
           <strong>{{ rupiah(payment.amount) }}</strong>
-          <div v-if="payment.account_number">
+          <div v-if="manualPayment && payment.account_number">
             <h3>Rekening tujuan</h3>
             <p>{{ payment.bank_code }} · {{ payment.holder_name }}</p>
             <strong>{{ payment.account_number }}</strong>
@@ -43,7 +45,16 @@ async function cancel() {
           >Invoice {{ n }}</NuxtLink>
         </div>
         <section
-          v-if="['UNPAID', 'WAITING_CONFIRMATION'].includes(payment.status)"
+          v-if="providerModes && !manualPayment"
+          class="panel"
+        >
+          <UAlert
+            color="info"
+            title="Pembayaran online (VA/QRIS) sedang disiapkan. Hubungi toko."
+          />
+        </section>
+        <section
+          v-else-if="manualPayment && ['UNPAID', 'WAITING_CONFIRMATION'].includes(payment.status)"
           class="panel stack"
         >
           <h2>Bukti transfer</h2>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { BreadcrumbItem, DropdownMenuItem } from '@nuxt/ui'
-import { adminNavigation as navigation, hasPageAccess, type NavEntry, type NavGroup } from '~/composables/useAdminNavigation'
+import { adminNavigation as navigation, filterNavigationByModes, hasPageAccess, type NavEntry, type NavGroup } from '~/composables/useAdminNavigation'
 
 const route = useRoute()
 const { active, isGroupActive } = useAdminNavigation()
 const { user, can, logout } = useAdminAuth()
 const toast = useToast()
-const adminNavigation = computed(() => navigation.reduce<NavEntry[]>((items, entry) => {
+const adminNavigation = computed(() => filterNavigationByModes(navigation, user.value?.modes).reduce<NavEntry[]>((items, entry) => {
   if (entry.type === 'link') {
     if (can(entry.permission)) items.push(entry)
   } else {
