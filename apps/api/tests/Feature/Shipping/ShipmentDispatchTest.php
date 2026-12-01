@@ -308,6 +308,17 @@ it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', f
     DB::table('shipments')->where('number', $shipment->number)->update(['packing_status' => 'READY_FOR_DISPATCH']);
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'awb-unpaid'])
         ->assertStatus(409);
+
+    DB::table('shipments')->where('number', $shipment->number)->update([
+        'provider_order_no' => 'KOM-UNPAID',
+        'provider_order_state' => 'CREATED',
+    ]);
+    $this->postJson('/api/v1/admin/komerce-pickups', [
+        'shipment_numbers' => [$shipment->number],
+        'pickup_date' => now()->addHours(3)->format('Y-m-d'),
+        'pickup_time' => now()->addHours(3)->format('H:i'),
+        'pickup_vehicle' => 'Mobil',
+    ], ['Idempotency-Key' => 'pickup-unpaid'])->assertStatus(409);
     Http::assertNothingSent();
 });
 
