@@ -262,6 +262,10 @@ it('reserves exactly the available units when independent buyers confirm competi
         $intents[] = [$owner, $data + ['quote_hash' => $preview['quote_hash']]];
     }
     $chunks = array_chunk($intents, getenv('CHECKOUT_STRESS_100') === '1' ? 1 : max(1, intdiv($count, 10)));
+    $free = (int) DB::scalar('show max_connections') - (int) DB::scalar("select count(*) from pg_stat_activity where backend_type = 'client backend'");
+    if ($free < count($chunks)) {
+        throw new RuntimeException("PostgreSQL has $free free connections for ".count($chunks).' checkout workers; raise max_connections.');
+    }
     $barrier = sys_get_temp_dir().'/checkout-start-'.Str::uuid();
     mkdir($barrier, 0700);
     try {

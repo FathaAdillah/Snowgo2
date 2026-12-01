@@ -116,9 +116,19 @@ foreach (Utils::settle($pending)->wait() as $i => $result) {
 $counts = array_count_values($outcomes);
 echo 'responses='.json_encode($counts, JSON_THROW_ON_ERROR).PHP_EOL;
 check(($counts[201] ?? 0) === STOCK && ($counts['409:OUT_OF_STOCK'] ?? 0) === BUYERS - STOCK, 'Unexpected HTTP outcomes');
-sort($times);
-$p95 = $times[(int) ceil(BUYERS * 0.95) - 1];
-printf("http_p95_ms=%.1f budget_ms=1500\n", $p95);
+function rank(array $ms, float $q): float
+{
+    sort($ms);
+
+    return $ms[(int) ceil(count($ms) * $q) - 1];
+}
+
+foreach (array_unique($outcomes) as $outcome) {
+    $ms = array_values(array_intersect_key($times, array_filter($outcomes, fn ($o) => $o === $outcome)));
+    printf("outcome=%s n=%d p50_ms=%.1f p95_ms=%.1f max_ms=%.1f\n", $outcome, count($ms), rank($ms, .5), rank($ms, .95), max($ms));
+}
+$p95 = rank($times, .95);
+printf("http_p50_ms=%.1f http_p95_ms=%.1f http_max_ms=%.1f budget_ms=1500\n", rank($times, .5), $p95, max($times));
 
 foreach ($samples as [$i, $status, $expected]) {
     $replay = $http->post('/api/v1/checkout', $intents[$i]);

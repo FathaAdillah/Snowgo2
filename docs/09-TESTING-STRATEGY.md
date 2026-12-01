@@ -91,7 +91,26 @@ Docker, 8 vCPU, RAM sekitar 31 GiB, PostgreSQL 16.10 (`max_connections=160`), pr
 | Durasi transaksi | p95 submit pada tiga pengulangan terakhir: 1.261,2 / 1.508,5 / 1.329,9 ms. Target awal 1.500 ms belum konsisten. Sampling PostgreSQL menunjukkan antrean lock baris `inventory_levels` pada SKU yang sama. Jangan buang lock reservasi untuk mengejar angka. Verifikasi HTTP pada ukuran pool dan kapasitas staging sebelum promosi. |
 | Katalog TC-SRC-001 | 10.000 produk terbit/10.000 SKU terbit, satu draf. HTTP loopback, 8 worker PHP CLI dengan OPcache, tanpa proxy/TLS. Pada 50 RPS selama 15 detik, 750 respons valid, p95 **101,8 ms** (batas 400 ms). Termasuk waktu menunggu worker; kueri draf menghasilkan nol. Ini baseline singkat, bukan soak test. |
 
-Untuk mengulang: di container API uji jalankan `CHECKOUT_STRESS_100=1 php artisan test tests/Feature/Checkout/CheckoutTest.php --filter='RTS contention'`. Untuk katalog, migrasikan DB kosong bernama `qa_catalog_load`, muat [`catalog-fixture.sql`](../infrastructure/qa/catalog-fixture.sql) menggunakan `psql`, lalu arahkan **API lokal** ke DB tersebut. Bind port ke loopback. Jalankan `python3 infrastructure/qa/catalog-baseline.py --port <port>` dari host. Script memeriksa isi respons, melakukan pemanasan 10/25 RPS, lalu keluar nonzero bila p95 50 RPS melewati batas.
+Untuk mengulang: naikkan `max_connections` PostgreSQL uji dengan overlay [`checkout-stress.compose.yml`](../infrastructure/qa/checkout-stress.compose.yml), lalu jalankan di container API uji `CHECKOUT_STRESS_100=1 php artisan test tests/Feature/Checkout/CheckoutTest.php --filter='RTS contention'`. Contoh: `docker compose -f docker-compose.yml -f infrastructure/qa/checkout-stress.compose.yml run --rm -e APP_ENV=testing -e DB_DATABASE=snowego_test -e CACHE_STORE=array -e CHECKOUT_STRESS_100=1 api php artisan test …`. Tes gagal lebih awal dengan pesan `raise max_connections` bila koneksi bebas kurang dari jumlah worker; default Compose (100) tidak cukup untuk 101 koneksi. Untuk katalog, migrasikan DB kosong bernama `qa_catalog_load`, muat [`catalog-fixture.sql`](../infrastructure/qa/catalog-fixture.sql) menggunakan `psql`, lalu arahkan **API lokal** ke DB tersebut. Bind port ke loopback. Jalankan `python3 infrastructure/qa/catalog-baseline.py --port <port>` dari host. Script memeriksa isi respons, melakukan pemanasan 10/25 RPS, lalu keluar nonzero bila p95 50 RPS melewati batas.
+
+### Pengulangan pada host QA 4 vCPU — 1 Desember 2026
+
+Host Linux terpisah dari VPS trial: Docker 29.9.2 (overlayfs, disk VM), 4 vCPU Intel Xeon, RAM 15,6 GiB, tanpa beban latar lain. Ini **bukan** VPS staging; spesifikasi staging belum tercatat, sehingga angka di bawah adalah baseline kapasitas terendah yang diuji, bukan bukti kapasitas staging.
+
+**Integritas transaksi (Pest, 5 run berturut-turut, `max_connections=160`).** Setiap run: 12 `OK` dan 88 `409 OUT_OF_STOCK`, 15 asersi lulus (order, invoice, checkout, reservasi aktif, event outbox, quote terpakai, cart aktif tersisa, saldo `available=0 reserved=12`). p95 submit: 2.587,6 / 1.894,0 / 1.775,2 / 1.889,5 / 1.919,2 ms; 100 proses PHP CLI berbagi 4 vCPU.
+
+**HTTP checkout TC-CHK-001 ([benchmark](../infrastructure/qa/checkout-http/README.md)).** Image `prod` dibangun lokal dari `master` b59e5a9 (`sha256:af27626f1e4d…`); Nginx 1.28 → PHP-FPM `pm=dynamic`, `max_children=20`; PostgreSQL 16.10 dan Redis 7.4 dalam stack yang sama; sesi di database. 10 run berurutan, 02:52–03:03 UTC. Semua run: 12 `201`, 88 `409 OUT_OF_STOCK`, `integrity=pass replay=pass`.
+
+| Run | p95 semua (ms) | p50 semua (ms) | p95 `201` (ms) | p95 `409` (ms) |
+|---:|---:|---:|---:|---:|
+| 1–5 | 1.586,5 / 1.461,9 / 1.593,7 / 1.466,8 / 1.470,3 | — | — | — |
+| 6 | 1.509,4 | 897,8 | 385,6 | 1.525,3 |
+| 7 | 1.596,1 | 930,3 | 395,0 | 1.623,3 |
+| 8 | 2.109,3 | 1.227,6 | 528,5 | 2.124,1 |
+| 9 | 1.519,8 | 918,5 | 412,9 | 1.527,2 |
+| 10 | 1.441,4 | 871,7 | 379,1 | 1.457,1 |
+
+Run 1–5 dijalankan sebelum benchmark melaporkan rincian per hasil. Target 1.500 ms hanya tercapai pada 4 dari 10 run (median p95 1.514,6 ms). Ke-12 pembeli yang mendapat stok selesai ≤ 530 ms; p95 ditentukan oleh 88 penolakan yang mengantre di 20 worker FPM dan tetap menjalankan pricing serta pembuatan order sebelum rollback. Jangan menurunkan isolasi atau melepas lock reservasi untuk mengejar angka. Sebelum go-live (TASK-039), ulangi benchmark pada VPS staging dan catat CPU, RAM, storage serta `max_children`; bila p95 tetap > 1.500 ms, pilih antara menambah CPU/worker atau menolak lebih awal saat stok habis.
 
 ## Regression: production operator tools
 
