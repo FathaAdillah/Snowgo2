@@ -7,8 +7,6 @@ type Page = paths['/admin/shipments']['get']['responses'][200]['content']['appli
 type Package = Page['data'][number]
 const { trackingView = false } = defineProps<{ trackingView?: boolean }>()
 const { can, csrf } = useAdminAuth()
-const { data: providerModes } = useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', inventoryFetch)
-const komerceMode = computed(() => providerModes.value?.data.shipping === 'rajaongkir')
 const allowed = (action: string) => can('shipping.shipment.manage') && can(`shipping.shipment.${action}`)
 const filter = ref(trackingView ? 'FAILED' : 'all')
 const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'all' ? undefined : filter.value }))
@@ -134,7 +132,7 @@ async function saved() {
       </template>
       <template #actions="{ item }">
         <UCheckbox
-          v-if="komerceMode && item.provider === 'KOMERCE' && item.provider_order_state === 'CREATED' && can('shipping.pickup.create')"
+          v-if="item.provider === 'KOMERCE' && item.provider_order_state === 'CREATED' && can('shipping.pickup.create')"
           :model-value="pickupSelection.includes(item.number)"
           :aria-label="`Pilih ${item.number} untuk pickup Komerce`"
           @update:model-value="checked => pickupSelection = checked ? [...new Set([...pickupSelection, item.number])] : pickupSelection.filter(number => number !== item.number)"
@@ -146,7 +144,7 @@ async function saved() {
         />
       </template>
     </InventoryListTable>
-    <UCard v-if="komerceMode && can('shipping.pickup.create') && pickupSelection.length">
+    <UCard v-if="can('shipping.pickup.create') && pickupSelection.length">
       <h2 class="mb-3 font-semibold">
         Pickup Komerce · {{ pickupSelection.length }} paket
       </h2>
@@ -283,21 +281,21 @@ async function saved() {
           Status order Komerce belum pasti
         </UBadge>
         <StatusBadge
-          v-else-if="komerceMode"
+          v-else-if="selected.provider === 'KOMERCE'"
           :value="selected.provider_order_state"
         />
         <UButton
-          v-if="komerceMode && selected.provider === 'KOMERCE' && can('shipping.awb.create') && ['NONE', 'FAILED'].includes(selected.provider_order_state)"
+          v-if="selected.provider === 'KOMERCE' && can('shipping.awb.create') && ['NONE', 'FAILED'].includes(selected.provider_order_state)"
           label="Buat AWB Komerce"
           @click="ask(`shipments/${selected.number}/komerce-orders`, {}, `Buat AWB ${selected.number}`)"
         />
         <UButton
-          v-if="komerceMode && selected.provider === 'KOMERCE' && selected.provider_order_state === 'UNCERTAIN' && can('shipping.awb.create')"
+          v-if="selected.provider === 'KOMERCE' && selected.provider_order_state === 'UNCERTAIN' && can('shipping.awb.create')"
           label="Coba ulang setelah pemeriksaan"
           @click="retryUncertainOrder"
         />
         <UButton
-          v-if="komerceMode && selected.provider_order_no && can('shipping.label.print')"
+          v-if="selected.provider === 'KOMERCE' && selected.provider_order_no && can('shipping.label.print')"
           label="Cetak label"
           variant="outline"
           @click="printLabel(selected)"

@@ -52,6 +52,43 @@ test('region mapping remains available to authorized staff in any shipping mode'
   assert.deepEqual(table.requests.map(request => request.url()), [`${inventory.inventoryApi}/${source.endpoint}`])
 })
 
+test('uncertain Komerce shipments stay operable and require a confirmed acknowledged retry', async () => {
+  const shipment = {
+    number: 'SHP-1',
+    order_number: 'ORD-1',
+    method: 'READY_TO_SHIP',
+    status: 'PENDING',
+    packing_status: 'READY_FOR_DISPATCH',
+    carrier_label: 'Komerce',
+    service_code: 'REG',
+    tracking_number: null,
+    provider: 'KOMERCE',
+    provider_order_no: null,
+    provider_order_state: 'UNCERTAIN',
+    items: [],
+    tracking: []
+  }
+  const page = await render('components/ShippingPackageList', ['shipping.awb.create'], { rows: [shipment], selected: shipment })
+
+  assert.match(page.html, /Status order Komerce belum pasti/)
+  assert.ok(page.buttons['Coba ulang setelah pemeriksaan'])
+  assert.deepEqual(page.requests.map(request => request.url), [`${inventory.inventoryApi}/shipments`])
+
+  const originalWindow = globalThis.window
+  let confirmations = 0
+  globalThis.window = { confirm: () => { confirmations++; return true } }
+  try {
+    page.buttons['Coba ulang setelah pemeriksaan'].onClick()
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window
+    else globalThis.window = originalWindow
+  }
+
+  assert.equal(confirmations, 1)
+  assert.deepEqual(page.state.action.value.body, { acknowledge_uncertain: true })
+  assert.match(page.state.action.value.url, /shipments\/SHP-1\/komerce-orders$/)
+})
+
 test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
   const fixture = { params: { group: 'taxonomy' }, rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
   const { html, requests } = await render('pages/directory/[group]', ['catalog.brand.view'], fixture)
@@ -247,7 +284,15 @@ async function render(path, grants, fixture = {}, props = {}) {
     }
   })
   const component = await load(`${path}.vue`)
-  const app = createSSRApp({ ...component, setup: (p, ctx) => (state = component.setup(p, ctx)) }, props)
+  const app = createSSRApp({
+    ...component,
+    setup: (p, ctx) => {
+      state = component.setup(p, ctx)
+      if (fixture.selected && state.selected) state.selected.value = fixture.selected
+
+      return state
+    }
+  }, props)
   for (const [name, value] of Object.entries(components)) app.component(name, value)
   app.component('DashboardDateRangePicker', () => h('span'))
   app.component('DashboardFinanceTrend', () => h('svg'))
