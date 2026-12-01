@@ -6,6 +6,7 @@ use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Files\StoredFiles;
 use App\Modules\Foundation\Outbox\Outbox;
+use App\Support\Providers\KomerceFailure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,7 +16,7 @@ final class Reconciliations
     public static function rows(int $actor): Builder
     {
         return DB::table('payment_reconciliations as r')->join('payments as p', 'p.id', '=', 'r.payment_id')->join('reason_codes as c', 'c.id', '=', 'r.reason_id')
-            ->select('r.id', 'p.number as payment_number', 'r.amount', 'r.status', 'r.bank_tx_ref', 'c.code as reason_code', 'r.refund_transfer_ref', 'r.review_note', 'r.decision_note')
+            ->select('r.id', 'p.number as payment_number', 'r.amount', 'r.status', 'r.bank_tx_ref', 'r.provider', 'r.provider_ref', 'c.code as reason_code', 'r.refund_transfer_ref', 'r.review_note', 'r.decision_note')
             ->selectRaw('r.handled_by = ? as opened_by_me,coalesce(r.reviewed_by = ?,false) as reviewed_by_me', [$actor, $actor]);
     }
 
@@ -28,6 +29,37 @@ final class Reconciliations
     public static function open(string $number, int $actor, array $input): int
     {
         [$p,$orders] = PaymentFlow::lock($number, null);
+        if ($p->provider === 'KOMERCE') {
+            if (! in_array($p->status, ['EXPIRED', 'CANCELLED'], true) || blank($p->external_ref)
+                || DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $p->external_ref])->where('status', '!=', 'REJECTED')->exists()) {
+                throw Settlement::conflict();
+            }
+            try {
+                $status = app(KomercePayments::class)->status($p->external_ref);
+            } catch (KomerceFailure) {
+                throw Settlement::conflict();
+            }
+            $amount = $status['paid_amount'] ?? $status['amount'] ?? null;
+            $providerReference = $status['payment_id'] ?? $status['transaction_id'] ?? null;
+            if ($status['status'] !== 'PAID' || (is_string($providerReference) && $providerReference !== $p->external_ref)
+                || ! is_numeric($amount) || (int) $amount < 1) {
+                throw Settlement::conflict();
+            }
+            $id = DB::table('payment_reconciliations')->insertGetId([
+                'payment_id' => $p->id,
+                'order_id' => $orders->firstOrFail()->id,
+                'bank_account_id' => null,
+                'bank_tx_ref' => 'KOMERCE:'.$p->external_ref,
+                'handled_by' => $actor,
+                'amount' => (int) $amount,
+                'provider' => 'KOMERCE',
+                'provider_ref' => $p->external_ref,
+                'reason_id' => self::reason($input['reason_code']),
+            ]);
+            self::record($id, null, 'OPEN', $actor, 'PaymentReconciliationOpened');
+
+            return $id;
+        }
         DB::table('bank_accounts')->where('id', $p->bank_account_id)->lockForUpdate()->firstOrFail();
         $ref = ['bank_account_id' => $p->bank_account_id, 'bank_tx_ref' => mb_strtoupper(trim($input['bank_tx_ref']))];
         Settlement::guardReceipt($p, $ref['bank_tx_ref']);
@@ -35,6 +67,28 @@ final class Reconciliations
         self::record($id, null, 'OPEN', $actor, 'PaymentReconciliationOpened');
 
         return $id;
+    }
+
+    public static function openGateway(object $payment, string $reference, int $amount): void
+    {
+        if ($amount < 1 || self::reason('AMOUNT_MISMATCH') < 1
+            || DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $reference])->exists()) {
+            return;
+        }
+        $orderId = DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')
+            ->where('a.payment_id', $payment->id)->value('i.order_id');
+        if (! $orderId) {
+            return;
+        }
+        $inserted = DB::table('payment_reconciliations')->insertOrIgnore([
+            'payment_id' => $payment->id, 'order_id' => $orderId, 'bank_account_id' => null,
+            'bank_tx_ref' => 'KOMERCE:'.$reference, 'amount' => $amount, 'provider' => 'KOMERCE',
+            'provider_ref' => $reference, 'handled_by' => null, 'reason_id' => self::reason('AMOUNT_MISMATCH'),
+        ]);
+        if ($inserted > 0) {
+            $id = (int) DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $reference])->value('id');
+            self::record($id, null, 'OPEN', null, 'PaymentGatewayAmountMismatch');
+        }
     }
 
     /** @param array<string,mixed> $input */
@@ -57,7 +111,15 @@ final class Reconciliations
             }
             $columns = ['finalized_by' => $actor, 'decision_note' => $input['note']];
             if ($action === 'APPLY') {
-                Settlement::capture(DB::table('payments')->where('id', $r->payment_id)->value('number'), $actor, $r->bank_tx_ref, $r->amount, $r);
+                if ($r->provider === 'KOMERCE') {
+                    $payment = DB::table('payments')->where('id', $r->payment_id)->firstOrFail();
+                    if ($r->amount !== $payment->amount) {
+                        throw Settlement::conflict();
+                    }
+                    Settlement::capture($payment->number, $actor, $r->provider_ref, $r->amount, $r, gateway: true);
+                } else {
+                    Settlement::capture(DB::table('payments')->where('id', $r->payment_id)->value('number'), $actor, $r->bank_tx_ref, $r->amount, $r);
+                }
                 $status = 'APPLIED';
                 $event = 'ReconciliationApplied';
             } else {
@@ -79,7 +141,7 @@ final class Reconciliations
         self::record($id, $r->status, $status, $actor, $event);
     }
 
-    private static function record(int $id, ?string $from, string $to, int $actor, string $event): void
+    private static function record(int $id, ?string $from, string $to, ?int $actor, string $event): void
     {
         app(Journal::class)->transition(Subject::Reconciliation, $id, 'status', $from, $to, (string) Str::ulid(), $actor);
         app(Journal::class)->audit($event, Subject::Reconciliation, $id, $actor, $from ? ['status' => $from] : null, ['status' => $to]);

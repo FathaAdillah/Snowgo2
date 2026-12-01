@@ -10,12 +10,14 @@ use App\Modules\Notifications\DispatchNotifications;
 use App\Modules\Orders\ChargeConsents;
 use App\Modules\Orders\CompleteDeliveredOrders;
 use App\Modules\Orders\OrderExpiry;
+use App\Modules\Payments\KomercePaymentLifecycle;
 use App\Modules\Payments\PaymentFlow;
 use App\Modules\Payments\Settlement;
 use App\Modules\Preorders\AllocationLifecycle;
 use App\Modules\Preorders\CampaignWindow;
 use App\Modules\Promotions\CheckoutCoupon;
 use App\Modules\RequestOrders\QuotationLifecycle;
+use App\Modules\Shipping\KomerceTracking;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Foundation\Inspiring;
@@ -95,6 +97,7 @@ Artisan::command('inventory:expire-holds', function (StockExpiry $expiry, StockR
 })->purpose('Release expired ACTIVE RTS stock holds once per order');
 Schedule::command('inventory:expire-holds')->everyMinute();
 Schedule::call(fn () => PaymentFlow::expireDue())->name('payments:expire')->everyMinute()->withoutOverlapping();
+Schedule::call(fn () => app(KomercePaymentLifecycle::class)->poll())->name('payments:komerce-poll')->everyTwoMinutes()->withoutOverlapping();
 Schedule::call(fn () => app(OrderExpiry::class)->expireRequestOrders())->name('orders:expire-request-orders')->everyMinute()->withoutOverlapping();
 Schedule::call(fn () => Settlement::closeWindows())->name('payments:close-windows')->hourly()->withoutOverlapping();
 Artisan::command('coupons:reconcile', function () {
@@ -137,9 +140,15 @@ Schedule::call(function () {
         ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('order_charge_consents')->whereColumn('quote_id', 'shipping_quotes.id'))->delete();
 })->name('prune-checkout-quotes')->hourly();
 Schedule::call(fn () => DB::table('provider_freights')->where('expires_at', '<', now()->subDay())
+    ->where('provider', 'API_CO_ID')
     ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('shipping_quotes')->whereColumn('provider_freight_id', 'provider_freights.id'))
     ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('shipments')->whereColumn('provider_freight_id', 'provider_freights.id'))->delete())
     ->name('prune-unused-provider-freights')->daily();
+Schedule::call(fn () => DB::table('provider_freights')->where('provider', 'KOMERCE')->where('expires_at', '<', now()->subDay())
+    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('shipping_quotes')->whereColumn('provider_freight_id', 'provider_freights.id'))
+    ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('shipments')->whereColumn('provider_freight_id', 'provider_freights.id'))->delete())
+    ->name('prune-unused-komerce-freights')->daily();
+Schedule::call(fn () => app(KomerceTracking::class)->pollActive())->name('shipping:poll-komerce-tracking')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::call(fn () => DB::table('staff_email_changes')->where('expires_at', '<=', now())->delete())
     ->name('prune-staff-email-changes')->hourly();
 Schedule::call(fn () => DB::table('staff_invitations')->where('expires_at', '<=', now())->delete())

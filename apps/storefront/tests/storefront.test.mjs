@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import vue from '@vitejs/plugin-vue'
 import { createServer } from 'vite'
-import { computed, createSSRApp, h, ref, useId, watch } from 'vue'
+import { computed, createSSRApp, h, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 const server = await createServer({
@@ -239,4 +239,87 @@ test('retrying an ambiguous checkout reuses its key and forwards the same CSRF-p
     delete globalThis.document
     delete globalThis.$fetch
   }
+})
+
+test('retrying after a Komerce provider failure starts a fresh payment attempt', async () => {
+  const { useRetryableCustomerWrite } = await server.ssrLoadModule('/app/composables/useCustomerAction.ts')
+  const calls = []
+  const write = useRetryableCustomerWrite()
+  globalThis.document = { cookie: 'XSRF-TOKEN=test%2Ftoken' }
+  globalThis.$fetch = async (path, options) => {
+    if (path === '/sanctum/csrf-cookie') return
+    calls.push(options)
+    let failure = null
+    if (calls.length === 1) failure = 'PAYMENT_PROVIDER_UNAVAILABLE'
+    else if (calls.length === 3) failure = 'PAYMENT_PROVIDER_FAILED'
+    if (failure) throw { status: 502, data: { code: failure } }
+    return { data: { number: 'PAY-TEST' } }
+  }
+  try {
+    const body = { invoice_numbers: ['INV-TEST'], payment_type: 'va', channel_code: 'BCA' }
+    await assert.rejects(write('/payments', body))
+    await write('/payments', body)
+    const nextBody = { ...body, invoice_numbers: ['INV-SECOND'] }
+    await assert.rejects(write('/payments', nextBody))
+    await write('/payments', nextBody)
+    assert.notEqual(calls[0].headers['Idempotency-Key'], calls[1].headers['Idempotency-Key'])
+    assert.notEqual(calls[2].headers['Idempotency-Key'], calls[3].headers['Idempotency-Key'])
+  } finally {
+    delete globalThis.document
+    delete globalThis.$fetch
+  }
+})
+
+test('payment instructions and proof UI follow the saved payment provider', async (t) => {
+  const { default: PaymentPage } = await server.ssrLoadModule('/app/pages/pembayaran/[number].vue')
+  const show = async (payment, mode) => {
+    const globals = {
+      computed,
+      definePageMeta: () => {},
+      onBeforeUnmount,
+      onMounted,
+      ref,
+      rupiah: amount => `Rp ${amount}`,
+      useCustomerAction: () => ({ busy: ref(false), notice: ref(''), problem: ref(''), run: async action => action() }),
+      useFetch: async url => url.endsWith('/provider-modes')
+        ? { data: ref({ data: { payment: mode, shipping: 'manual' } }) }
+        : { data: ref({ data: payment }), status: ref('success'), refresh: () => {} },
+      useRoute: () => ({ params: { number: payment.number } }),
+      watch
+    }
+    Object.assign(globalThis, globals)
+    const app = createSSRApp(PaymentPage)
+    app.config.globalProperties.rupiah = globals.rupiah
+    app.component('StoreResult', { setup: (_, { slots }) => () => h('div', slots.default?.()) })
+    app.component('PrivateEvidence', { setup: () => () => h('div', 'Unggah bukti transfer') })
+    app.component('UAlert', { props: ['title'], setup: props => () => h('aside', props.title) })
+    app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) })
+
+    return renderToString(app)
+  }
+  t.after(() => {
+    for (const key of ['computed', 'definePageMeta', 'onBeforeUnmount', 'onMounted', 'ref', 'rupiah', 'useCustomerAction', 'useFetch', 'useRoute', 'watch'])
+      delete globalThis[key]
+  })
+
+  const manual = await show({
+    number: 'PAY-MANUAL', provider: 'MANUAL', status: 'UNPAID', amount: 15000, expires_at: null,
+    invoice_numbers: [], account_number: '123456789', bank_code: 'BANK', holder_name: 'Shop'
+  }, 'rajaongkir')
+  assert.match(manual, /Rekening tujuan/)
+  assert.match(manual, /Unggah bukti transfer/)
+  assert.doesNotMatch(manual, /sedang disiapkan/)
+
+  const gateway = await show({
+    number: 'PAY-GATEWAY', provider: 'KOMERCE', status: 'UNPAID', amount: 15000, expires_at: null,
+    invoice_numbers: [], account_number: '987654321'
+  }, 'rajaongkir')
+  assert.match(gateway, /Nomor Virtual Account/)
+  assert.doesNotMatch(gateway, /sedang disiapkan/)
+
+  const unavailable = await show({
+    number: 'PAY-PENDING', provider: 'KOMERCE', status: 'CANCELLED', amount: 15000, expires_at: null,
+    invoice_numbers: []
+  }, 'rajaongkir')
+  assert.match(unavailable, /Pembayaran online \(VA\/QRIS\) sedang disiapkan/)
 })

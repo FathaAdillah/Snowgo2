@@ -82,7 +82,7 @@ final class Journal
             $fields = [...$fields, 'rts_enabled', 'rts_price_amount'];
         }
         if (in_array($subject, [Subject::Region, Subject::Reason, Subject::Unit, Subject::TaxClass], true)) {
-            $fields = [...$fields, 'code', 'name', 'domain', 'label', 'rate_bps', 'parent_id', 'kind'];
+            $fields = [...$fields, 'code', 'name', 'domain', 'label', 'rate_bps', 'parent_id', 'kind', 'destination_id'];
         }
         $safe = array_intersect_key($data, array_flip($fields));
 

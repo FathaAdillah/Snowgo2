@@ -3,12 +3,17 @@
 use App\Modules\Identity\Http\Middleware\EnsureIdentity;
 use App\Modules\Identity\Http\Middleware\StaffOrigin;
 use App\Modules\Payments\Http\BankController;
+use App\Modules\Payments\Http\KomercePaymentWebhookController;
 use App\Modules\Payments\Http\PaymentController;
 use App\Modules\Payments\Http\ReconciliationController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
+Route::post('webhooks/komerce/payments', KomercePaymentWebhookController::class)
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)->middleware('throttle:60,1')->name('webhooks.komerce.payments');
 Route::middleware(['auth:web', EnsureIdentity::class.':customer'])->name('payments.customer.')->group(function () {
     Route::get('bank-accounts', [BankController::class, 'active'])->name('banks');
+    Route::get('payment-methods', [PaymentController::class, 'methods'])->name('methods');
     Route::get('payments', [PaymentController::class, 'index'])->name('index');
     Route::get('payments/{number}', [PaymentController::class, 'show'])->name('show');
     Route::post('payments', [PaymentController::class, 'create'])->name('create');

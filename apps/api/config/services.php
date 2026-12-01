@@ -7,6 +7,11 @@ return [
         'payment_key' => env('KOMERCE_PAYMENT_KEY'),
         'callback_key' => env('KOMERCE_CALLBACK_KEY'),
         'delivery_key' => env('KOMERCE_DELIVERY_KEY'),
+        'delivery_base_url' => env('KOMERCE_DELIVERY_BASE_URL', env('KOMERCE_ENV', 'sandbox') === 'production' ? 'https://api.collaborator.komerce.id' : 'https://api-sandbox.collaborator.komerce.id'),
+        'payment_base_url' => env('KOMERCE_PAYMENT_BASE_URL', env('KOMERCE_ENV', 'sandbox') === 'production' ? 'https://api.collaborator.komerce.id/user' : 'https://api-sandbox.collaborator.komerce.id/user'),
+        'shipper_phone' => env('KOMERCE_SHIPPER_PHONE'),
+        'shipper_email' => env('KOMERCE_SHIPPER_EMAIL'),
+        'timeout' => env('KOMERCE_TIMEOUT', 10),
     ],
     'rajaongkir' => ['cost_key' => env('RAJAONGKIR_COST_KEY')],
 

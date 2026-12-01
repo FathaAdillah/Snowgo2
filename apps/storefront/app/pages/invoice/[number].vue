@@ -6,14 +6,28 @@ const { data: banks, status: bankStatus, refresh: retryBanks } = await useFetch<
 const { data: providerModes } = await useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', { server: false })
 const i = computed(() => data.value?.data)
 const manualPayment = computed(() => providerModes.value?.data.payment === 'manual')
+const { data: gatewayMethods, status: methodStatus, refresh: retryMethods } = await useFetch<{ data: Array<{ payment_type: string, display_name: string, bank_code: string, logo_url: string, min_amount: number, max_amount: number, currency: string }> }>('/api/v1/payment-methods', {
+  server: false,
+  query: computed(() => ({ amount: i.value?.total_amount ?? 0 }))
+})
 const bank = ref('')
+const paymentType = ref('va')
+const channel = ref('')
 const { busy, problem, run } = useCustomerAction()
 const write = useRetryableCustomerWrite()
 async function pay() {
   if (!i.value) return
-  const response = await write<{ data: { number: string } }>('/payments', { invoice_numbers: [i.value.number], bank_account_code: bank.value })
+  const body = manualPayment.value
+    ? { invoice_numbers: [i.value.number], bank_account_code: bank.value }
+    : { invoice_numbers: [i.value.number], payment_type: paymentType.value, ...(paymentType.value === 'va' ? { channel_code: channel.value } : {}) }
+  const response = await write<{ data: { number: string } }>('/payments', body)
   await navigateTo('/pembayaran/' + response.data.number)
 }
+const vaMethods = computed(() => (gatewayMethods.value?.data ?? []).filter(method => method.payment_type === 'va'))
+const qrisMethod = computed(() => (gatewayMethods.value?.data ?? []).find(method => method.payment_type === 'qris'))
+watch([vaMethods, qrisMethod], ([banks, qris]) => {
+  if (!banks.length && qris) paymentType.value = 'qris'
+})
 </script>
 
 <template>
@@ -84,6 +98,40 @@ async function pay() {
             </label>
             <button :disabled="busy || !bank">
               Dapatkan instruksi transfer
+            </button>
+          </StoreResult>
+        </form>
+        <form
+          v-else-if="i.status === 'ISSUED' && providerModes && !manualPayment"
+          class="panel stack"
+          @submit.prevent="run(pay)"
+        >
+          <h2>Bayar online (VA/QRIS)</h2>
+          <StoreResult
+            :status="methodStatus"
+            :empty="!gatewayMethods?.data.length"
+            empty-label="Tidak ada metode pembayaran untuk nominal invoice ini."
+            @retry="retryMethods()"
+          >
+            <label>Metode pembayaran
+              <select v-model="paymentType">
+                <option value="va" :disabled="!vaMethods.length">Virtual Account</option>
+                <option value="qris" :disabled="!qrisMethod">QRIS</option>
+              </select>
+            </label>
+            <label v-if="paymentType === 'va'">Bank
+              <select v-model="channel" required>
+                <option value="" disabled>Pilih bank</option>
+                <option v-for="method in vaMethods" :key="method.bank_code" :value="method.bank_code">
+                  {{ method.display_name }}
+                </option>
+              </select>
+            </label>
+            <p v-if="paymentType === 'qris' && qrisMethod">
+              {{ qrisMethod.display_name }} · minimum {{ rupiah(qrisMethod.min_amount) }}
+            </p>
+            <button :disabled="busy || (paymentType === 'va' && !channel) || (paymentType === 'qris' && !qrisMethod)">
+              Buat instruksi pembayaran
             </button>
           </StoreResult>
         </form>

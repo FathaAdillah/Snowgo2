@@ -2,6 +2,8 @@
 
 namespace App\Modules\Shipping;
 
+use App\Modules\Administration\ProviderModes;
+use App\Modules\Administration\ShippingMode;
 use App\Support\Http\ApiProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +13,7 @@ final class DomesticQuotes
 {
     /** @param array<string,mixed> $address
      * @return list<array<string,mixed>> */
-    public function resolve(object $cart, array $address, int $weight, ?string $selection, CarbonImmutable $expires, bool $lookup = false): array
+    public function resolve(object $cart, array $address, int $weight, ?string $selection, CarbonImmutable $expires, bool $lookup = false, int $itemValue = 0): array
     {
         $saved = null;
         if ($selection !== null) {
@@ -25,6 +27,46 @@ final class DomesticQuotes
             }
         }
         $warehouse = DB::table('warehouses')->where(['is_default' => true, 'active' => true])->sharedLock()->first();
+        if (app(ProviderModes::class)->shipping() === ShippingMode::RajaOngkir) {
+            if (($saved && ! $saved->provider_freight_id) || ! $warehouse) {
+                throw $this->changed();
+            }
+            $external = KomerceFreight::offers(
+                $warehouse->district_id,
+                $address['district_id'],
+                $weight,
+                $lookup && ! $saved,
+                $saved?->provider_freight_id,
+                $itemValue,
+            );
+            if ($external->isEmpty()) {
+                throw $saved ? $this->changed() : new ApiProblem(409, 'NO_SHIPPING_RATE', 'Ongkir belum tersedia untuk rute ini.');
+            }
+
+            return $external->map(function ($rate) use ($cart, $address, $warehouse, $weight, $saved) {
+                $context = hash('sha256', json_encode([$warehouse->id, $cart->id, $cart->version, $address, $weight, $rate], JSON_THROW_ON_ERROR));
+                if ($saved && ! hash_equals($saved->context_hash, $context)) {
+                    throw $this->changed();
+                }
+                $id = $saved->public_id ?? (string) Str::ulid();
+                if (! $saved) {
+                    DB::table('shipping_quotes')->insert([
+                        'public_id' => $id, 'user_id' => $cart->user_id, 'cart_id' => $cart->id,
+                        'service_id' => $rate->service_id, 'provider_freight_id' => $rate->id,
+                        'context_hash' => $context, 'amount' => $rate->amount,
+                        'estimated_days_from' => $rate->eta_min_days, 'estimated_days_to' => $rate->eta_max_days,
+                        'expires_at' => $rate->expires_at,
+                    ]);
+                }
+
+                return [
+                    'id' => $id, 'source' => 'KOMERCE', 'service_code' => $rate->service_code,
+                    'carrier_label' => $rate->carrier_label, 'amount' => $rate->amount,
+                    'estimated_days_from' => $rate->eta_min_days, 'estimated_days_to' => $rate->eta_max_days,
+                    'expires_at' => CarbonImmutable::parse($rate->expires_at)->toIso8601String(),
+                ];
+            })->all();
+        }
         if (! $saved || $saved->provider_freight_id) {
             $external = ProviderFreight::offers($warehouse->district_id ?? null, $address['district_id'], $weight, $lookup && ! $saved, $saved?->provider_freight_id);
             if ($saved && $external->isEmpty()) {

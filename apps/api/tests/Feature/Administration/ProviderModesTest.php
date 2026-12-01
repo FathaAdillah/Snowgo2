@@ -71,12 +71,12 @@ it('returns defaults, readiness details, staff identity modes, and public modes'
         ->assertJsonPath('data.payment.options.1.label', 'RajaOngkir (VA & QRIS)')
         ->assertJsonPath('data.payment.options.1.reasons.0', 'KOMERCE_PAYMENT_KEY belum diisi')
         ->assertJsonPath('data.payment.options.1.reasons.1', 'KOMERCE_CALLBACK_KEY belum diisi')
-        ->assertJsonPath('data.payment.options.1.reasons.2', 'Adapter Payment Service belum tersedia')
         ->assertJsonPath('data.shipping.value', 'api_co_id')
         ->assertJsonPath('data.shipping.options.0.label', 'api.co.id (ongkir realtime, resi manual)')
         ->assertJsonPath('data.shipping.options.1.label', 'RajaOngkir penuh (AWB, pickup, label, tracking)')
         ->assertJsonPath('data.shipping.options.1.reasons.0', 'KOMERCE_DELIVERY_KEY belum diisi')
-        ->assertJsonPath('data.shipping.options.1.reasons.1', 'Adapter Shipping Delivery belum tersedia');
+        ->assertJsonPath('data.shipping.options.1.reasons.1', 'KOMERCE_SHIPPER_PHONE belum diisi')
+        ->assertJsonPath('data.shipping.options.1.reasons.2', 'Wilayah gudang belum dipetakan ke Komerce');
     $this->getJson('/api/v1/admin/auth/me')->assertOk()
         ->assertJsonPath('data.modes.payment', 'manual')
         ->assertJsonPath('data.modes.shipping', 'api_co_id');
@@ -90,7 +90,7 @@ it('requires step-up, blocks unready providers, audits successful revisions, and
     ($this->adminWrite)('unknown', ['value' => 'manual', 'revision' => 0], 'unknown-area')->assertNotFound();
     ($this->adminWrite)('payment', ['value' => 'invalid', 'revision' => 0], 'invalid-value')->assertUnprocessable();
     ($this->adminWrite)('payment', $body, 'not-ready')->assertStatus(409)->assertJsonPath('code', 'PROVIDER_NOT_READY')
-        ->assertJsonPath('errors.reasons.2', 'Adapter Payment Service belum tersedia');
+        ->assertJsonPath('errors.reasons', ['KOMERCE_PAYMENT_KEY belum diisi', 'KOMERCE_CALLBACK_KEY belum diisi']);
     $this->assertDatabaseHas('provider_modes', ['key' => 'payment', 'value' => 'manual', 'revision' => 0]);
     $this->assertDatabaseMissing('audit_logs', ['action' => 'ProviderModeChanged']);
     ($this->adminWrite)('payment', ['value' => 'manual', 'revision' => 0], 'same-value')->assertOk()
@@ -110,7 +110,7 @@ it('denies mode changes without manage permission', function () {
     ($this->adminWrite)('payment', ['value' => 'manual', 'revision' => 0])->assertForbidden();
 });
 
-it('blocks customer manual payment and shipping-master writes while preserving staff proof review', function () {
+it('blocks new manual payments and shipping-master writes while preserving existing manual payments', function () {
     $intent = ['invoice_numbers' => [$this->invoice->number], 'bank_account_code' => 'MAIN'];
     $number = $this->postJson('/api/v1/payments', $intent, ['Idempotency-Key' => 'open-before-mode'])->assertOk()->json('data.number');
     $file = (string) Str::ulid();
@@ -119,11 +119,11 @@ it('blocks customer manual payment and shipping-master writes while preserving s
         'collection' => 'payment_proof', 'uploaded_by' => $this->buyer->id, 'status' => 'READY', 'object_key' => 'proof/'.$file,
         'mime' => 'image/png', 'size_bytes' => 100, 'sha256' => str_repeat('a', 64),
     ]);
-    $this->postJson("/api/v1/payments/$number/proofs", ['file_id' => $file], ['Idempotency-Key' => 'proof-before-mode'])->assertOk();
     DB::table('provider_modes')->where('key', 'payment')->update(['value' => 'rajaongkir']);
     DB::table('provider_modes')->where('key', 'shipping')->update(['value' => 'rajaongkir']);
     $this->postJson('/api/v1/payments', $intent, ['Idempotency-Key' => 'open-after-mode'])->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MODE_INACTIVE');
-    $this->postJson("/api/v1/payments/$number/proofs", ['file_id' => $file], ['Idempotency-Key' => 'proof-after-mode'])->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MODE_INACTIVE');
+    $this->postJson("/api/v1/payments/$number/proofs", ['file_id' => $file], ['Idempotency-Key' => 'proof-after-mode'])->assertOk()
+        ->assertJsonPath('data.status', 'WAITING_CONFIRMATION');
     $this->getJson('/api/v1/bank-accounts')->assertOk()->assertJsonPath('data', []);
 
     ($this->openSession)([], false, 'admin');

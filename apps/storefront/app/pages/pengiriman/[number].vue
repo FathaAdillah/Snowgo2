@@ -27,8 +27,8 @@ async function claim() {
         <section class="panel stack">
           <h2>{{ s.number }}</h2>
           <NuxtLink :to="'/pesanan/' + s.order_number">{{ s.order_number }}</NuxtLink>
-          <p>{{ s.carrier_label }} · {{ s.service_code }} · {{ s.status }}</p>
-          <p>Resi {{ s.tracking_number || 'belum tersedia' }}</p>
+          <p>{{ s.carrier_label || (s.provider === 'KOMERCE' ? 'Komerce' : 'Kurir belum tersedia') }} · {{ s.service_code }} · {{ s.status }}</p>
+          <p>Resi/AWB {{ s.tracking_number || 'belum tersedia' }}</p>
           <p
             v-for="item in s.items"
             :key="item.id"

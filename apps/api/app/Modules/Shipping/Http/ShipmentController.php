@@ -10,6 +10,8 @@ use App\Modules\Shipping\Tracking;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiProblem;
 use App\Support\Http\ApiResponse;
+use App\Support\Providers\KomerceClient;
+use App\Support\Providers\KomerceFailure;
 use Closure;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response;
@@ -20,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 
 final class ShipmentController
 {
-    #[Response(200, type: 'array{success:bool,message:string,data:list<array{service_id:int,service_code:string,carrier_label:string,amount:int,source:string,rate_key:string}>,meta:array{request_id:string}}')]
+    #[Response(200, type: "array{success:bool,message:string,data:list<array{service_id:int,service_code:string,carrier_label:string,amount:int,source:'API_CO_ID'|'KOMERCE'|'MANUAL',rate_key:string}>,meta:array{request_id:string}}")]
     public function options(Request $request): JsonResponse
     {
         $d = $request->validate(['order_number' => 'required|string|max:40', 'warehouse_id' => 'required|integer|min:1', 'measured_weight_g' => 'required|integer|between:1,2147483647']);
@@ -43,7 +45,7 @@ final class ShipmentController
         return ApiResponse::success($offers->all())->header('Cache-Control', 'private, no-store');
     }
 
-    private const ROW = 'array{number:string,order_number:string,method:string,status:string,packing_status:string,carrier_label:string,service_code:string,tracking_number:string|null,shipping_amount:int,shipped_at:string|null,items:list<array{id:string,order_item_id:string,name:string,qty:int}>,tracking:list<array{status:string,occurred_at:string}>}';
+    private const ROW = 'array{number:string,order_number:string,method:string,status:string,packing_status:string,carrier_label:string,service_code:string,tracking_number:string|null,shipping_amount:int,shipped_at:string|null,provider:string,provider_order_no:string|null,provider_awb:string|null,provider_order_state:string,items:list<array{id:string,order_item_id:string,name:string,qty:int}>,tracking:list<array{status:string,occurred_at:string}>}';
 
     private const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 
@@ -131,8 +133,43 @@ final class ShipmentController
     public function cancel(Request $request, string $number): JsonResponse
     {
         $d = $request->validate(['reason_code' => 'required|string|max:48']);
+        ApiInput::fields($request, $d);
+        $authorize = function () use ($request): string {
+            $user = $request->user()->fresh();
+            foreach ($request->route()->gatherMiddleware() as $middleware) {
+                if (str_starts_with($middleware, 'can:')) {
+                    abort_unless($user?->can(substr($middleware, 4)), 403);
+                }
+            }
 
-        return self::write($request, $d, fn () => Packages::detail(Packages::act($number, 'cancel', $d, $request->user()->id)));
+            return 'user:'.$request->user()->id;
+        };
+
+        return app(IdempotentMutation::class)->runPrepared($request, $authorize, function () use ($authorize, $request, $number, $d): Closure {
+            $authorize();
+            $providerOrder = DB::transaction(fn () => Packages::preflightCancel($number, $d['reason_code']));
+            if ($providerOrder !== null) {
+                if (blank(config('services.komerce.delivery_key'))) {
+                    throw new ApiProblem(409, 'KOMERCE_DELIVERY_KEY_MISSING', 'KOMERCE_DELIVERY_KEY belum diisi');
+                }
+                try {
+                    $result = app(KomerceClient::class)->request('delivery', 'PUT', '/order/api/v1/orders/cancel', body: ['order_no' => $providerOrder]);
+                } catch (KomerceFailure $failure) {
+                    throw new ApiProblem(
+                        409,
+                        'PROVIDER_CANCEL_REFUSED',
+                        'Komerce belum menyetujui pembatalan order.',
+                        $failure->retryAfter === null ? [] : ['retry_after' => $failure->retryAfter],
+                        $failure->retryAfter === null ? [] : ['Retry-After' => (string) $failure->retryAfter],
+                    );
+                }
+                if (($result['meta']['status'] ?? null) !== 'success') {
+                    throw new ApiProblem(409, 'PROVIDER_CANCEL_REFUSED', 'Komerce menolak pembatalan order.');
+                }
+            }
+
+            return fn () => ApiResponse::success(Packages::detail(Packages::act($number, 'cancel', $d, $request->user()->id)));
+        })->header('Cache-Control', 'private, no-store');
     }
 
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]

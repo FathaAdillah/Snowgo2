@@ -41,6 +41,59 @@ test('directory links accept the individual view permissions of their resources'
   assert.deepEqual(directorySources('constructor'), [])
 })
 
+test('region mapping remains available to authorized staff in any shipping mode', async () => {
+  const source = directorySources('regions')[0]
+  const table = await render('components/DirectoryTable', ['shipping.region.map'], {
+    rows: [{ id: 12, code: 'BDG', name: 'Bandung' }]
+  }, { source })
+
+  assert.match(table.html, /Petakan/)
+  assert.ok(table.buttons.Petakan)
+  assert.deepEqual(table.requests.map(request => request.url()), [`${inventory.inventoryApi}/${source.endpoint}`])
+})
+
+test('uncertain Komerce shipments stay operable and require a confirmed acknowledged retry', async () => {
+  const shipment = {
+    number: 'SHP-1',
+    order_number: 'ORD-1',
+    method: 'READY_TO_SHIP',
+    status: 'PENDING',
+    packing_status: 'READY_FOR_DISPATCH',
+    carrier_label: 'Komerce',
+    service_code: 'REG',
+    tracking_number: null,
+    provider: 'KOMERCE',
+    provider_order_no: null,
+    provider_order_state: 'UNCERTAIN',
+    items: [],
+    tracking: []
+  }
+  const page = await render('components/ShippingPackageList', ['shipping.awb.create'], { rows: [shipment], selected: shipment })
+
+  assert.match(page.html, /Status order Komerce belum pasti/)
+  assert.ok(page.buttons['Coba ulang setelah pemeriksaan'])
+  assert.deepEqual(page.requests.map(request => request.url), [`${inventory.inventoryApi}/shipments`])
+
+  const originalWindow = globalThis.window
+  let confirmations = 0
+  globalThis.window = {
+    confirm: () => {
+      confirmations++
+      return true
+    }
+  }
+  try {
+    page.buttons['Coba ulang setelah pemeriksaan'].onClick()
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window
+    else globalThis.window = originalWindow
+  }
+
+  assert.equal(confirmations, 1)
+  assert.deepEqual(page.state.action.value.body, { acknowledge_uncertain: true })
+  assert.match(page.state.action.value.url, /shipments\/SHP-1\/komerce-orders$/)
+})
+
 test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
   const fixture = { params: { group: 'taxonomy' }, rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
   const { html, requests } = await render('pages/directory/[group]', ['catalog.brand.view'], fixture)
@@ -228,7 +281,7 @@ async function render(path, grants, fixture = {}, props = {}) {
     formatRupiah: String, computed, reactive, ref, watch, useTemplateRef, useHead() {}, definePageMeta(value) { meta = value },
     useRoute: () => ({ query: fixture.route ?? {}, params: fixture.params ?? {} }), useAdminAuth: () => ({ can: grant => grants.includes(grant) }),
     useFetch(url, options) {
-      requests.push({ url, query: options.query })
+      if (options.immediate !== false) requests.push({ url, query: options.query })
       return {
         data: ref({ data: fixture.rows ?? [wh], meta: { page: 1, per_page: 20, total: fixture.total ?? 1, next_cursor: fixture.cursor } }),
         status: ref(fixture.status ?? 'success'), refresh: () => requests.push({ url })
@@ -236,7 +289,16 @@ async function render(path, grants, fixture = {}, props = {}) {
     }
   })
   const component = await load(`${path}.vue`)
-  const app = createSSRApp({ ...component, setup: (p, ctx) => (state = component.setup(p, ctx)) }, props)
+  const app = createSSRApp({
+    ...component,
+    setup: (p, ctx) => {
+      state = component.setup(p, ctx)
+      if (fixture.selected && state.selected) state.selected.value = fixture.selected
+      if (fixture.prepare) fixture.prepare(state)
+
+      return state
+    }
+  }, props)
   for (const [name, value] of Object.entries(components)) app.component(name, value)
   app.component('DashboardDateRangePicker', () => h('span'))
   app.component('DashboardFinanceTrend', () => h('svg'))
@@ -339,6 +401,57 @@ test('finance payment actions require their own grant and a claim belonging to t
   assert.doesNotMatch((await show(rows)).html, /Unduh bukti|Lepas review|Tolak/)
   assert.doesNotMatch((await show({ ...rows, claimed_by_me: false }, 'payments.payment.verify')).html, /Tolak/)
   assert.match((await show(rows, 'payments.payment.verify')).html, /Tolak/)
+})
+
+test('Komerce reconciliation actions require an expired payment without a live case and recovery access', async () => {
+  const number = 'PAY-KOMERCE'
+  const base = { number, amount: 10000, status: 'EXPIRED', provider: 'KOMERCE', invoice_numbers: ['INV-1'], proof_ids: [], expires_at: '2027-01-01T00:00:00Z', latest_reconciliation_status: null }
+  const show = (row, ...grants) => render('pages/finance/payments/[number]', ['payments.payment.view', ...grants], { rows: row, params: { number } })
+
+  const first = await show(base, 'payments.payment.recover')
+  assert.ok(first.buttons['Buka rekonsiliasi'])
+  assert.match(first.html, /Kode alasan rekonsiliasi/)
+  first.state.reason.value = 'AMOUNT_MISMATCH'
+  first.buttons['Buka rekonsiliasi'].onClick()
+  assert.equal(first.state.action.value.url, `/api/v1/admin/payments/${number}/reconciliations`)
+  assert.deepEqual(first.state.action.value.body, { reason_code: 'AMOUNT_MISMATCH' })
+
+  const rejected = await show({ ...base, status: 'CANCELLED', latest_reconciliation_status: 'REJECTED' }, 'payments.payment.recover')
+  assert.ok(rejected.buttons['Buka ulang rekonsiliasi'])
+  assert.match(rejected.html, /Kode alasan rekonsiliasi/)
+
+  const open = await show({ ...base, latest_reconciliation_status: 'OPEN' }, 'payments.payment.recover')
+  assert.equal(open.buttons['Buka rekonsiliasi'], undefined)
+  assert.doesNotMatch(open.html, /Kode alasan rekonsiliasi/)
+
+  const noPermission = await show(base)
+  assert.equal(noPermission.buttons['Buka rekonsiliasi'], undefined)
+  assert.doesNotMatch(noPermission.html, /Kode alasan rekonsiliasi/)
+})
+
+test('generic reconciliation offers a permitted Komerce gateway reopen action', async () => {
+  const payment = 'PAY-KOMERCE/1'
+  const text = 'Pembayaran gateway Komerce dibuka dari halaman detail pembayaran.'
+  const show = (...grants) => render('pages/finance/reconciliations', grants, {
+    rows: [],
+    prepare: (state) => {
+      state.payment.value = payment
+      state.reason.value = 'AMOUNT_MISMATCH'
+      state.action.value = { url: `/api/v1/admin/payments/${encodeURIComponent(payment)}/reconciliations`, method: 'POST', body: { bank_tx_ref: 'MANUAL-REFERENCE' }, label: 'Buka kasus' }
+      state.actionFailed({ data: { errors: { bank_tx_ref: ['The bank tx ref field is prohibited.'] } } })
+    }
+  })
+  const page = await show('payments.reconciliation.view', 'payments.payment.recover')
+  assert.equal(page.buttons[text], undefined)
+  assert.ok(page.buttons['Buka rekonsiliasi gateway'])
+  page.buttons['Buka rekonsiliasi gateway'].onClick()
+  assert.equal(page.state.action.value.url, `/api/v1/admin/payments/${encodeURIComponent(payment)}/reconciliations`)
+  assert.deepEqual(page.state.action.value.body, { reason_code: 'AMOUNT_MISMATCH' })
+
+  const detail = await show('payments.reconciliation.view', 'payments.payment.recover', 'payments.payment.view')
+  assert.ok(detail.buttons[text])
+  assert.equal(detail.buttons[text].to, `/finance/payments/${encodeURIComponent(payment)}`)
+  assert.deepEqual(page.requests.map(request => request.url), ['/api/v1/admin/payment-reconciliations'])
 })
 
 test('warehouse screen separates create-only, view, update and archive', async () => {
@@ -562,10 +675,10 @@ test('shipping readers see packages but cannot plan without action grants', asyn
   const reader = await show(['shipping.shipment.view'])
   assert.equal(reader.meta.permission, 'shipping.shipment.view')
   assert.equal(reader.meta.alias, undefined)
-  assert.equal(reader.requests[0].query.value.status, undefined)
+  assert.equal(reader.requests.find(r => r.url.endsWith('/shipments')).query.value.status, undefined)
   const tracker = await render('pages/shipping/tracking', ['shipping.shipment.view'], { rows: [] })
   assert.equal(tracker.meta.permission, 'shipping.shipment.view')
-  assert.equal(tracker.requests[0].query.value.status, 'FAILED')
+  assert.equal(tracker.requests.find(r => r.url.endsWith('/shipments')).query.value.status, 'FAILED')
   assert.match(tracker.html, /Tracking pengiriman/)
   assert.doesNotMatch(reader.html, /Tinjau paket/)
   assert.match((await show(['shipping.shipment.view', 'shipping.shipment.manage', 'shipping.shipment.create'])).html, /Tinjau paket/)

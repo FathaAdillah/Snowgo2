@@ -4,7 +4,7 @@ import type { ApiError } from '@snowego/api-types'
 const props = defineProps<{
   action: { url: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: Record<string, unknown>, label: string }
 }>()
-const emit = defineEmits<{ saved: [], cancel: [] }>()
+const emit = defineEmits<{ saved: [], cancel: [], failed: [error: unknown] }>()
 const { stepUp, csrf } = useAdminAuth()
 const toast = useToast()
 const key = crypto.randomUUID()
@@ -40,6 +40,7 @@ async function submit() {
     toast.add({ title: 'Perubahan tersimpan', color: 'success' })
     emit('saved')
   } catch (err) {
+    emit('failed', err)
     const data = (err as { data?: Partial<ApiError> }).data
     if (data?.code === 'STEP_UP_REQUIRED') verify.value = true
     else notice.value = Object.values(data?.errors ?? {}).flat().join(' ') || authErrorMessage(err)

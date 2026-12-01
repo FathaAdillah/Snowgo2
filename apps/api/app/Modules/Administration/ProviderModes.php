@@ -32,15 +32,22 @@ final class ProviderModes
                 $reasons[] = 'KOMERCE_CALLBACK_KEY belum diisi';
             }
 
-            return [...$reasons, 'Adapter Payment Service belum tersedia'];
+            return $reasons;
         }
 
         if ($area === 'shipping' && $value === ShippingMode::RajaOngkir->value) {
             $reasons = blank(config('services.komerce.delivery_key'))
                 ? ['KOMERCE_DELIVERY_KEY belum diisi']
                 : [];
+            if (blank(config('services.komerce.shipper_phone'))) {
+                $reasons[] = 'KOMERCE_SHIPPER_PHONE belum diisi';
+            }
+            $district = DB::table('warehouses')->where(['is_default' => true, 'active' => true])->value('district_id');
+            if (! $district || ! DB::table('komerce_destinations')->where('region_id', $district)->exists()) {
+                $reasons[] = 'Wilayah gudang belum dipetakan ke Komerce';
+            }
 
-            return [...$reasons, 'Adapter Shipping Delivery belum tersedia'];
+            return $reasons;
         }
 
         return [];

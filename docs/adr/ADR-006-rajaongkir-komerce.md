@@ -65,7 +65,9 @@ Fakta dokumentasi yang membatasi desain: Shipping Delivery hanya untuk paket Ent
 
 Aturan yang tidak berubah:
 
-- Transfer manual dan tarif manual tetap menjadi jalur cadangan saat provider gagal, kuota habis, atau dimatikan.
+- Transfer manual tetap tersedia sebagai pilihan terpisah. Dalam mode Pengiriman RajaOngkir penuh, tarif manual tidak menjadi fallback: paket tanpa pemetaan atau tarif Komship menghasilkan `NO_SHIPPING_RATE`.
+- AWB yang dikembalikan oleh permintaan pickup Komship masuk melalui aksi dispatch yang sama dengan pengiriman manual agar transisi fulfillment dan stok tetap satu sumber.
+- Webhook pengiriman hanya menerima `POST /api/v1/webhooks/komerce/delivery`; payload tanpa tanda tangan diperlakukan sebagai petunjuk, didedup memakai hash SHA-256 body mentah, lalu riwayat AWB diminta ulang dari Komerce.
 - Harga ongkir yang dibayar pembeli tetap snapshot saat checkout; respons provider disimpan sebagai bukti.
 - Webhook masuk lewat inbox idempoten (dedup per event/ID provider) lalu diproses job; status provider dinormalisasi ke status internal.
 - Callback pembayaran wajib lolos verifikasi HMAC atas raw body. Webhook pengiriman dan QRISLY yang tidak bertanda tangan memakai token rahasia di URL, lalu status dikonfirmasi ulang lewat endpoint detail/status sebelum mengubah data.

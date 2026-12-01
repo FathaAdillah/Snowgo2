@@ -33,7 +33,12 @@ final class References
             $query = DB::table('regions as r')->leftJoin('regions as p', 'p.id', '=', 'r.parent_id')
                 ->select('r.code', 'r.name', 'r.kind', 'p.code as parent_code');
 
-            return $public ? $query->where('r.active', true) : $query->addSelect('r.id', 'r.parent_id', 'r.active');
+            if ($public) {
+                return $query->where('r.active', true);
+            }
+
+            return $query->leftJoin('komerce_destinations as k', 'k.region_id', '=', 'r.id')
+                ->addSelect('r.id', 'r.parent_id', 'r.active', 'k.destination_id as komerce_destination_id', 'k.label as komerce_destination_label');
         }
         $query = DB::table($table.' as r')->select('r.id', 'r.code', 'r.active');
 

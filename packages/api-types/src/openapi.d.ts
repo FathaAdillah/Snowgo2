@@ -821,6 +821,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/komerce-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shipping.komerce-destinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/komerce-pickups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["shipping.komerce.pickup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders": {
         parameters: {
             query?: never;
@@ -1605,6 +1637,22 @@ export interface paths {
         patch: operations["geography.regions.update"];
         trace?: never;
     };
+    "/admin/regions/{id}/komerce-destination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["shipping.komerce-destination.map"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/request-orders": {
         parameters: {
             query?: never;
@@ -1893,6 +1941,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/shipment-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shipping.shipment.labels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/shipment-rate-options": {
         parameters: {
             query?: never;
@@ -1967,6 +2031,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["shipping.shipment.dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipments/{number}/komerce-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["shipping.shipment.komerce-order"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3039,6 +3119,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/payment-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payments.customer.methods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/payments": {
         parameters: {
             query?: never;
@@ -3433,6 +3529,38 @@ export interface paths {
         get: operations["public.sitemap-products"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/komerce/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["webhooks.komerce.delivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/webhooks/komerce/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["webhooks.komerce.payments"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8700,6 +8828,106 @@ export interface operations {
             };
         };
     };
+    "shipping.komerce-destinations": {
+        parameters: {
+            query: {
+                keyword: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: string;
+                            label: string;
+                        }[];
+                        /** @constant */
+                        message: "OK";
+                        meta: {
+                            request_id: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description An error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    "shipping.komerce.pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    pickup_date: string;
+                    pickup_time: string;
+                    /** @enum {string} */
+                    pickup_vehicle: "Motor" | "Mobil" | "Truk";
+                    shipment_numbers: string[];
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "orders.staff.index": {
         parameters: {
             query?: {
@@ -9485,6 +9713,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -9537,6 +9769,8 @@ export interface operations {
                             id: number;
                             opened_by_me: boolean;
                             payment_number: string;
+                            provider: string;
+                            provider_ref: string | null;
                             reason_code: string;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
@@ -9585,6 +9819,8 @@ export interface operations {
                             id: number;
                             opened_by_me: boolean;
                             payment_number: string;
+                            provider: string;
+                            provider_ref: string | null;
                             reason_code: string;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
@@ -9642,6 +9878,8 @@ export interface operations {
                             id: number;
                             opened_by_me: boolean;
                             payment_number: string;
+                            provider: string;
+                            provider_ref: string | null;
                             reason_code: string;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
@@ -9698,6 +9936,8 @@ export interface operations {
                             id: number;
                             opened_by_me: boolean;
                             payment_number: string;
+                            provider: string;
+                            provider_ref: string | null;
                             reason_code: string;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
@@ -9745,14 +9985,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -9798,14 +10046,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -9859,14 +10115,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -9901,9 +10165,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    bank_tx_ref: string;
+                    /** @description Required for MANUAL payments and prohibited for KOMERCE payments. */
+                    bank_tx_ref?: string;
                     reason_code: string;
-                    received_amount: number;
+                    /** @description Required for MANUAL payments and prohibited for KOMERCE payments. */
+                    received_amount?: number;
                 };
             };
         };
@@ -9921,6 +10187,8 @@ export interface operations {
                             id: number;
                             opened_by_me: boolean;
                             payment_number: string;
+                            provider: string;
+                            provider_ref: string | null;
                             reason_code: string;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
@@ -9938,6 +10206,7 @@ export interface operations {
             };
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
             422: components["responses"]["ValidationException"];
         };
     };
@@ -9973,14 +10242,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -14070,6 +14347,37 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "shipping.komerce-destination.map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    destination_id: string;
+                    label: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "requests.staff.index": {
         parameters: {
             query?: {
@@ -15957,6 +16265,43 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "shipping.shipment.labels": {
+        parameters: {
+            query: {
+                "numbers[]": string[];
+                page: "page_1" | "page_2" | "page_4" | "page_5" | "page_6";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    "Content-Disposition"?: "inline; filename=\"shipment-labels.pdf\"";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string | Record<string, never> | boolean;
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            422: components["responses"]["ValidationException"];
+            /** @description An error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     "shipping.provider.options": {
         parameters: {
             query: {
@@ -15982,7 +16327,8 @@ export interface operations {
                             rate_key: string;
                             service_code: string;
                             service_id: number;
-                            source: string;
+                            /** @enum {string} */
+                            source: "API_CO_ID" | "KOMERCE" | "MANUAL";
                         }[];
                         message: string;
                         meta: {
@@ -16051,6 +16397,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -16124,6 +16474,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -16177,6 +16531,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -16238,6 +16596,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -16301,6 +16663,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -16318,6 +16684,36 @@ export interface operations {
                         /** @constant */
                         success: true;
                     };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "shipping.shipment.komerce-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    acknowledge_uncertain?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
             401: components["responses"]["AuthenticationException"];
@@ -16367,6 +16763,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -20757,7 +21157,7 @@ export interface operations {
                                 id: string;
                                 service_code: string;
                                 /** @enum {string} */
-                                source: "API_CO_ID" | "MANUAL";
+                                source: "API_CO_ID" | "KOMERCE" | "MANUAL";
                             }[];
                         };
                         message: string;
@@ -22296,6 +22696,39 @@ export interface operations {
             };
         };
     };
+    "payments.customer.methods": {
+        parameters: {
+            query: {
+                amount: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            [key: string]: unknown;
+                        }[];
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "payments.customer.index": {
         parameters: {
             query?: {
@@ -22323,14 +22756,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -22366,8 +22807,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    bank_account_code: string;
+                    bank_account_code?: string;
+                    channel_code?: string;
                     invoice_numbers: string[];
+                    /** @enum {string} */
+                    payment_type?: "va" | "qris";
                 };
             };
         };
@@ -22383,14 +22827,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -22440,14 +22892,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -22490,14 +22950,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -22546,14 +23014,22 @@ export interface operations {
                             account_number?: string;
                             amount: number;
                             bank_code?: string;
+                            channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
                             currency: string;
                             expires_at: string;
+                            external_ref: string | null;
                             holder_name?: string;
                             invoice_numbers: string[];
+                            latest_reconciliation_status?: string | null;
                             number: string;
+                            payment_id?: string;
+                            payment_url?: string;
                             proof_ids: string[];
+                            provider: string;
+                            provider_expires_at?: string | null;
+                            qr_string?: string;
                             reason_code: string | null;
                             status: string;
                             submitted_at: string | null;
@@ -22569,13 +23045,22 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
-            /** @description An error */
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description Payment provider, state or idempotency conflict */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiError"];
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
                 };
             };
             422: components["responses"]["ValidationException"];
@@ -24457,6 +24942,10 @@ export interface operations {
                             number: string;
                             order_number: string;
                             packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -24509,6 +24998,190 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "webhooks.komerce.delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            received: boolean;
+                        };
+                        /** @constant */
+                        message: "OK";
+                        meta: {
+                            request_id: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        code: "INVALID_WEBHOOK";
+                        errors: null;
+                        /** @constant */
+                        message: "Payload webhook tidak lengkap.";
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                        success: boolean;
+                    } | {
+                        /** @constant */
+                        code: "INVALID_WEBHOOK";
+                        errors: null;
+                        /** @constant */
+                        message: "Payload webhook tidak valid.";
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                        success: boolean;
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    "webhooks.komerce.payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            received: boolean;
+                        };
+                        /** @constant */
+                        message: "OK";
+                        meta: {
+                            request_id: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        code: "INVALID_CALLBACK_SIGNATURE";
+                        errors: null;
+                        /** @constant */
+                        message: "Callback signature tidak valid.";
+                        meta: {
+                            request_id: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        code: "INVALID_WEBHOOK";
+                        errors: null;
+                        /** @constant */
+                        message: "Referensi pembayaran tidak ditemukan.";
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                        success: boolean;
+                    } | {
+                        /** @constant */
+                        code: "INVALID_WEBHOOK";
+                        errors: null;
+                        /** @constant */
+                        message: "Payload callback tidak valid.";
+                        meta: {
+                            [key: string]: unknown;
+                        };
+                        success: boolean;
+                    };
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        code: "PAYMENT_PROVIDER_UNAVAILABLE";
+                        errors: null;
+                        /** @constant */
+                        message: "Status pembayaran belum dapat dikonfirmasi.";
+                        meta: {
+                            request_id: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
         };
     };
     "customers.wishlist.index": {

@@ -9,6 +9,7 @@ use App\Modules\Geography\Http\Controllers\UnitController;
 use App\Modules\Geography\Master;
 use App\Modules\Identity\Http\Middleware\EnsureIdentity;
 use App\Modules\Identity\Http\Middleware\StaffOrigin;
+use App\Modules\Shipping\Http\KomerceDestinationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('customer-reasons', [ReasonController::class, 'choices'])->middleware(['auth:web', EnsureIdentity::class.':customer'])->name('customers.reasons');
@@ -27,4 +28,8 @@ Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdenti
         });
     }
     Route::post('region-imports', ImportController::class)->middleware('can:geography.region.import')->name('geography.regions.import');
+    Route::get('komerce-destinations', [KomerceDestinationController::class, 'search'])
+        ->middleware(['can:shipping.region.map', 'throttle:30,1'])->name('shipping.komerce-destinations');
+    Route::put('regions/{id}/komerce-destination', [KomerceDestinationController::class, 'map'])
+        ->whereNumber('id')->middleware('can:shipping.region.map')->name('shipping.komerce-destination.map');
 });
