@@ -8,12 +8,14 @@ Sumber status pengerjaan development. Setiap epic di bawah memiliki feature PRD,
 
 **Data presentasi:** isi 7 pesanan, baris barang, invoice dan katalog cocok sebelum/sesudah rilis (kolom baru sumber diskon tidak ikut perbandingan). Katalog publik tetap 8 produk. Tidak ada kupon atau pemakaian kupon; checkout belum menerapkan diskon. Seed trial tetap nonaktif dan database presentasi tidak dibersihkan.
 
+**Gate audit dependensi:** [PR #88](https://github.com/FathaAdillah/Snowgo2/pull/88) dan [PR #89](https://github.com/FathaAdillah/Snowgo2/pull/89) memperbarui `cross-spawn` ke 7.1.2 di lockfile; `npm audit --audit-level=high` kembali lulus (0 tinggi/kritis, 9 sedang). Perubahan hanya menyentuh tooling build, jadi trial tetap memakai `b080162` tanpa deploy ulang.
+
 **1 Desember 2026 · 37 dari 46 task selesai.** Status pengerjaan bukan persetujuan cutover produksi.
 
 | Status | Jumlah task | Cakupan |
 |---|---:|---|
 | `DONE` | 37 | TASK-001–036 dan TASK-044. Dashboard keuangan didahulukan untuk trial; bukan signoff go-live. |
-| `TESTING` | 1 | TASK-037: [baseline lokal](09-TESTING-STRATEGY.md#baseline-lokal-task-037) tersedia; kapasitas staging belum terukur. |
+| `TESTING` | 1 | TASK-037: [baseline lokal](09-TESTING-STRATEGY.md#baseline-lokal-task-037) tersedia; hasil host QA di [PR #86](https://github.com/FathaAdillah/Snowgo2/pull/86) belum di-merge dan p95 baru lulus 4 dari 10 run. |
 | `BLOCKED` | 3 | TASK-000 menunggu keputusan kebijakan; restore staging TASK-038 dilewati karena tidak ada host QA terpisah. Untuk TASK-039, PO sudah menyetujui go-live, tetapi bukti staging dan persetujuan Finance, Gudang, serta Platform belum lengkap. |
 | `IN_PROGRESS` | 1 | TASK-040: editor dan aturan target promo/kupon, rekonsiliasi kuota serta rincian harga pembeli telah dirilis ke trial. Integrasi harga checkout hingga invoice dan uji siklus penuh belum selesai. |
 | `NOT_STARTED` | 4 | TASK-041–043 dan TASK-045, termasuk laporan laba rugi. |
