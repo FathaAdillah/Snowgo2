@@ -151,6 +151,7 @@ final class PaymentController
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
     #[HeaderParameter('X-XSRF-TOKEN', required: true, type: 'string')]
     #[Response(200, 'Proof submitted', type: PaymentData::ONE)]
+    #[Response(409, 'Payment provider, state or idempotency conflict', type: ApiResponse::ERROR_SCHEMA)]
     public function proof(Request $request, string $number): JsonResponse
     {
         $data = $request->validate(['file_id' => 'required|string|ulid']);
