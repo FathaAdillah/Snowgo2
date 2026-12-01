@@ -249,8 +249,9 @@ test('retrying after a Komerce provider failure starts a fresh payment attempt',
   globalThis.$fetch = async (path, options) => {
     if (path === '/sanctum/csrf-cookie') return
     calls.push(options)
-    const failure = calls.length === 1 ? 'PAYMENT_PROVIDER_UNAVAILABLE'
-      : calls.length === 3 ? 'PAYMENT_PROVIDER_FAILED' : null
+    let failure = null
+    if (calls.length === 1) failure = 'PAYMENT_PROVIDER_UNAVAILABLE'
+    else if (calls.length === 3) failure = 'PAYMENT_PROVIDER_FAILED'
     if (failure) throw { status: 502, data: { code: failure } }
     return { data: { number: 'PAY-TEST' } }
   }
