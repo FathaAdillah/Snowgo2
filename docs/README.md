@@ -20,6 +20,7 @@ Dokumentasi ini memuat rancangan sekaligus panduan untuk fitur yang sudah tersed
 - [ADR-003 Reservasi inventory](adr/ADR-003-inventory-reservation.md)
 - [ADR-004 Abstraksi payment](adr/ADR-004-payment-architecture.md)
 - [ADR-005 Adapter shipping](adr/ADR-005-shipping-provider.md)
+- [ADR-006 RajaOngkir/Komerce](adr/ADR-006-rajaongkir-komerce.md)
 
 ## Diagram
 
