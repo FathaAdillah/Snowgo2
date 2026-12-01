@@ -6,6 +6,8 @@ const base = '/payments/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/payments/{number}'>>('/api/v1' + base, { server: false })
 const { data: providerModes } = await useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', { server: false })
 const payment = computed(() => data.value?.data)
+// Background polling must not unmount the proof uploader or a pending file picker.
+const viewStatus = computed(() => payment.value ? 'success' : status.value)
 const paymentDeadline = computed(() => {
   const localExpiry = payment.value?.expires_at
   const providerExpiry = payment.value?.provider_expires_at
@@ -59,7 +61,7 @@ async function cancel() {
   <section class="stack">
     <h1>Pembayaran transfer</h1>
     <StoreResult
-      :status="status"
+      :status="viewStatus"
       @retry="refresh()"
     >
       <template v-if="payment">
