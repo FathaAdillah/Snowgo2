@@ -29,8 +29,9 @@ return new class extends Migration
             ALTER TABLE shipments
                 ADD COLUMN provider varchar(16) NOT NULL DEFAULT 'MANUAL',
                 ADD COLUMN provider_order_no varchar(64) UNIQUE,
+                ADD COLUMN provider_awb varchar(120),
                 ADD COLUMN provider_order_state varchar(20) NOT NULL DEFAULT 'NONE'
-                    CHECK(provider_order_state IN ('NONE','CREATING','CREATED','FAILED','PICKED_UP'));
+                    CHECK(provider_order_state IN ('NONE','CREATING','CREATED','FAILED','AWB_ISSUED','PICKED_UP'));
             UPDATE shipments s SET provider=f.provider FROM provider_freights f WHERE s.provider_freight_id=f.id;
             SQL);
     }
@@ -43,7 +44,7 @@ return new class extends Migration
             ALTER TABLE provider_freights
                 ALTER COLUMN origin_code TYPE varchar(12),
                 ALTER COLUMN destination_code TYPE varchar(12);
-            ALTER TABLE shipments DROP COLUMN provider_order_state, DROP COLUMN provider_order_no, DROP COLUMN provider;
+            ALTER TABLE shipments DROP COLUMN provider_order_state, DROP COLUMN provider_awb, DROP COLUMN provider_order_no, DROP COLUMN provider;
             DROP TABLE komerce_destinations;
             SQL);
     }

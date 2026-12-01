@@ -42479,6 +42479,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
@@ -42540,6 +42546,7 @@
                                                 "shipped_at",
                                                 "provider",
                                                 "provider_order_no",
+                                                "provider_awb",
                                                 "provider_order_state",
                                                 "items",
                                                 "tracking"
@@ -42849,6 +42856,12 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "provider_awb": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "provider_order_state": {
                                                         "type": "string"
                                                     },
@@ -42910,6 +42923,7 @@
                                                     "shipped_at",
                                                     "provider",
                                                     "provider_order_no",
+                                                    "provider_awb",
                                                     "provider_order_state",
                                                     "items",
                                                     "tracking"
@@ -43118,6 +43132,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
@@ -43179,6 +43199,7 @@
                                                 "shipped_at",
                                                 "provider",
                                                 "provider_order_no",
+                                                "provider_awb",
                                                 "provider_order_state",
                                                 "items",
                                                 "tracking"
@@ -43297,6 +43318,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
@@ -43358,6 +43385,7 @@
                                                 "shipped_at",
                                                 "provider",
                                                 "provider_order_no",
+                                                "provider_awb",
                                                 "provider_order_state",
                                                 "items",
                                                 "tracking"
@@ -43526,6 +43554,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
@@ -43587,6 +43621,7 @@
                                                 "shipped_at",
                                                 "provider",
                                                 "provider_order_no",
+                                                "provider_awb",
                                                 "provider_order_state",
                                                 "items",
                                                 "tracking"
@@ -43745,6 +43780,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
@@ -43806,6 +43847,7 @@
                                                 "shipped_at",
                                                 "provider",
                                                 "provider_order_no",
+                                                "provider_awb",
                                                 "provider_order_state",
                                                 "items",
                                                 "tracking"
@@ -43959,6 +44001,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
@@ -44020,6 +44068,7 @@
                                                 "shipped_at",
                                                 "provider",
                                                 "provider_order_no",
+                                                "provider_awb",
                                                 "provider_order_state",
                                                 "items",
                                                 "tracking"
@@ -44192,6 +44241,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
@@ -44253,6 +44308,7 @@
                                                 "shipped_at",
                                                 "provider",
                                                 "provider_order_no",
+                                                "provider_awb",
                                                 "provider_order_state",
                                                 "items",
                                                 "tracking"

@@ -58,7 +58,7 @@ final class KomerceShippingController
         })->header('Cache-Control', 'private, no-store');
     }
 
-    public function pickup(Request $request, KomerceClient $komerce, ProviderModes $modes): JsonResponse
+    public function pickup(Request $request, KomerceClient $komerce, ProviderModes $modes, KomerceDelivery $delivery): JsonResponse
     {
         $this->requireMode($modes);
         $data = $request->validate([
@@ -75,14 +75,16 @@ final class KomerceShippingController
         }
         $actor = $request->user();
 
-        return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.pickup.create']), function () use ($data, $actor, $komerce): Closure {
-            /** @var array<string, array{number:string,service_code:string,order_no:string}> $shipments */
+        return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.pickup.create']), function () use ($data, $actor, $komerce, $delivery): Closure {
+            /** @var array<string, array{id:int,number:string,service_code:string,order_no:string,provider_awb:string|null,provider_order_state:string}> $shipments */
             $shipments = DB::transaction(function () use ($data): array {
                 $rows = [];
                 $warehouse = null;
                 foreach (DB::table('shipments')->whereIn('number', $data['shipment_numbers'])->orderBy('id')->pluck('number') as $number) {
                     [$order, $shipment] = Packages::lock($number);
-                    if ($shipment->provider !== 'KOMERCE' || $shipment->provider_order_no === null || $shipment->provider_order_state !== 'CREATED') {
+                    if ($shipment->provider !== 'KOMERCE' || $shipment->provider_order_no === null
+                        || ! in_array($shipment->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
+                        || ($shipment->provider_order_state === 'AWB_ISSUED' && ! $shipment->provider_awb)) {
                         throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Semua paket harus memiliki order Komerce yang siap pickup.');
                     }
                     if ($warehouse !== null && $warehouse !== $shipment->warehouse_id) {
@@ -90,7 +92,14 @@ final class KomerceShippingController
                     }
                     $warehouse = $shipment->warehouse_id;
                     Packages::requireDispatchReady($order, $shipment);
-                    $rows[$shipment->provider_order_no] = ['number' => $number, 'service_code' => $shipment->service_code, 'order_no' => $shipment->provider_order_no];
+                    $rows[$shipment->provider_order_no] = [
+                        'id' => $shipment->id,
+                        'number' => $number,
+                        'service_code' => $shipment->service_code,
+                        'order_no' => $shipment->provider_order_no,
+                        'provider_awb' => $shipment->provider_awb,
+                        'provider_order_state' => $shipment->provider_order_state,
+                    ];
                 }
                 if (count($rows) !== count($data['shipment_numbers'])) {
                     abort(404);
@@ -98,42 +107,49 @@ final class KomerceShippingController
 
                 return $rows;
             });
-            try {
-                $response = $komerce->request('delivery', 'POST', '/order/api/v1/pickup/request', [
-                    'pickup_date' => $data['pickup_date'],
-                    'pickup_time' => $data['pickup_time'],
-                ], [
-                    'pickup_date' => $data['pickup_date'],
-                    'pickup_time' => $data['pickup_time'],
-                    'pickup_vehicle' => $data['pickup_vehicle'],
-                    'orders' => array_map(fn ($row) => ['order_no' => $row['order_no']], array_values($shipments)),
-                ]);
-            } catch (KomerceFailure $failure) {
-                throw $this->providerProblem($failure, 'PROVIDER_PICKUP_UNAVAILABLE');
+            $toRequest = array_filter($shipments, fn ($shipment) => $shipment['provider_order_state'] === 'CREATED');
+            $pickupResults = [];
+            if ($toRequest !== []) {
+                try {
+                    $response = $komerce->request('delivery', 'POST', '/order/api/v1/pickup/request', [
+                        'pickup_date' => $data['pickup_date'],
+                        'pickup_time' => $data['pickup_time'],
+                    ], [
+                        'pickup_date' => $data['pickup_date'],
+                        'pickup_time' => $data['pickup_time'],
+                        'pickup_vehicle' => $data['pickup_vehicle'],
+                        'orders' => array_map(fn ($row) => ['order_no' => $row['order_no']], array_values($toRequest)),
+                    ]);
+                } catch (KomerceFailure $failure) {
+                    throw $this->providerProblem($failure, 'PROVIDER_PICKUP_UNAVAILABLE');
+                }
+                foreach (is_array($response['data'] ?? null) ? $response['data'] : [] as $result) {
+                    if (is_array($result) && is_string($result['order_no'] ?? null)) {
+                        $pickupResults[$result['order_no']] = $result;
+                    }
+                }
             }
             $results = [];
-            foreach (is_array($response['data'] ?? null) ? $response['data'] : [] as $result) {
-                if (! is_array($result) || ! is_string($result['order_no'] ?? null) || ! isset($shipments[$result['order_no']])) {
-                    continue;
-                }
-                $shipment = $shipments[$result['order_no']];
-                if (($result['status'] ?? null) !== 'success' || ! is_string($result['awb'] ?? null) || $result['awb'] === '') {
+            foreach ($shipments as $orderNo => $shipment) {
+                $result = $pickupResults[$orderNo] ?? null;
+                $awb = $shipment['provider_awb'];
+                if ($shipment['provider_order_state'] === 'CREATED'
+                    && is_array($result) && ($result['status'] ?? null) === 'success'
+                    && is_string($result['awb'] ?? null) && $result['awb'] !== '') {
+                    $awb = $result['awb'];
+                    $delivery->saveAwbIssued($shipment['id'], $awb);
+                } elseif ($shipment['provider_order_state'] === 'CREATED') {
                     $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
 
                     continue;
                 }
                 try {
-                    DB::transaction(function () use ($shipment, $result, $actor) {
-                        Packages::act($shipment['number'], 'dispatch', ['service_code' => $shipment['service_code'], 'tracking_number' => $result['awb']], $actor->id);
+                    DB::transaction(function () use ($shipment, $awb, $actor) {
+                        Packages::act($shipment['number'], 'dispatch', ['service_code' => $shipment['service_code'], 'tracking_number' => $awb], $actor->id);
                         DB::table('shipments')->where('number', $shipment['number'])->update(['provider_order_state' => 'PICKED_UP']);
                     });
-                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'DISPATCHED', 'tracking_number' => $result['awb']];
+                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'DISPATCHED', 'tracking_number' => $awb];
                 } catch (\Throwable) {
-                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
-                }
-            }
-            foreach ($shipments as $shipment) {
-                if (! collect($results)->contains('shipment_number', $shipment['number'])) {
                     $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
                 }
             }

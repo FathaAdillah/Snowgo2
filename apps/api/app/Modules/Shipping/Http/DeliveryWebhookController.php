@@ -25,20 +25,22 @@ final class DeliveryWebhookController
             return ApiResponse::error('INVALID_WEBHOOK', 'Payload webhook tidak lengkap.', 422);
         }
         $key = hash('sha256', $raw);
-        $inserted = DB::table('provider_webhook_events')->insertOrIgnore([
+        DB::table('provider_webhook_events')->insertOrIgnore([
             'provider' => 'KOMERCE_DELIVERY',
             'event_key' => $key,
             'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
             'received_at' => now(),
         ]);
-        if ($inserted) {
-            try {
-                $tracking->refreshFromHint($payload['order_no'], $payload['cnote']);
-                DB::table('provider_webhook_events')->where(['provider' => 'KOMERCE_DELIVERY', 'event_key' => $key])->update(['processed_at' => now()]);
-            } catch (\Throwable) {
-                DB::table('provider_webhook_events')->where(['provider' => 'KOMERCE_DELIVERY', 'event_key' => $key])
-                    ->update(['processed_at' => now(), 'error' => 'Provider history refresh failed.']);
-            }
+        $event = DB::table('provider_webhook_events')->where(['provider' => 'KOMERCE_DELIVERY', 'event_key' => $key])->first();
+        if ($event?->processed_at !== null) {
+            return ApiResponse::success(['received' => true]);
+        }
+        try {
+            $tracking->refreshFromHint($payload['order_no'], $payload['cnote']);
+            DB::table('provider_webhook_events')->where('id', $event->id)->update(['processed_at' => now(), 'error' => null]);
+        } catch (\Throwable) {
+            DB::table('provider_webhook_events')->where('id', $event->id)
+                ->update(['error' => 'Provider history refresh failed.']);
         }
 
         return ApiResponse::success(['received' => true]);

@@ -28,7 +28,7 @@ final class Packages
     /** @return array<string,mixed> */
     public static function detail(string $number, ?int $owner = null): array
     {
-        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))->first(['s.id', 's.number', 'o.number as order_number', 'o.selling_method as method', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.provider', 's.provider_order_no', 's.provider_order_state']) ?? abort(404);
+        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))->first(['s.id', 's.number', 'o.number as order_number', 'o.selling_method as method', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.provider', 's.provider_order_no', 's.provider_awb', 's.provider_order_state']) ?? abort(404);
         $id = $s->id;
         unset($s->id);
         $s->shipped_at = $s->shipped_at ? Carbon::parse($s->shipped_at)->toISOString() : null;
