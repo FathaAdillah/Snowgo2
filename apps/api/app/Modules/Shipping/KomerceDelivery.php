@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\DB;
 final class KomerceDelivery
 {
     /** @return array{shipment_id:int,existing_order_no:string|null,payload:array<string,mixed>|null} */
-    public function beginOrder(string $number, int $actor): array
+    public function beginOrder(string $number, int $actor, bool $acknowledgeUncertain = false): array
     {
-        return DB::transaction(function () use ($number, $actor): array {
+        return DB::transaction(function () use ($number, $actor, $acknowledgeUncertain): array {
             [$order, $shipment] = Packages::lock($number);
             Packages::requireDispatchReady($order, $shipment);
             if ($shipment->provider !== 'KOMERCE') {
@@ -24,6 +24,9 @@ final class KomerceDelivery
             }
             if ($shipment->provider_order_state === 'CREATING') {
                 throw new ApiProblem(409, 'PROVIDER_REQUEST_IN_PROGRESS', 'Permintaan order Komerce sebelumnya masih perlu direkonsiliasi.');
+            }
+            if ($shipment->provider_order_state === 'UNCERTAIN' && ! $acknowledgeUncertain) {
+                throw new ApiProblem(409, 'PROVIDER_ORDER_UNCERTAIN', 'Periksa dashboard Komerce untuk memastikan order belum dibuat sebelum mencoba ulang.');
             }
             $payload = $this->orderPayload($order, $shipment);
             DB::table('shipments')->where('id', $shipment->id)->update(['provider_order_state' => 'CREATING']);
@@ -76,6 +79,18 @@ final class KomerceDelivery
             }
             DB::table('shipments')->where('id', $shipment)->update(['provider_order_state' => 'FAILED']);
             app(Journal::class)->audit('KomerceOrderFailed', Subject::Shipment, $shipment, $actor, ['status' => 'CREATING'], ['status' => 'FAILED']);
+        });
+    }
+
+    public function markUncertain(int $shipment, int $actor): void
+    {
+        DB::transaction(function () use ($shipment, $actor) {
+            $row = DB::table('shipments')->where('id', $shipment)->lockForUpdate()->first();
+            if (! $row || $row->provider_order_no !== null || $row->provider_order_state !== 'CREATING') {
+                return;
+            }
+            DB::table('shipments')->where('id', $shipment)->update(['provider_order_state' => 'UNCERTAIN']);
+            app(Journal::class)->audit('KomerceOrderUncertain', Subject::Shipment, $shipment, $actor, ['status' => 'CREATING'], ['status' => 'UNCERTAIN']);
         });
     }
 
