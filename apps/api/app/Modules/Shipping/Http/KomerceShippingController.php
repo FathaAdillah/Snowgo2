@@ -1,0 +1,207 @@
+<?php
+
+namespace App\Modules\Shipping\Http;
+
+use App\Modules\Administration\ProviderModes;
+use App\Modules\Administration\ShippingMode;
+use App\Modules\Foundation\Idempotency\IdempotentMutation;
+use App\Modules\Shipping\KomerceDelivery;
+use App\Modules\Shipping\Packages;
+use App\Support\Http\ApiInput;
+use App\Support\Http\ApiProblem;
+use App\Support\Http\ApiResponse;
+use App\Support\Providers\KomerceClient;
+use App\Support\Providers\KomerceFailure;
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class KomerceShippingController
+{
+    public function createOrder(Request $request, string $number, KomerceDelivery $delivery, KomerceClient $komerce, ProviderModes $modes): JsonResponse
+    {
+        $this->requireMode($modes);
+        $actor = $request->user();
+
+        return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.shipment.view', 'shipping.awb.create']), function () use ($actor, $number, $delivery, $komerce): Closure {
+            $prepared = $delivery->beginOrder($number, $actor->id);
+            if ($prepared['existing_order_no'] !== null) {
+                try {
+                    $komerce->request('delivery', 'GET', '/order/api/v1/orders/detail', ['order_no' => $prepared['existing_order_no']]);
+                } catch (KomerceFailure) {
+                }
+
+                return fn () => ApiResponse::success(Packages::detail($number));
+            }
+            try {
+                $response = $komerce->request('delivery', 'POST', '/order/api/v1/orders/store', body: $prepared['payload']);
+            } catch (KomerceFailure $failure) {
+                if ($failure->upstreamStatus !== null && $failure->upstreamStatus >= 400 && $failure->upstreamStatus < 500) {
+                    $delivery->markFailed($prepared['shipment_id'], $actor->id);
+                }
+                throw $this->providerProblem($failure, 'PROVIDER_ORDER_UNAVAILABLE');
+            }
+            $orderNo = $response['data']['order_no'] ?? null;
+            if (($response['meta']['status'] ?? null) !== 'success' || ! is_string($orderNo) || $orderNo === '') {
+                throw new ApiProblem(502, 'PROVIDER_ORDER_FAILED', 'Komerce tidak membuat order pengiriman.');
+            }
+
+            return function () use ($delivery, $prepared, $orderNo, $actor, $number) {
+                $delivery->saveOrder($prepared['shipment_id'], $orderNo, $actor->id);
+
+                return ApiResponse::success(Packages::detail($number));
+            };
+        })->header('Cache-Control', 'private, no-store');
+    }
+
+    public function pickup(Request $request, KomerceClient $komerce, ProviderModes $modes): JsonResponse
+    {
+        $this->requireMode($modes);
+        $data = $request->validate([
+            'shipment_numbers' => 'required|array|list|min:1|max:50',
+            'shipment_numbers.*' => 'required|string|max:40|distinct',
+            'pickup_date' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'pickup_time' => 'required|date_format:H:i',
+            'pickup_vehicle' => 'required|string|in:Motor,Mobil,Truk',
+        ]);
+        /** @var array{shipment_numbers:list<string>,pickup_date:string,pickup_time:string,pickup_vehicle:string} $data */
+        ApiInput::fields($request, $data);
+        if (Carbon::parse($data['pickup_date'].' '.$data['pickup_time'], config('app.timezone'))->lt(now()->addMinutes(90))) {
+            throw ValidationException::withMessages(['pickup_time' => 'Jadwalkan pickup paling tidak 90 menit dari sekarang.']);
+        }
+        $actor = $request->user();
+
+        return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.pickup.create']), function () use ($data, $actor, $komerce): Closure {
+            /** @var array<string, array{number:string,service_code:string,order_no:string}> $shipments */
+            $shipments = DB::transaction(function () use ($data): array {
+                $rows = [];
+                $warehouse = null;
+                foreach (DB::table('shipments')->whereIn('number', $data['shipment_numbers'])->orderBy('id')->pluck('number') as $number) {
+                    [$order, $shipment] = Packages::lock($number);
+                    if ($shipment->provider !== 'KOMERCE' || $shipment->provider_order_no === null || $shipment->provider_order_state !== 'CREATED') {
+                        throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Semua paket harus memiliki order Komerce yang siap pickup.');
+                    }
+                    if ($warehouse !== null && $warehouse !== $shipment->warehouse_id) {
+                        throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Pickup harus berasal dari satu gudang.');
+                    }
+                    $warehouse = $shipment->warehouse_id;
+                    Packages::requireDispatchReady($order, $shipment);
+                    $rows[$shipment->provider_order_no] = ['number' => $number, 'service_code' => $shipment->service_code, 'order_no' => $shipment->provider_order_no];
+                }
+                if (count($rows) !== count($data['shipment_numbers'])) {
+                    abort(404);
+                }
+
+                return $rows;
+            });
+            try {
+                $response = $komerce->request('delivery', 'POST', '/order/api/v1/pickup/request', [
+                    'pickup_date' => $data['pickup_date'],
+                    'pickup_time' => $data['pickup_time'],
+                ], [
+                    'pickup_date' => $data['pickup_date'],
+                    'pickup_time' => $data['pickup_time'],
+                    'pickup_vehicle' => $data['pickup_vehicle'],
+                    'orders' => array_map(fn ($row) => ['order_no' => $row['order_no']], array_values($shipments)),
+                ]);
+            } catch (KomerceFailure $failure) {
+                throw $this->providerProblem($failure, 'PROVIDER_PICKUP_UNAVAILABLE');
+            }
+            $results = [];
+            foreach (is_array($response['data'] ?? null) ? $response['data'] : [] as $result) {
+                if (! is_array($result) || ! is_string($result['order_no'] ?? null) || ! isset($shipments[$result['order_no']])) {
+                    continue;
+                }
+                $shipment = $shipments[$result['order_no']];
+                if (($result['status'] ?? null) !== 'success' || ! is_string($result['awb'] ?? null) || $result['awb'] === '') {
+                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
+
+                    continue;
+                }
+                try {
+                    DB::transaction(function () use ($shipment, $result, $actor) {
+                        Packages::act($shipment['number'], 'dispatch', ['service_code' => $shipment['service_code'], 'tracking_number' => $result['awb']], $actor->id);
+                        DB::table('shipments')->where('number', $shipment['number'])->update(['provider_order_state' => 'PICKED_UP']);
+                    });
+                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'DISPATCHED', 'tracking_number' => $result['awb']];
+                } catch (\Throwable) {
+                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
+                }
+            }
+            foreach ($shipments as $shipment) {
+                if (! collect($results)->contains('shipment_number', $shipment['number'])) {
+                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
+                }
+            }
+
+            return fn () => ApiResponse::success($results);
+        })->header('Cache-Control', 'private, no-store');
+    }
+
+    public function labels(Request $request, KomerceClient $komerce, ProviderModes $modes): Response
+    {
+        $this->requireMode($modes);
+        $data = $request->validate([
+            'numbers' => 'required|array|list|min:1|max:50',
+            'numbers.*' => 'required|string|max:40|distinct',
+            'page' => 'required|string|in:page_1,page_2,page_4,page_5,page_6',
+        ]);
+        ApiInput::fields($request, $data);
+        $rows = DB::table('shipments')->whereIn('number', $data['numbers'])->where('provider', 'KOMERCE')->whereNotNull('provider_order_no')->get(['number', 'provider_order_no']);
+        if ($rows->count() !== count($data['numbers'])) {
+            abort(404);
+        }
+        try {
+            $response = $komerce->request('delivery', 'POST', '/order/api/v1/orders/print-label', [
+                'page' => $data['page'],
+                'order_no' => $rows->pluck('provider_order_no')->implode(','),
+            ]);
+        } catch (KomerceFailure $failure) {
+            throw $this->providerProblem($failure, 'PROVIDER_LABEL_UNAVAILABLE');
+        }
+        $encoded = $response['data']['base_64'] ?? null;
+        $pdf = is_string($encoded) ? base64_decode($encoded, true) : false;
+        if (($response['meta']['status'] ?? null) !== 'success' || ! is_string($pdf)) {
+            throw new ApiProblem(502, 'PROVIDER_LABEL_UNAVAILABLE', 'Komerce tidak mengembalikan PDF label yang valid.');
+        }
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="shipment-labels.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function requireMode(ProviderModes $modes): void
+    {
+        if ($modes->shipping() !== ShippingMode::RajaOngkir) {
+            throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Mode pengiriman Komerce tidak aktif.');
+        }
+    }
+
+    private function providerProblem(KomerceFailure $failure, string $code): ApiProblem
+    {
+        return new ApiProblem(
+            502,
+            $code,
+            $failure->getMessage(),
+            $failure->retryAfter === null ? [] : ['retry_after' => $failure->retryAfter],
+            $failure->retryAfter === null ? [] : ['Retry-After' => (string) $failure->retryAfter],
+        );
+    }
+
+    /** @param list<string> $permissions */
+    private function authorize(Request $request, array $permissions): string
+    {
+        $actor = $request->user();
+        foreach ($permissions as $permission) {
+            abort_unless($actor?->can($permission), 403);
+        }
+
+        return 'user:'.$actor->id;
+    }
+}

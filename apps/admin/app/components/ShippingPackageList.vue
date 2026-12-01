@@ -7,6 +7,8 @@ type Page = paths['/admin/shipments']['get']['responses'][200]['content']['appli
 type Package = Page['data'][number]
 const { trackingView = false } = defineProps<{ trackingView?: boolean }>()
 const { can, csrf } = useAdminAuth()
+const { data: providerModes } = useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', inventoryFetch)
+const komerceMode = computed(() => providerModes.value?.data.shipping === 'rajaongkir')
 const allowed = (action: string) => can('shipping.shipment.manage') && can(`shipping.shipment.${action}`)
 const filter = ref(trackingView ? 'FAILED' : 'all')
 const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'all' ? undefined : filter.value }))
@@ -58,6 +60,10 @@ const tracking = ref('')
 const nextStatus = ref('IN_TRANSIT')
 const eventTime = ref('')
 const eventNote = ref('')
+const pickupDate = ref('')
+const pickupTime = ref('09:00')
+const pickupVehicle = ref<'Motor' | 'Mobil' | 'Truk'>('Motor')
+const pickupSelection = ref<string[]>([])
 const trackingOptions: Record<string, string[]> = {
   PICKED_UP: ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED', 'RETURNED'],
   IN_TRANSIT: ['OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED', 'RETURNED'],
@@ -83,7 +89,19 @@ async function showQuote(row: Package) {
     if (selected.value?.number === row.number && result.data[0]) quote.value = `ID quote: ${result.data[0].id} · Rp ${result.data[0].amount} (untuk proposal di Commerce → Invoice)`
   } catch (error) { if (selected.value?.number === row.number) quote.value = authErrorMessage(error) }
 }
+async function printLabel(row: Package) {
+  try {
+    const response = await fetch(`${inventoryApi}/shipment-labels?numbers[]=${encodeURIComponent(row.number)}&page=page_1`, { credentials: 'include' })
+    if (!response.ok) throw new Error('Label tidak dapat diunduh.')
+    const url = URL.createObjectURL(await response.blob())
+    window.open(url, '_blank', 'noopener')
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  } catch (error) {
+    quote.value = authErrorMessage(error)
+  }
+}
 async function saved() {
+  if (action.value?.url.includes('/komerce-pickups')) pickupSelection.value = []
   selected.value = action.value = undefined
   await refresh()
 }
@@ -108,7 +126,14 @@ async function saved() {
           v-model="filter"
           :items="[{ label: 'Semua status', value: 'all' }, ...['PENDING', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'FAILED', 'DELIVERED', 'RETURNED', 'CANCELLED'].map(value => ({ value, label: statusMeta(value).label }))]"
         />
-      </template><template #actions="{ item }">
+      </template>
+      <template #actions="{ item }">
+        <UCheckbox
+          v-if="komerceMode && item.provider === 'KOMERCE' && item.provider_order_state === 'CREATED' && can('shipping.pickup.create')"
+          :model-value="pickupSelection.includes(item.number)"
+          :aria-label="`Pilih ${item.number} untuk pickup Komerce`"
+          @update:model-value="checked => pickupSelection = checked ? [...new Set([...pickupSelection, item.number])] : pickupSelection.filter(number => number !== item.number)"
+        />
         <AdminRowAction
           :label="`Lihat paket ${item.number}`"
           icon="i-lucide-eye"
@@ -116,6 +141,27 @@ async function saved() {
         />
       </template>
     </InventoryListTable>
+    <UCard v-if="komerceMode && can('shipping.pickup.create') && pickupSelection.length">
+      <h2 class="mb-3 font-semibold">
+        Pickup Komerce · {{ pickupSelection.length }} paket
+      </h2>
+      <div class="flex flex-wrap items-end gap-3">
+        <UFormField label="Tanggal pickup">
+          <UInput v-model="pickupDate" type="date" />
+        </UFormField>
+        <UFormField label="Jam pickup">
+          <UInput v-model="pickupTime" type="time" />
+        </UFormField>
+        <UFormField label="Kendaraan">
+          <USelect v-model="pickupVehicle" :items="['Motor', 'Mobil', 'Truk']" />
+        </UFormField>
+        <UButton
+          label="Request pickup"
+          :disabled="!pickupDate"
+          @click="ask('komerce-pickups', { shipment_numbers: pickupSelection, pickup_date: pickupDate, pickup_time: pickupTime, pickup_vehicle: pickupVehicle }, `Pickup ${pickupSelection.length} paket`)"
+        />
+      </div>
+    </UCard>
     <UCard v-if="allowed('create')">
       <h2>Rencanakan paket</h2><form
         class="space-y-3"
@@ -176,7 +222,7 @@ async function saved() {
           >
             <UButton
               variant="outline"
-              :label="`${rate.carrier_label} · ${rate.service_code} · Rp ${rate.amount.toLocaleString('id-ID')} (${rate.source === 'MANUAL' ? 'Manual' : 'API.co.id'})`"
+              :label="`${rate.carrier_label} · ${rate.service_code} · Rp ${rate.amount.toLocaleString('id-ID')} (${rate.source === 'KOMERCE' ? 'Komerce' : rate.source === 'MANUAL' ? 'Manual' : 'API.co.id'})`"
               @click="chooseRate(rate)"
             />
           </div>
@@ -224,6 +270,18 @@ async function saved() {
         v-if="selected.status === 'PENDING'"
         class="space-y-3"
       >
+        <StatusBadge v-if="komerceMode" :value="selected.provider_order_state" />
+        <UButton
+          v-if="komerceMode && selected.provider === 'KOMERCE' && can('shipping.awb.create') && ['NONE', 'FAILED'].includes(selected.provider_order_state)"
+          label="Buat AWB Komerce"
+          @click="ask(`shipments/${selected.number}/komerce-orders`, {}, `Buat AWB ${selected.number}`)"
+        />
+        <UButton
+          v-if="komerceMode && selected.provider_order_no && can('shipping.label.print')"
+          label="Cetak label"
+          variant="outline"
+          @click="printLabel(selected)"
+        />
         <UButton
           v-if="can('orders.packing.manage') && stages[selected.packing_status]"
           :label="stages[selected.packing_status]"

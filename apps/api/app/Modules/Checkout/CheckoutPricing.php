@@ -58,7 +58,9 @@ final class CheckoutPricing
             if ($submit && ! $selection) {
                 throw new ApiProblem(409, 'QUOTE_CHANGED', 'Select a domestic shipping quote.');
             }
-            $options = app(DomesticQuotes::class)->resolve($cart, $address, $groups['rts']['weight'], $selection, $expires, $lookup);
+            $options = app(DomesticQuotes::class)->resolve(
+                $cart, $address, $groups['rts']['weight'], $selection, $expires, $lookup, $groups['rts']['subtotal_amount'],
+            );
             if ($selection !== null) {
                 $rate = $options[0];
                 $expires = CarbonImmutable::parse($rate['expires_at']);

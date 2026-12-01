@@ -12732,6 +12732,7 @@
                                                                 "type": "string",
                                                                 "enum": [
                                                                     "API_CO_ID",
+                                                                    "KOMERCE",
                                                                     "MANUAL"
                                                                 ]
                                                             },
@@ -16285,6 +16286,155 @@
                         }
                     }
                 }
+            }
+        },
+        "/webhooks/komerce/delivery": {
+            "post": {
+                "operationId": "webhooks.komerce.delivery",
+                "tags": [
+                    "DeliveryWebhook"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "OK"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "received": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "received"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ],
+                                            "additionalProperties": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Payload webhook tidak lengkap."
+                                                },
+                                                "code": {
+                                                    "type": "string",
+                                                    "const": "INVALID_WEBHOOK"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message",
+                                                "code",
+                                                "errors",
+                                                "meta"
+                                            ]
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "success": {
+                                                    "type": "boolean"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "const": "Payload webhook tidak valid."
+                                                },
+                                                "code": {
+                                                    "type": "string",
+                                                    "const": "INVALID_WEBHOOK"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "meta": {
+                                                    "type": "object",
+                                                    "additionalProperties": {}
+                                                }
+                                            },
+                                            "required": [
+                                                "success",
+                                                "message",
+                                                "code",
+                                                "errors",
+                                                "meta"
+                                            ]
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
             }
         },
         "/files": {
@@ -21618,6 +21768,384 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/admin/komerce-destinations": {
+            "get": {
+                "operationId": "shipping.komerce-destinations",
+                "tags": [
+                    "KomerceDestination"
+                ],
+                "parameters": [
+                    {
+                        "name": "keyword",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 120
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "OK"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "label"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ],
+                                            "additionalProperties": {}
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/regions/{id}/komerce-destination": {
+            "put": {
+                "operationId": "shipping.komerce-destination.map",
+                "tags": [
+                    "KomerceDestination"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "destination_id": {
+                                        "type": "string",
+                                        "pattern": "^[0-9]{1,32}$"
+                                    },
+                                    "label": {
+                                        "type": "string",
+                                        "maxLength": 255
+                                    }
+                                },
+                                "required": [
+                                    "destination_id",
+                                    "label"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/shipments/{number}/komerce-orders": {
+            "post": {
+                "operationId": "shipping.shipment.komerce-order",
+                "tags": [
+                    "KomerceShipping"
+                ],
+                "parameters": [
+                    {
+                        "name": "number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/komerce-pickups": {
+            "post": {
+                "operationId": "shipping.komerce.pickup",
+                "tags": [
+                    "KomerceShipping"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "shipment_numbers": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "maxLength": 40
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 50,
+                                        "uniqueItems": true
+                                    },
+                                    "pickup_date": {
+                                        "type": "string",
+                                        "format": "date"
+                                    },
+                                    "pickup_time": {
+                                        "type": "string"
+                                    },
+                                    "pickup_vehicle": {
+                                        "type": "string",
+                                        "enum": [
+                                            "Motor",
+                                            "Mobil",
+                                            "Truk"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "shipment_numbers",
+                                    "pickup_date",
+                                    "pickup_time",
+                                    "pickup_vehicle"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/shipment-labels": {
+            "get": {
+                "operationId": "shipping.shipment.labels",
+                "tags": [
+                    "KomerceShipping"
+                ],
+                "parameters": [
+                    {
+                        "name": "numbers[]",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "uniqueItems": true
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "page_1",
+                                "page_2",
+                                "page_4",
+                                "page_5",
+                                "page_6"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/pdf": {
+                                "schema": {
+                                    "type": [
+                                        "string",
+                                        "object",
+                                        "boolean"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Content-Disposition": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "inline; filename=\"shipment-labels.pdf\""
+                                }
+                            },
+                            "Cache-Control": {
+                                "schema": {
+                                    "type": "string",
+                                    "const": "private, no-store"
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -41942,6 +42470,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -41998,6 +42538,9 @@
                                                 "tracking_number",
                                                 "shipping_amount",
                                                 "shipped_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_order_state",
                                                 "items",
                                                 "tracking"
                                             ]
@@ -42099,7 +42642,12 @@
                                                         "type": "integer"
                                                     },
                                                     "source": {
-                                                        "type": "string"
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "API_CO_ID",
+                                                            "KOMERCE",
+                                                            "MANUAL"
+                                                        ]
                                                     },
                                                     "rate_key": {
                                                         "type": "string"
@@ -42292,6 +42840,18 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "provider": {
+                                                        "type": "string"
+                                                    },
+                                                    "provider_order_no": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "provider_order_state": {
+                                                        "type": "string"
+                                                    },
                                                     "items": {
                                                         "type": "array",
                                                         "items": {
@@ -42348,6 +42908,9 @@
                                                     "tracking_number",
                                                     "shipping_amount",
                                                     "shipped_at",
+                                                    "provider",
+                                                    "provider_order_no",
+                                                    "provider_order_state",
                                                     "items",
                                                     "tracking"
                                                 ]
@@ -42546,6 +43109,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -42602,6 +43177,9 @@
                                                 "tracking_number",
                                                 "shipping_amount",
                                                 "shipped_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_order_state",
                                                 "items",
                                                 "tracking"
                                             ]
@@ -42710,6 +43288,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -42766,6 +43356,9 @@
                                                 "tracking_number",
                                                 "shipping_amount",
                                                 "shipped_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_order_state",
                                                 "items",
                                                 "tracking"
                                             ]
@@ -42924,6 +43517,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -42980,6 +43585,9 @@
                                                 "tracking_number",
                                                 "shipping_amount",
                                                 "shipped_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_order_state",
                                                 "items",
                                                 "tracking"
                                             ]
@@ -43128,6 +43736,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -43184,6 +43804,9 @@
                                                 "tracking_number",
                                                 "shipping_amount",
                                                 "shipped_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_order_state",
                                                 "items",
                                                 "tracking"
                                             ]
@@ -43327,6 +43950,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -43383,6 +44018,9 @@
                                                 "tracking_number",
                                                 "shipping_amount",
                                                 "shipped_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_order_state",
                                                 "items",
                                                 "tracking"
                                             ]
@@ -43405,6 +44043,16 @@
                                         "data",
                                         "meta"
                                     ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
                                 }
                             }
                         }
@@ -43535,6 +44183,18 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -43591,6 +44251,9 @@
                                                 "tracking_number",
                                                 "shipping_amount",
                                                 "shipped_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_order_state",
                                                 "items",
                                                 "tracking"
                                             ]

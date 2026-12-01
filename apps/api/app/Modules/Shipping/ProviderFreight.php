@@ -2,6 +2,8 @@
 
 namespace App\Modules\Shipping;
 
+use App\Modules\Administration\ProviderModes;
+use App\Modules\Administration\ShippingMode;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Query\Builder;
@@ -13,6 +15,9 @@ final class ProviderFreight
 {
     public static function withLookup(Closure $op): mixed
     {
+        if (app(ProviderModes::class)->shipping() === ShippingMode::RajaOngkir) {
+            return KomerceFreight::withLookup($op);
+        }
         try {
             return $op(CourierApi::enabled());
         } catch (FreightLookup $lookup) {
@@ -42,7 +47,7 @@ final class ProviderFreight
         if (! isset($codes[$origin], $codes[$dest])) {
             return collect();
         }
-        $q = self::rows()->where(['origin_code' => $codes[$origin], 'destination_code' => $codes[$dest], 'weight_g' => $grams, 's.active' => true, 'c.active' => true])
+        $q = self::rows()->where(['f.provider' => 'API_CO_ID', 'origin_code' => $codes[$origin], 'destination_code' => $codes[$dest], 'weight_g' => $grams, 's.active' => true, 'c.active' => true])
             ->where('f.expires_at', '>', now())->when($selected !== null, fn ($q) => $q->where('f.id', $selected))->orderBy('f.amount')->orderBy('f.id')->sharedLock()->get();
         if ($q->isEmpty() && $lookup) {
             throw new FreightLookup($codes[$origin], $codes[$dest], $grams);

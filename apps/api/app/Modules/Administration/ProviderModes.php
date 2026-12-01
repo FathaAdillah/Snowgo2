@@ -39,8 +39,12 @@ final class ProviderModes
             $reasons = blank(config('services.komerce.delivery_key'))
                 ? ['KOMERCE_DELIVERY_KEY belum diisi']
                 : [];
+            $district = DB::table('warehouses')->where(['is_default' => true, 'active' => true])->value('district_id');
+            if (! $district || ! DB::table('komerce_destinations')->where('region_id', $district)->exists()) {
+                $reasons[] = 'Wilayah gudang belum dipetakan ke Komerce';
+            }
 
-            return [...$reasons, 'Adapter Shipping Delivery belum tersedia'];
+            return $reasons;
         }
 
         return [];

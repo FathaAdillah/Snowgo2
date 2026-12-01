@@ -228,7 +228,7 @@ async function render(path, grants, fixture = {}, props = {}) {
     formatRupiah: String, computed, reactive, ref, watch, useTemplateRef, useHead() {}, definePageMeta(value) { meta = value },
     useRoute: () => ({ query: fixture.route ?? {}, params: fixture.params ?? {} }), useAdminAuth: () => ({ can: grant => grants.includes(grant) }),
     useFetch(url, options) {
-      requests.push({ url, query: options.query })
+      if (options.immediate !== false) requests.push({ url, query: options.query })
       return {
         data: ref({ data: fixture.rows ?? [wh], meta: { page: 1, per_page: 20, total: fixture.total ?? 1, next_cursor: fixture.cursor } }),
         status: ref(fixture.status ?? 'success'), refresh: () => requests.push({ url })
@@ -562,10 +562,10 @@ test('shipping readers see packages but cannot plan without action grants', asyn
   const reader = await show(['shipping.shipment.view'])
   assert.equal(reader.meta.permission, 'shipping.shipment.view')
   assert.equal(reader.meta.alias, undefined)
-  assert.equal(reader.requests[0].query.value.status, undefined)
+  assert.equal(reader.requests.find(r => r.url.endsWith('/shipments')).query.value.status, undefined)
   const tracker = await render('pages/shipping/tracking', ['shipping.shipment.view'], { rows: [] })
   assert.equal(tracker.meta.permission, 'shipping.shipment.view')
-  assert.equal(tracker.requests[0].query.value.status, 'FAILED')
+  assert.equal(tracker.requests.find(r => r.url.endsWith('/shipments')).query.value.status, 'FAILED')
   assert.match(tracker.html, /Tracking pengiriman/)
   assert.doesNotMatch(reader.html, /Tinjau paket/)
   assert.match((await show(['shipping.shipment.view', 'shipping.shipment.manage', 'shipping.shipment.create'])).html, /Tinjau paket/)

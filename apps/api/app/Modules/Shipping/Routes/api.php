@@ -3,10 +3,15 @@
 use App\Modules\Identity\Http\Middleware\EnsureIdentity;
 use App\Modules\Identity\Http\Middleware\StaffOrigin;
 use App\Modules\Shipping\Http\CourierSyncController;
+use App\Modules\Shipping\Http\DeliveryWebhookController;
+use App\Modules\Shipping\Http\KomerceShippingController;
 use App\Modules\Shipping\Http\ShipmentController;
 use App\Modules\Shipping\Http\ShippingMasters;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
+Route::post('webhooks/komerce/delivery', DeliveryWebhookController::class)
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)->middleware('throttle:60,1')->name('webhooks.komerce.delivery');
 Route::get('shipments/{number}', [ShipmentController::class, 'show'])->middleware(['auth:web', EnsureIdentity::class.':customer'])->name('shipping.customer');
 Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdentity::class.':staff'])->name('shipping.')->group(function () {
     Route::post('courier-master-syncs', CourierSyncController::class)->middleware(['can:shipping.courier.view', 'can:shipping.provider.sync', 'throttle:10,1'])->name('provider.sync');
@@ -29,6 +34,9 @@ Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdenti
     Route::post('shipments/{number}/tracking-events', [ShipmentController::class, 'track'])->middleware(['can:shipping.shipment.view', 'can:shipping.tracking.manage'])->name('shipment.track');
     Route::post('shipments/{number}/dispatches', [ShipmentController::class, 'dispatch'])->middleware(['can:shipping.shipment.view', 'can:shipping.shipment.manage', 'can:shipping.shipment.dispatch'])->name('shipment.dispatch');
     Route::post('shipments/{number}/cancellations', [ShipmentController::class, 'cancel'])->middleware(['can:shipping.shipment.view', 'can:shipping.shipment.manage', 'can:shipping.shipment.cancel'])->name('shipment.cancel');
+    Route::post('shipments/{number}/komerce-orders', [KomerceShippingController::class, 'createOrder'])->middleware(['can:shipping.shipment.view', 'can:shipping.awb.create'])->name('shipment.komerce-order');
+    Route::post('komerce-pickups', [KomerceShippingController::class, 'pickup'])->middleware(['can:shipping.pickup.create'])->name('komerce.pickup');
+    Route::get('shipment-labels', [KomerceShippingController::class, 'labels'])->middleware(['can:shipping.shipment.view', 'can:shipping.label.print'])->name('shipment.labels');
     Route::post('orders/{number}/packing-events', [ShipmentController::class, 'pack'])->middleware(['can:shipping.shipment.view', 'can:orders.packing.manage'])->name('shipment.pack');
     Route::post('shipping-quotes', [ShipmentController::class, 'quote'])->middleware(['can:shipping.shipment.view', 'can:shipping.quote.create', 'can:shipping.rate.view'])->name('shipment.quote');
 });

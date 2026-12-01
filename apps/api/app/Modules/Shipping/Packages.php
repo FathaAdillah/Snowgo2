@@ -28,7 +28,7 @@ final class Packages
     /** @return array<string,mixed> */
     public static function detail(string $number, ?int $owner = null): array
     {
-        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))->first(['s.id', 's.number', 'o.number as order_number', 'o.selling_method as method', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at']) ?? abort(404);
+        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))->first(['s.id', 's.number', 'o.number as order_number', 'o.selling_method as method', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.provider', 's.provider_order_no', 's.provider_order_state']) ?? abort(404);
         $id = $s->id;
         unset($s->id);
         $s->shipped_at = $s->shipped_at ? Carbon::parse($s->shipped_at)->toISOString() : null;
@@ -95,7 +95,10 @@ final class Packages
                 throw new ApiProblem(409, 'NO_SHIPPING_RATE', 'Select the service from checkout.');
             }
             $r = DB::table('courier_services')->where('id', $selected->service_id)->firstOrFail(['id as service_id', 'courier_id as carrier_id']);
-            $source = ['rate_id' => $selected->rate_id, 'provider_freight_id' => $selected->provider_freight_id];
+            $provider = $selected->provider_freight_id
+                ? DB::table('provider_freights')->where('id', $selected->provider_freight_id)->value('provider')
+                : 'MANUAL';
+            $source = ['rate_id' => $selected->rate_id, 'provider_freight_id' => $selected->provider_freight_id, 'provider' => $provider];
             $amount = self::checkoutFreightShare($o->id, $selected->amount, $rows);
         } else {
             $key = $d['rate_key'] ?? null;
@@ -108,7 +111,9 @@ final class Packages
                     : new ApiProblem(409, 'NO_SHIPPING_RATE', 'Select an unambiguous eligible service.');
             }
             $r = $matches->first();
-            $source = $r->source === 'API_CO_ID' ? ['provider_freight_id' => $r->id] : ['rate_id' => $r->id];
+            $source = in_array($r->source, ['API_CO_ID', 'KOMERCE'], true)
+                ? ['provider_freight_id' => $r->id, 'provider' => $r->source]
+                : ['rate_id' => $r->id, 'provider' => 'MANUAL'];
             $amount = $r->amount;
         }
         $n = sprintf('SHP-%s-%06d', now()->format('Ymd'), DB::scalar("SELECT nextval('shipment_number_seq')"));
@@ -139,8 +144,8 @@ final class Packages
         return $share;
     }
 
-    /** @return array{object,object} */
-    private static function lock(string $number): array
+    /** @return array{0:\stdClass,1:\stdClass} */
+    public static function lock(string $number): array
     {
         $o = DB::table('orders')->where('id', DB::table('shipments')->select('order_id')->where('number', $number))->lockForUpdate()->first() ?? abort(404);
         $s = DB::table('shipments')->where('number', $number)->lockForUpdate()->firstOrFail();
@@ -161,7 +166,9 @@ final class Packages
         }
         $q = DB::table('shipping_quotes')->where('shipment_id', $s->id)->whereRaw('expires_at>clock_timestamp()')->first();
         if (! $q) {
-            $until = $s->provider_freight_id ? Carbon::parse(DB::table('provider_freights')->where('id', $s->provider_freight_id)->value('expires_at')) : now()->addDay();
+            $until = $s->provider_freight_id
+                ? Carbon::parse(DB::table('provider_freights')->where(['id' => $s->provider_freight_id, 'provider' => $s->provider])->value('expires_at'))
+                : now()->addDay();
             if ($until->isPast()) {
                 throw new ApiProblem(409, 'QUOTE_EXPIRED', 'Batalkan dan rencanakan ulang paket untuk tarif terbaru.');
             }
@@ -191,30 +198,13 @@ final class Packages
             return $number;
         }
         if ($action === 'cancel') {
-            if (DB::scalar("WITH RECURSIVE billed AS (
-                SELECT i.id,i.status FROM invoices i JOIN order_charge_consents c ON c.invoice_id=i.id JOIN shipping_quotes q ON q.id=c.quote_id WHERE q.shipment_id=?
-                UNION ALL SELECT i.id,i.status FROM invoices i JOIN billed b ON i.replaces_invoice_id=b.id
-            ) SELECT EXISTS(SELECT FROM billed WHERE status!='VOID')", [$s->id])) {
-                throw self::invalid();
-            }
-            $reason = DB::table('reason_codes')->where(['domain' => 'shipping', 'code' => $d['reason_code'], 'active' => true])->sharedLock()->value('id') ?? throw self::invalid();
+            $reason = self::assertCancelable($s, $d['reason_code']);
             DB::table('shipments')->where('id', $s->id)->update(['status' => 'CANCELLED']);
             self::record($s->id, 'status', 'PENDING', 'CANCELLED', 'ShipmentCancelled', $actor, $reason);
 
             return $number;
         }
-        if ($s->packing_status !== 'READY_FOR_DISPATCH' || DB::table('order_transition_holds')->where('order_id', $o->id)
-            ->when($s->replacement_return_id, fn ($q) => $q->where(fn ($hold) => $hold->where('kind', '!=', 'DISPUTE')
-                ->orWhereNotIn('source_ref', DB::table('returns')->where(['order_id' => $o->id, 'status' => 'ACCEPTED'])->whereIn('resolution', ['REPLACEMENT', 'SHIP_MISSING_ITEM'])->select('number'))))->exists() || ! DB::table('invoices')->where(['order_id' => $o->id, 'status' => 'PAID'])->whereIn('purpose', ['FULL_PAYMENT', 'DEPOSIT'])->exists()) {
-            throw self::invalid();
-        }
-        $rts = $o->selling_method === 'READY_TO_SHIP';
-        if (! $rts && $s->shipping_amount > 0) {
-            $invoice = DB::table('order_charge_consents as c')->join('shipping_quotes as q', 'q.id', '=', 'c.quote_id')->where(['q.shipment_id' => $s->id, 'c.status' => 'ACCEPTED'])->value('c.invoice_id');
-            if (! $invoice || self::currentInvoiceStatus($invoice) !== 'PAID') {
-                throw self::invalid();
-            }
-        }
+        $rts = self::requireDispatchReady($o, $s);
         $tracking = mb_strtoupper(trim($d['tracking_number']));
         if (! $tracking || $s->service_code !== $d['service_code']) {
             throw self::invalid();
@@ -261,6 +251,26 @@ final class Packages
         return $number;
     }
 
+    public static function assertCancelable(object $shipment, string $reasonCode): int
+    {
+        if (DB::scalar("WITH RECURSIVE billed AS (
+            SELECT i.id,i.status FROM invoices i JOIN order_charge_consents c ON c.invoice_id=i.id JOIN shipping_quotes q ON q.id=c.quote_id WHERE q.shipment_id=?
+            UNION ALL SELECT i.id,i.status FROM invoices i JOIN billed b ON i.replaces_invoice_id=b.id
+        ) SELECT EXISTS(SELECT FROM billed WHERE status!='VOID')", [$shipment->id])) {
+            throw self::invalid();
+        }
+
+        return DB::table('reason_codes')->where(['domain' => 'shipping', 'code' => $reasonCode, 'active' => true])->sharedLock()->value('id') ?? throw self::invalid();
+    }
+
+    public static function preflightCancel(string $number, string $reasonCode): ?string
+    {
+        [$order, $shipment] = self::lock($number);
+        self::assertCancelable($shipment, $reasonCode);
+
+        return $shipment->provider === 'KOMERCE' ? $shipment->provider_order_no : null;
+    }
+
     /** Unit ranges blocked by an outstanding fee or a positive, unpaid deposit balance. */
     private static function unpaidUnits(object $item): string
     {
@@ -302,6 +312,26 @@ final class Packages
     {
         return DB::scalar('WITH RECURSIVE chain AS (SELECT id,status FROM invoices WHERE id=? UNION ALL SELECT i.id,i.status FROM invoices i JOIN chain c ON i.replaces_invoice_id=c.id)
             SELECT status FROM chain c WHERE NOT EXISTS (SELECT FROM invoices i WHERE i.replaces_invoice_id=c.id)', [$id]);
+    }
+
+    public static function requireDispatchReady(object $order, object $shipment): bool
+    {
+        if ($shipment->packing_status !== 'READY_FOR_DISPATCH' || DB::table('order_transition_holds')->where('order_id', $order->id)
+            ->when($shipment->replacement_return_id, fn ($q) => $q->where(fn ($hold) => $hold->where('kind', '!=', 'DISPUTE')
+                ->orWhereNotIn('source_ref', DB::table('returns')->where(['order_id' => $order->id, 'status' => 'ACCEPTED'])->whereIn('resolution', ['REPLACEMENT', 'SHIP_MISSING_ITEM'])->select('number'))))->exists()
+            || ! DB::table('invoices')->where(['order_id' => $order->id, 'status' => 'PAID'])->whereIn('purpose', ['FULL_PAYMENT', 'DEPOSIT'])->exists()) {
+            throw self::invalid();
+        }
+        $rts = $order->selling_method === 'READY_TO_SHIP';
+        if (! $rts && $shipment->shipping_amount > 0) {
+            $invoice = DB::table('order_charge_consents as c')->join('shipping_quotes as q', 'q.id', '=', 'c.quote_id')
+                ->where(['q.shipment_id' => $shipment->id, 'c.status' => 'ACCEPTED'])->value('c.invoice_id');
+            if (! $invoice || self::currentInvoiceStatus($invoice) !== 'PAID') {
+                throw self::invalid();
+            }
+        }
+
+        return $rts;
     }
 
     private static function record(int $id, string $dim, ?string $from, string $to, string $event, int $actor, ?int $reason = null): void
