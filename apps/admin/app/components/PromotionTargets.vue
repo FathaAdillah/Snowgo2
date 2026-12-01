@@ -74,6 +74,14 @@ function save() {
       />
       <template v-if="!draft.all">
         <p>Produk atau kategori harus cocok. Jika ID pelanggan diisi, pelanggan juga harus cocok. Pisahkan ID dengan koma.</p>
+        <nav
+          aria-label="Cari ID target di tab baru"
+          class="flex flex-wrap gap-3"
+        >
+          <ULink to="/directory/products" target="_blank">Cari ID produk</ULink>
+          <ULink to="/directory/taxonomy" target="_blank">Cari ID kategori</ULink>
+          <ULink to="/directory/customers" target="_blank">Cari ID pelanggan</ULink>
+        </nav>
         <UFormField
           v-for="(label, key) in labels"
           :key="key"
