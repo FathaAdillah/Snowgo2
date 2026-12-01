@@ -23,6 +23,8 @@ Setiap pemanggilan membuat proyek Compose bernama acak, network internal tanpa p
 2. Kirim satu burst tetap berisi 100 `POST /api/v1/checkout`, masing-masing qty 1. p95 dihitung dari awal burst sampai respons lengkap (nearest rank), **termasuk** waktu mengantre di client dan FPM. Tidak mencakup peramban, CDN, TLS, atau jaringan internet.
 3. Harus ada 12 respons `201` dan 88 `409 OUT_OF_STOCK`. Cocokkan ID checkout dengan respons, jumlah order dan invoice, reservasi aktif, saldo/ledger stok dan event outbox. Ulangi satu request sukses dan satu konflik dengan key yang sama, tanpa efek ganda.
 
+4. Baris `outcome=…` memisahkan p50/p95/maks untuk `201` dan `409:OUT_OF_STOCK`; `http_p50_ms`, `http_p95_ms` dan `http_max_ms` mencakup seluruh burst. Gate memakai `http_p95_ms`.
+
 | Exit | Arti |
 |---:|---|
 | 0 | Integritas dan p95 ≤ 1.500 ms lulus. |

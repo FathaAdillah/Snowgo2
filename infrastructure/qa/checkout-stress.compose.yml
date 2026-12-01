@@ -1,0 +1,4 @@
+# Overlay for TASK-037 CHECKOUT_STRESS_100: each of the 100 workers holds its own PostgreSQL connection.
+services:
+  postgres:
+    command: ["postgres", "-c", "max_connections=160"]
