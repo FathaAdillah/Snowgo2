@@ -48,6 +48,7 @@ final class KomerceShippingController
             }
             $orderNo = $response['data']['order_no'] ?? null;
             if (($response['meta']['status'] ?? null) !== 'success' || ! is_string($orderNo) || $orderNo === '') {
+                $delivery->markFailed($prepared['shipment_id'], $actor->id);
                 throw new ApiProblem(502, 'PROVIDER_ORDER_FAILED', 'Komerce tidak membuat order pengiriman.');
             }
 

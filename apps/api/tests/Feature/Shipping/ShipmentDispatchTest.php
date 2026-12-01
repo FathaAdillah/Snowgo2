@@ -300,6 +300,29 @@ it('creates a Komerce order once and reuses its order number on an idempotent re
     Http::assertSentCount(1);
 });
 
+it('marks malformed successful order responses failed so a retry can create the order', function (array $invalidResponse) {
+    config([
+        'services.komerce.delivery_key' => 'test-only',
+        'services.komerce.shipper_phone' => '0215550100',
+        'services.komerce.shipper_email' => 'warehouse@example.test',
+    ]);
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    Http::fake(['*orders/store*' => Http::sequence()
+        ->push($invalidResponse)
+        ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED']])]);
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'malformed-order-response'])
+        ->assertStatus(502)->assertJsonPath('code', 'PROVIDER_ORDER_FAILED');
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_order_state' => 'FAILED']);
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'malformed-order-response'])
+        ->assertOk()->assertJsonPath('data.provider_order_no', 'KOM-RETRIED');
+    Http::assertSentCount(2);
+})->with([
+    'non-success meta' => [['meta' => ['status' => 'error'], 'data' => ['order_no' => 'KOM-INVALID']]],
+    'missing order number' => [['meta' => ['status' => 'success'], 'data' => []]],
+]);
+
 it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', function () {
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, packing: 'PACKED', paid: false);
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'awb-not-ready'])
