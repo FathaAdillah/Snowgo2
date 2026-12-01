@@ -11,7 +11,7 @@ Ongkir realtime saat ini memakai api.co.id (TASK-025) dengan cadangan tarif manu
 | Cek ongkir realtime domestik, 17 ekspedisi (JNE, SiCepat, J&T, dll.) | `GET rajaongkir.komerce.id/api/v1/destination/domestic-destination`, `POST /calculate/domestic-cost`; header `key` |
 | Cek ongkir internasional, 6 ekspedisi | `GET /destination/international-destination`, `POST /calculate/international-cost` |
 | Tracking resi | `POST /track/waybill?awb=…&courier=…` |
-| Shipping Delivery (buat AWB, pickup, tracking, cetak label) | `api.collaborator.komerce.id/order/api/v1/orders/store`, `/orders/detail`, `/pickup/request`, `/orders/print-label`, `PUT /orders/cancel`, `/orders/history-airway-bill`, `PUT /webhook`; header `x-api-key`; **wajib paket Enterprise** |
+| Shipping Delivery (buat AWB, pickup, tracking, cetak label) — `/tariff/api/v1/destination/search`, `/tariff/api/v1/calculate`, | `api.collaborator.komerce.id/order/api/v1/orders/store`, `/orders/detail`, `/pickup/request`, `/orders/print-label`, `PUT /orders/cancel`, `/orders/history-airway-bill`, `PUT /webhook`; header `x-api-key`; **wajib paket Enterprise** |
 | Payment Service (VA, e-wallet, QRIS, notifikasi otomatis) | `api.collaborator.komerce.id/user/api/v1/user/methods`, `/user/payment/create`, `/user/payment/status/{id}`; callback ditandatangani HMAC-SHA256 di header `X-Callback-Api-Key` |
 | QRISLY (QRIS statis → dinamis) | `/user/api/v1/qrisly/upload-qris`, `/qrisly/generate-qris`, `/qrisly/payment-status/{history_id}`; webhook `payment.success` / `payment.expired` |
 
@@ -25,17 +25,20 @@ Sandbox tersedia di `api-sandbox.collaborator.komerce.id`; Shipping Cost selalu 
 
 ## Decision
 
-Opsi 3. Setiap kemampuan punya port sendiri dan dipilih lewat env:
+Opsi 3, dengan dua switch di **Pengaturan Toko** admin (permintaan PO 1 Desember 2026):
 
-| Env | Nilai | Default |
+| Switch | Pilihan | Default |
 |---|---|---|
-| `SHIPPING_RATE_PROVIDER` | `api_co_id`, `rajaongkir`, `manual` | `api_co_id` (perilaku sekarang) |
-| `SHIPPING_DELIVERY_PROVIDER` | `manual`, `komerce` | `manual` |
-| `SHIPPING_TRACKING_PROVIDER` | `manual`, `rajaongkir`, `komerce` | `manual` |
-| `PAYMENT_GATEWAY` | `manual`, `komerce` | `manual` |
-| `QRIS_PROVIDER` | `none`, `qrisly` | `none` |
+| Pembayaran | **Manual** (transfer bank + verifikasi staf) atau **RajaOngkir** (VA dan QRIS; e-wallet membayar dengan memindai QRIS) | Manual |
+| Pengiriman | **api.co.id** (ongkir realtime, resi/label manual) atau **RajaOngkir penuh** (ongkir, buat order/AWB, pickup, label PDF, tracking dan webhook status Komship) | api.co.id |
 
-Kunci rahasia (`RAJAONGKIR_COST_KEY`, `KOMERCE_DELIVERY_KEY`, `KOMERCE_PAYMENT_KEY`, `KOMERCE_CALLBACK_KEY`, `QRISLY_KEY`) dan `KOMERCE_ENV=sandbox|production` hanya di secret Dokploy. Adapter disiapkan lebih dulu; perpindahan dari api.co.id cukup mengubah env setelah pemetaan wilayah dan uji sandbox lulus.
+- Switch disimpan di database, diubah oleh staf dengan izin pengaturan toko dan step-up TOTP, serta dicatat di audit log.
+- Switch ke RajaOngkir ditolak bila API key belum diisi, uji koneksi gagal, atau pemetaan wilayah belum lengkap.
+- Provider dicatat pada setiap invoice payment attempt dan shipment; mengganti switch tidak mengubah pesanan berjalan.
+- Mode **RajaOngkir penuh** mengambil ongkir checkout dari kalkulator Komship (`/tariff/api/v1/calculate`) karena order/AWB wajib memakai ID destinasi dan layanan yang sama. API Shipping Cost (`rajaongkir.komerce.id`) dipakai untuk cek ongkir internasional dan sebagai cadangan tracking.
+- Kunci rahasia (`RAJAONGKIR_COST_KEY`, `KOMERCE_DELIVERY_KEY`, `KOMERCE_PAYMENT_KEY`, `KOMERCE_CALLBACK_KEY`, `QRISLY_KEY`) dan `KOMERCE_ENV=sandbox|production` hanya di secret Dokploy, tidak bisa dilihat dari admin.
+
+Fakta dokumentasi yang membatasi desain: Shipping Delivery hanya untuk paket Enterprise dan memotong saldo deposit Komerce (metode `BANK TRANSFER`); QRIS Payment Service kedaluwarsa 5 menit; VA minimal Rp10.000 dengan masa berlaku minimal 1 jam; QRIS maksimal Rp10.000.000; webhook Komship tidak terdokumentasi bertanda tangan.
 
 Aturan yang tidak berubah:
 
