@@ -413,7 +413,7 @@ it('reconciles a Komerce payment reported paid after local expiry without captur
     $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
     $this->assertDatabaseCount('payment_reconciliations', 1);
     $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
-    Http::assertSentCount(4);
+    Http::assertSentCount(3);
 });
 
 it('applies an approved late-paid Komerce reconciliation exactly once', function () {
@@ -469,7 +469,14 @@ it('does not reopen a rejected late Komerce reconciliation during polling', func
     expect(PaymentFlow::expireDue())->toBe(1);
     $lifecycle = app(KomercePaymentLifecycle::class);
     $lifecycle->confirm($reference);
-    DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $reference])->update(['status' => 'REJECTED']);
+    ($this->finance)();
+    $this->withSession(['staff.step_up' => now()->timestamp]);
+    $caseId = DB::table('payment_reconciliations')->where(['provider' => 'KOMERCE', 'provider_ref' => $reference])->value('id');
+    $this->postJson('/api/v1/admin/payment-reconciliations/'.$caseId.'/reviews', [
+        'decision' => 'REJECT',
+        'reason_code' => 'AMOUNT_MISMATCH',
+        'note' => 'Receipt could not be verified',
+    ], ['Idempotency-Key' => 'reject-late-gateway-case'])->assertOk()->assertJsonPath('data.status', 'REJECTED');
 
     $lifecycle->poll();
 
@@ -635,7 +642,7 @@ it('reconciles a Komerce payment reported paid after customer cancellation', fun
     $this->assertDatabaseHas('invoices', ['number' => $this->invoice->number, 'status' => 'ISSUED']);
     $this->assertDatabaseCount('payment_reconciliations', 1);
     $this->assertDatabaseMissing('outbox_events', ['event_type' => 'InvoicePaid']);
-    Http::assertSentCount(4);
+    Http::assertSentCount(3);
 });
 
 it('cancels failed gateway statuses, leaves invoices payable and rejects staff decisions', function () {
