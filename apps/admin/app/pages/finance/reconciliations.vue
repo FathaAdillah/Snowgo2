@@ -212,11 +212,17 @@ async function saved() {
         />
       </form>
       <UButton
-        v-if="gatewayHint"
+        v-if="gatewayHint && can('payments.payment.view')"
         class="mt-3"
         variant="link"
         :to="gatewayHint.to"
         :label="gatewayHint.label"
+      />
+      <UButton
+        v-if="gatewayHint"
+        class="mt-3"
+        label="Buka rekonsiliasi gateway"
+        @click="ask(`/api/v1/admin/payments/${encodeURIComponent(payment.trim())}/reconciliations`, { reason_code: reason }, 'Buka rekonsiliasi gateway Komerce')"
       />
     </UCard>
     <ConfirmAdminAction

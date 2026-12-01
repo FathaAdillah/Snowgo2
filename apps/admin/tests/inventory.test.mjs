@@ -429,20 +429,28 @@ test('Komerce reconciliation actions require an expired payment without a live c
   assert.doesNotMatch(noPermission.html, /Kode alasan rekonsiliasi/)
 })
 
-test('generic reconciliation links Komerce bank-field validation errors to payment detail', async () => {
+test('generic reconciliation offers a permitted Komerce gateway reopen action', async () => {
   const payment = 'PAY-KOMERCE/1'
   const text = 'Pembayaran gateway Komerce dibuka dari halaman detail pembayaran.'
-  const page = await render('pages/finance/reconciliations', ['payments.reconciliation.view', 'payments.payment.recover'], {
+  const show = (...grants) => render('pages/finance/reconciliations', grants, {
     rows: [],
     prepare: (state) => {
       state.payment.value = payment
+      state.reason.value = 'AMOUNT_MISMATCH'
       state.action.value = { url: `/api/v1/admin/payments/${encodeURIComponent(payment)}/reconciliations`, method: 'POST', body: { bank_tx_ref: 'MANUAL-REFERENCE' }, label: 'Buka kasus' }
       state.actionFailed({ data: { errors: { bank_tx_ref: ['The bank tx ref field is prohibited.'] } } })
     }
   })
+  const page = await show('payments.reconciliation.view', 'payments.payment.recover')
+  assert.equal(page.buttons[text], undefined)
+  assert.ok(page.buttons['Buka rekonsiliasi gateway'])
+  page.buttons['Buka rekonsiliasi gateway'].onClick()
+  assert.equal(page.state.action.value.url, `/api/v1/admin/payments/${encodeURIComponent(payment)}/reconciliations`)
+  assert.deepEqual(page.state.action.value.body, { reason_code: 'AMOUNT_MISMATCH' })
 
-  assert.ok(page.buttons[text])
-  assert.equal(page.buttons[text].to, `/finance/payments/${encodeURIComponent(payment)}`)
+  const detail = await show('payments.reconciliation.view', 'payments.payment.recover', 'payments.payment.view')
+  assert.ok(detail.buttons[text])
+  assert.equal(detail.buttons[text].to, `/finance/payments/${encodeURIComponent(payment)}`)
   assert.deepEqual(page.requests.map(request => request.url), ['/api/v1/admin/payment-reconciliations'])
 })
 
