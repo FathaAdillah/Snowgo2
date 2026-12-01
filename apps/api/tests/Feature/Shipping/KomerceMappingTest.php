@@ -154,7 +154,7 @@ it('isolates Komerce and api.co.id freight rows in both query directions', funct
         ->and($komerceRows)->toHaveCount(1)->and($komerceRows->first()->provider)->toBe('KOMERCE');
 });
 
-it('reports missing Komerce readiness, gates inactive endpoints and checks staff permissions', function () {
+it('reports missing Komerce readiness and checks staff permissions', function () {
     config(['services.komerce.delivery_key' => null, 'services.komerce.shipper_phone' => null]);
     $this->getJson('/api/v1/admin/provider-modes')->assertOk()
         ->assertJsonPath('data.shipping.options.1.ready', false)
@@ -162,15 +162,8 @@ it('reports missing Komerce readiness, gates inactive endpoints and checks staff
         ->assertJsonPath('data.shipping.options.1.reasons.1', 'KOMERCE_SHIPPER_PHONE belum diisi')
         ->assertJsonPath('data.shipping.options.1.reasons.2', 'Wilayah gudang belum dipetakan ke Komerce');
 
+    config(['services.komerce.delivery_key' => 'test-only']);
     DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 1]);
-    $this->postJson('/api/v1/admin/shipments/SHP-MISSING/komerce-orders', [], ['Idempotency-Key' => 'inactive-awb'])
-        ->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MODE_INACTIVE');
-    $this->postJson('/api/v1/admin/komerce-pickups', [], ['Idempotency-Key' => 'inactive-pickup'])
-        ->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MODE_INACTIVE');
-    $this->getJson('/api/v1/admin/shipment-labels?page=page_1')
-        ->assertStatus(409)->assertJsonPath('code', 'PROVIDER_MODE_INACTIVE');
-
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     $this->staff->syncRoles([]);
     $this->postJson('/api/v1/admin/shipments/SHP-MISSING/komerce-orders', [], ['Idempotency-Key' => 'denied-awb'])
         ->assertForbidden();

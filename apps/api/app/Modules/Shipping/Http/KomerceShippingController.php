@@ -2,8 +2,6 @@
 
 namespace App\Modules\Shipping\Http;
 
-use App\Modules\Administration\ProviderModes;
-use App\Modules\Administration\ShippingMode;
 use App\Modules\Foundation\Idempotency\IdempotentMutation;
 use App\Modules\Shipping\KomerceDelivery;
 use App\Modules\Shipping\Packages;
@@ -23,9 +21,9 @@ use Illuminate\Validation\ValidationException;
 
 final class KomerceShippingController
 {
-    public function createOrder(Request $request, string $number, KomerceDelivery $delivery, KomerceClient $komerce, ProviderModes $modes): JsonResponse
+    public function createOrder(Request $request, string $number, KomerceDelivery $delivery, KomerceClient $komerce): JsonResponse
     {
-        $this->requireMode($modes);
+        $this->requireDeliveryKey();
         $actor = $request->user();
 
         return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.shipment.view', 'shipping.awb.create']), function () use ($actor, $number, $delivery, $komerce): Closure {
@@ -71,9 +69,9 @@ final class KomerceShippingController
         })->header('Cache-Control', 'private, no-store');
     }
 
-    public function pickup(Request $request, KomerceClient $komerce, ProviderModes $modes, KomerceDelivery $delivery): JsonResponse
+    public function pickup(Request $request, KomerceClient $komerce, KomerceDelivery $delivery): JsonResponse
     {
-        $this->requireMode($modes);
+        $this->requireDeliveryKey();
         $data = $request->validate([
             'shipment_numbers' => 'required|array|list|min:1|max:50',
             'shipment_numbers.*' => 'required|string|max:40|distinct',
@@ -171,9 +169,9 @@ final class KomerceShippingController
         })->header('Cache-Control', 'private, no-store');
     }
 
-    public function labels(Request $request, KomerceClient $komerce, ProviderModes $modes): Response
+    public function labels(Request $request, KomerceClient $komerce): Response
     {
-        $this->requireMode($modes);
+        $this->requireDeliveryKey();
         $data = $request->validate([
             'numbers' => 'required|array|list|min:1|max:50',
             'numbers.*' => 'required|string|max:40|distinct',
@@ -205,10 +203,10 @@ final class KomerceShippingController
         ]);
     }
 
-    private function requireMode(ProviderModes $modes): void
+    private function requireDeliveryKey(): void
     {
-        if ($modes->shipping() !== ShippingMode::RajaOngkir) {
-            throw new ApiProblem(409, 'PROVIDER_MODE_INACTIVE', 'Mode pengiriman Komerce tidak aktif.');
+        if (blank(config('services.komerce.delivery_key'))) {
+            throw new ApiProblem(409, 'KOMERCE_DELIVERY_KEY_MISSING', 'KOMERCE_DELIVERY_KEY belum diisi');
         }
     }
 

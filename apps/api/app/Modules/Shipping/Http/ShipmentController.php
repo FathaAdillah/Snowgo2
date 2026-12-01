@@ -135,6 +135,9 @@ final class ShipmentController
         $d = $request->validate(['reason_code' => 'required|string|max:48']);
         $providerOrder = DB::transaction(fn () => Packages::preflightCancel($number, $d['reason_code']));
         if ($providerOrder !== null) {
+            if (blank(config('services.komerce.delivery_key'))) {
+                throw new ApiProblem(409, 'KOMERCE_DELIVERY_KEY_MISSING', 'KOMERCE_DELIVERY_KEY belum diisi');
+            }
             try {
                 $result = app(KomerceClient::class)->request('delivery', 'PUT', '/order/api/v1/orders/cancel', body: ['order_no' => $providerOrder]);
             } catch (KomerceFailure $failure) {

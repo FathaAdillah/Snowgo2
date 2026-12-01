@@ -229,6 +229,7 @@ it('guards archive separately from updates and rejects duplicate couriers', func
 it('persists an issued Komerce AWB before dispatch and retries dispatch without another pickup request', function () {
     config(['services.komerce.delivery_key' => 'test-only']);
     $shipment = komerceReadyShipment($this);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     DB::table('shipments')->insert([
         'number' => 'SHP-BLOCKER',
         'order_id' => $shipment->order_id,
@@ -288,6 +289,7 @@ it('creates a Komerce order once and reuses its order number on an idempotent re
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     Http::fake(['*orders/store*' => Http::response(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-ORDER-CREATED']])]);
 
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'create-komerce-order'])
@@ -300,6 +302,23 @@ it('creates a Komerce order once and reuses its order number on an idempotent re
     Http::assertSentCount(1);
 });
 
+it('requires a Komerce-selected quote before creating a Komerce order', function () {
+    config([
+        'services.komerce.delivery_key' => 'test-only',
+        'services.komerce.shipper_phone' => '0215550100',
+        'services.komerce.shipper_email' => 'warehouse@example.test',
+    ]);
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    DB::table('provider_freights')->where('id', $shipment->provider_freight_id)->update(['provider' => 'API_CO_ID']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    Http::fake();
+
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'non-komerce-quote'])
+        ->assertStatus(409)->assertJsonPath('code', 'NO_SHIPPING_RATE');
+    Http::assertNothingSent();
+});
+
 it('marks malformed successful order responses failed so a retry can create the order', function (array $invalidResponse) {
     config([
         'services.komerce.delivery_key' => 'test-only',
@@ -308,6 +327,7 @@ it('marks malformed successful order responses failed so a retry can create the 
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     Http::fake(['*orders/store*' => Http::sequence()
         ->push($invalidResponse)
         ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED']])]);
@@ -329,6 +349,7 @@ it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', f
         ->assertStatus(409);
 
     DB::table('shipments')->where('number', $shipment->number)->update(['packing_status' => 'READY_FOR_DISPATCH']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'awb-unpaid'])
         ->assertStatus(409);
 
@@ -347,6 +368,7 @@ it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', f
 
 it('returns Komerce labels as PDF bytes', function () {
     $shipment = komerceReadyShipment($this);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     Http::fake(['*orders/print-label*' => Http::response([
         'meta' => ['status' => 'success'],
         'data' => ['base_64' => base64_encode("%PDF-1.4\nfixture label\n%%EOF")],
@@ -360,6 +382,7 @@ it('returns Komerce labels as PDF bytes', function () {
 it('calls the Komerce cancel endpoint before cancelling locally and preserves state on refusal', function () {
     $shipment = komerceReadyShipment($this);
     config(['services.komerce.delivery_key' => 'test-only']);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     DB::table('reason_codes')->updateOrInsert(['domain' => 'shipping', 'code' => 'TEST_CANCEL'], ['label' => 'Test cancellation', 'active' => true]);
     Http::fake(function ($request) use ($shipment) {
         expect(DB::table('shipments')->where('number', $shipment->number)->value('status'))->toBe('PENDING');
@@ -397,6 +420,7 @@ it('rejects shipment cancellation while Komerce order creation is in progress', 
 it('cancels a provider order if the shipment was cancelled before the order response was saved', function () {
     config(['services.komerce.delivery_key' => 'test-only']);
     $shipment = komerceReadyShipment($this, orderNo: null, state: 'NONE');
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
     komerceMapShipmentRegions($shipment, $this->staff->id);
     Http::fake(function ($request) use ($shipment) {
         if (str_ends_with($request->url(), '/orders/store')) {
