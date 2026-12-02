@@ -2,12 +2,15 @@
 
 namespace App\Modules\Procurement\Http;
 
+use App\Modules\Foundation\Audit\Journal;
+use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Idempotency\IdempotentMutation;
 use App\Modules\Procurement\BatchData;
 use App\Modules\Procurement\BatchLifecycle;
 use App\Modules\Procurement\BatchReceipts;
 use App\Modules\Procurement\BatchSources;
 use App\Support\Http\ApiInput;
+use App\Support\Http\ApiProblem;
 use App\Support\Http\ApiResponse;
 use Closure;
 use Dedoc\Scramble\Attributes\HeaderParameter;
@@ -15,6 +18,7 @@ use Dedoc\Scramble\Attributes\IgnoreResponse;
 use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class BatchController
@@ -81,10 +85,35 @@ final class BatchController
     {
         $data = $request->validate(['campaign_number' => 'required_without:request_number|prohibits:request_number|string|max:40',
             'request_number' => 'required_without:campaign_number|prohibits:campaign_number|string|max:40',
-            'eta_date' => 'sometimes|required|date_format:Y-m-d', 'supplier_ref' => 'sometimes|required|string|max:160', 'notes' => self::NOTE,
+            'eta_date' => 'sometimes|required|date_format:Y-m-d', 'supplier_id' => 'sometimes|required|integer|min:1|exists:suppliers,id',
+            'supplier_ref' => 'sometimes|required|string|max:160', 'notes' => self::NOTE,
             'items' => self::LIST, 'items.*' => 'required|array:order_item_id,qty', 'items.*.order_item_id' => self::ITEM, 'items.*.qty' => 'required|integer|min:1|max:2147483647']);
 
         return $this->mutate($request, $data, 'create', fn ($actor) => $lifecycle->create($data, $actor));
+    }
+
+    #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
+    #[HeaderParameter('X-XSRF-TOKEN', required: true, type: 'string')]
+    #[Response(200, 'Batch updated', type: BatchData::ONE)]
+    #[Response(404, 'Unknown batch or supplier', type: ApiResponse::ERROR_SCHEMA)]
+    #[Response(409, 'Batch already final', type: ApiResponse::ERROR_SCHEMA)]
+    #[Response(419, 'CSRF mismatch', type: ApiResponse::ERROR_SCHEMA)]
+    #[Response(422, 'Invalid input or reused key', type: self::INVALID)]
+    public function update(Request $request, string $number): JsonResponse
+    {
+        $data = $request->validate(['supplier_id' => 'sometimes|nullable|integer|min:1|exists:suppliers,id',
+            'supplier_ref' => 'sometimes|nullable|string|max:160', 'notes' => 'sometimes|nullable|string|max:1000']);
+
+        return $this->mutate($request, $data, 'manage', function ($actor) use ($number, $data) {
+            $b = BatchSources::lockBatch($number);
+            if (! in_array($b->status, ['OPEN', 'IN_PROGRESS'], true)) {
+                throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Batch sudah final; vendor dan catatan tidak bisa diubah.');
+            }
+            DB::table('procurement_batches')->where('id', $b->id)->update($data);
+            app(Journal::class)->audit('ProcurementBatchUpdated', Subject::Batch, $b->id, $actor, (array) $b, $data);
+
+            return $number;
+        });
     }
 
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
@@ -115,7 +144,7 @@ final class BatchController
     #[Response(422, 'Invalid input or reused key', type: self::INVALID)]
     public function receipt(Request $request, string $number, BatchReceipts $receipts): JsonResponse
     {
-        $data = $request->validate(['reason_code' => self::REASON, 'note' => self::NOTE, 'items' => self::LIST,
+        $data = $request->validate(['warehouse_id' => 'sometimes|required|integer|min:1', 'reason_code' => self::REASON, 'note' => self::NOTE, 'items' => self::LIST,
             'items.*' => 'required|array:order_item_id,received_qty,failed_qty', 'items.*.order_item_id' => self::ITEM,
             'items.*.received_qty' => 'required|integer|min:0|max:2147483647', 'items.*.failed_qty' => 'required|integer|min:0|max:2147483647']);
 
@@ -151,7 +180,11 @@ final class BatchController
         ApiInput::fields($request, $data);
         $actor = $request->user();
         $authorize = function () use ($actor, $action) {
-            abort_unless($actor->fresh()?->can(['procurement.batch.view', 'procurement.batch.manage', 'procurement.batch.'.$action]), 403);
+            $grants = ['procurement.batch.view', 'procurement.batch.'.$action];
+            if ($action !== 'receipt') {
+                $grants[] = 'procurement.batch.manage';
+            }
+            abort_unless($actor->fresh()?->can($grants), 403);
 
             return 'user:'.$actor->id;
         };

@@ -13,5 +13,5 @@ export const batchStatuses: Record<string, string> = procurementStatuses
 export const batchStages: Record<string, string> = procurementStages
 export function useProcurement() {
   const { can } = useAdminAuth()
-  return { may: (action: 'create' | 'stage' | 'receipt' | 'close') => can('procurement.batch.view') && can('procurement.batch.manage') && can(`procurement.batch.${action}`) }
+  return { may: (action: 'create' | 'stage' | 'receipt' | 'close') => can('procurement.batch.view') && (action === 'receipt' || can('procurement.batch.manage')) && can(`procurement.batch.${action}`) }
 }

@@ -15,7 +15,7 @@ final class BatchLifecycle
     private const NEXT = [
         'PENDING_PURCHASE' => ['PURCHASED', 'FAILED'], 'PURCHASED' => ['SELLER_SHIPPED', 'FAILED'],
         'SELLER_SHIPPED' => ['AT_ORIGIN_WAREHOUSE', 'INTERNATIONAL_TRANSIT', 'FAILED'],
-        'AT_ORIGIN_WAREHOUSE' => ['INTERNATIONAL_TRANSIT', 'FAILED'],
+        'AT_ORIGIN_WAREHOUSE' => ['INTERNATIONAL_TRANSIT', 'AT_DESTINATION_WAREHOUSE', 'FAILED'],
         'INTERNATIONAL_TRANSIT' => ['AT_DESTINATION_WAREHOUSE', 'FAILED'],
         'AT_DESTINATION_WAREHOUSE' => ['IMPORT_FEE_ASSESSMENT', 'RECEIVED', 'FAILED'],
         'IMPORT_FEE_ASSESSMENT' => ['RECEIVED', 'FAILED'],
@@ -27,7 +27,7 @@ final class BatchLifecycle
         $source = BatchSources::resolve($data);
         $lines = BatchSources::lines($source, array_column($data['items'], 'order_item_id'));
         $number = sprintf('BAT-%s-%06d', now()->format('Ymd'), DB::scalar("SELECT nextval('procurement_batch_number_seq')"));
-        $id = DB::table('procurement_batches')->insertGetId($source + ['number' => $number] + Arr::only($data, ['eta_date', 'supplier_ref', 'notes']));
+        $id = DB::table('procurement_batches')->insertGetId($source + ['number' => $number] + Arr::only($data, ['eta_date', 'supplier_id', 'supplier_ref', 'notes']));
         foreach ($data['items'] as $row) {
             $item = $lines[$row['order_item_id']];
             if ($row['qty'] > BatchSources::remaining($item)) {

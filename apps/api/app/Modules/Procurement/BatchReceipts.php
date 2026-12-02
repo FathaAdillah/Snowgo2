@@ -21,6 +21,10 @@ final class BatchReceipts
         if ($b->status !== 'IN_PROGRESS' || $b->stage === 'FAILED') {
             throw BatchLifecycle::invalid();
         }
+        if (! in_array($b->stage, ['AT_DESTINATION_WAREHOUSE', 'IMPORT_FEE_ASSESSMENT'], true)
+            && collect($data['items'])->contains(fn ($row) => $row['received_qty'] > 0)) {
+            throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Catat kedatangan di gudang tujuan Indonesia sebelum mengonfirmasi jumlah diterima.');
+        }
         $reason = $data['reason_code'] ?? null;
         $reasonId = BatchLifecycle::reason($reason);
         $source = $b->campaign_id === null ? ['request_order_id' => $b->request_order_id] : ['campaign_id' => $b->campaign_id];
@@ -44,7 +48,18 @@ final class BatchReceipts
             if ($received + $failed > min($line->qty - $line->received_qty - $line->failed_qty, $item->qty - $item->received_qty - $item->cancelled_qty)) {
                 throw new ApiProblem(409, 'QUANTITY_CONFLICT', 'Receipt exceeds unresolved units.');
             }
-            $receipt = DB::table('procurement_receipt_lines')->insertGetId(['batch_item_id' => $line->id, 'actor_id' => $actor,
+            $warehouse = null;
+            if ($received > 0) {
+                $warehouse = DB::table('warehouses')->where('active', true)
+                    ->when(isset($data['warehouse_id']), fn ($q) => $q->where('id', $data['warehouse_id']), fn ($q) => $q->where('is_default', true))
+                    ->sharedLock()->value('id') ?? throw ValidationException::withMessages(['warehouse_id' => 'Pilih gudang penerima yang aktif.']);
+                // An order line has one dispatch origin, including when it arrives in several deliveries.
+                if (DB::table('procurement_receipt_lines as r')->join('procurement_batch_items as bi', 'bi.id', '=', 'r.batch_item_id')
+                    ->where('bi.order_item_id', $item->id)->where('r.warehouse_id', '<>', $warehouse)->exists()) {
+                    throw ValidationException::withMessages(['warehouse_id' => 'Gunakan gudang yang sama dengan penerimaan pertama barang ini.']);
+                }
+            }
+            $receipt = DB::table('procurement_receipt_lines')->insertGetId(['batch_item_id' => $line->id, 'actor_id' => $actor, 'warehouse_id' => $warehouse,
                 'received_qty' => $received, 'failed_qty' => $failed, 'note' => $data['note'] ?? null, 'reason_code' => $reason]);
             $receiptIds[] = $receipt;
             DB::table('procurement_batch_items')->where('id', $line->id)->update(['received_qty' => $line->received_qty + $received, 'failed_qty' => $line->failed_qty + $failed]);

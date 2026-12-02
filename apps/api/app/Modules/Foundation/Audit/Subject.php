@@ -13,6 +13,8 @@ enum Subject: string
     case CampaignVariant = 'preorder_campaign_variant';
     case Allocation = 'preorder_allocation';
     case Batch = 'procurement_batch';
+    case Supplier = 'supplier';
+    case VendorShipment = 'procurement_vendor_shipment';
     case RequestOrder = 'request_order';
     case Quotation = 'quotation';
     case Payment = 'payment';

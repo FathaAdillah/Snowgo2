@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { BatchAction, EligibleItem, EligibleList } from '~/composables/useProcurement'
+import type { RemoteChoice } from '~/utils/labels'
 
 const emit = defineEmits<{ cancel: [], saved: [] }>()
 const search = ref('')
@@ -16,6 +17,7 @@ const columns: TableColumn<EligibleItem & { id: string }>[] = [
   { accessorKey: 'sku', header: 'SKU' }, { accessorKey: 'available_qty', header: 'Tersedia' }, { id: 'actions', header: 'Pilih' }
 ]
 const supplier = ref('')
+const vendor = ref<RemoteChoice>()
 const eta = ref('')
 const notes = ref('')
 const action = ref<BatchAction>()
@@ -24,6 +26,7 @@ function submit() {
   if (!first || selected.value.some(({ qty, item }) => !Number.isInteger(qty) || qty < 1 || qty > item.available_qty)) return
   const body = {
     ...(first.campaign_number ? { campaign_number: first.campaign_number } : { request_number: first.request_number }),
+    ...(vendor.value && { supplier_id: Number(vendor.value.value) }),
     ...(supplier.value.trim() && { supplier_ref: supplier.value.trim() }), ...(eta.value && { eta_date: eta.value }),
     ...(notes.value.trim() && { notes: notes.value.trim() }), items: selected.value.map(({ item, qty }) => ({ order_item_id: item.order_item_id, qty }))
   }
@@ -63,7 +66,7 @@ function submit() {
       <template #actions="{ item }">
         <AdminRowAction
           :disabled="has(item) || !compatible(item) || selected.length >= 200"
-          :label="`${has(item) ? 'Dipilih' : 'Pilih'} ${item.order_number} ${item.sku ?? item.order_item_id}`"
+          :label="`${has(item) ? 'Dipilih' : 'Pilih'} ${item.order_number} ${item.name ?? item.sku ?? item.order_item_id}`"
           :icon="has(item) ? 'i-lucide-check' : 'i-lucide-plus'"
           @click="selected.push({ item, qty: 1 })"
         />
@@ -78,7 +81,7 @@ function submit() {
         :key="row.item.order_item_id"
         class="flex flex-wrap items-end gap-2"
       >
-        <UFormField :label="`Jumlah · ${row.item.order_number} · ${row.item.sku ?? row.item.order_item_id}`">
+        <UFormField :label="`Jumlah · ${row.item.order_number} · ${row.item.name ?? row.item.sku ?? row.item.order_item_id}`">
           <UInput
             v-model.number="row.qty"
             type="number"
@@ -95,7 +98,18 @@ function submit() {
         />
       </div>
       <div class="flex flex-wrap gap-3">
-        <UFormField label="Referensi pemasok">
+        <UFormField label="Vendor">
+          <RemoteSelect
+            v-model="vendor"
+            resource="suppliers"
+            :choice="(row: { id: number, name: string }) => ({ value: row.id, label: row.name })"
+            placeholder="Cari vendor…"
+          />
+        </UFormField>
+        <UFormField
+          label="No. pesanan di vendor"
+          hint="Nomor pesanan/purchase order yang dibuat di sistem vendor."
+        >
           <UInput
             v-model="supplier"
             maxlength="160"

@@ -17,10 +17,10 @@ final class FileRules
         'request_attachment' => ['request_order'], 'return_evidence' => ['return'],
         'refund_evidence' => ['refund'], 'refund_transfer_proof' => ['refund'],
         'reconciliation_proof' => ['payment_reconciliation'], 'shipment_attachment' => ['shipment'],
-        'region_import' => ['staging'],
+        'region_import' => ['staging'], 'vendor_receipt' => ['vendor_shipment'],
     ];
 
-    public const STAFF_UPLOAD_ONLY = ['catalog_media', 'region_import', 'refund_transfer_proof', 'reconciliation_proof', 'shipment_attachment'];
+    public const STAFF_UPLOAD_ONLY = ['catalog_media', 'region_import', 'refund_transfer_proof', 'reconciliation_proof', 'shipment_attachment', 'vendor_receipt'];
 
     private const EXTENSIONS = [
         'image/jpeg' => ['jpg', 'jpeg'], 'image/png' => ['png'], 'image/webp' => ['webp'],
