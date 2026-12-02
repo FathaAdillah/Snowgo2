@@ -27,7 +27,10 @@ final class OrderDirectory
 
     public static function details(?int $owner, bool $address, bool $totals = false): Builder
     {
-        $rows = self::summaries($owner)->selectRaw(<<<'SQL'
+        $rows = self::summaries($owner)
+            // Staff lists show the customer display name; contacts/address stay behind the PII grant.
+            ->when($owner === null, fn ($q) => $q->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')->addSelect('cp.display_name as customer_name'))
+            ->selectRaw(<<<'SQL'
             (SELECT json_agg(json_build_object('id',i.public_id,'sku',i.sku_snapshot,'name',i.product_snapshot,'variant',coalesce(i.quotation_options,i.variant_snapshot),
                 'qty',i.qty,'unit_amount',i.unit_amount,'received_qty',i.received_qty,'shipped_qty',i.shipped_qty,'cancelled_qty',i.cancelled_qty) ORDER BY i.id)
                 FROM order_items i WHERE i.order_id=o.id) AS items,

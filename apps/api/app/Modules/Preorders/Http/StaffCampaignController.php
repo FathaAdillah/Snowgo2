@@ -12,6 +12,7 @@ use Dedoc\Scramble\Attributes\IgnoreResponse;
 use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -61,6 +62,20 @@ final class StaffCampaignController
         ApiInput::fields($request, []);
 
         return Data::one($number, true);
+    }
+
+    #[Response(200, 'All allocations in this campaign', type: Data::ALLOCATIONS)]
+    #[Response(404, 'Campaign not found', type: ApiResponse::ERROR_SCHEMA)]
+    public function allocations(Request $request, string $number): JsonResponse
+    {
+        $filters = $request->validate(ApiInput::PAGE);
+        ApiInput::fields($request, $filters);
+        $q = DB::table('preorder_allocations as a')->join('order_items as i', 'i.id', '=', 'a.order_item_id')->join('orders as o', 'o.id', '=', 'i.order_id')
+            ->join('preorder_campaigns as c', 'c.id', '=', 'o.campaign_id')->where('c.number', $number)
+            ->select('o.number as order_number', 'i.sku_snapshot as sku', 'i.product_snapshot as name', 'i.variant_snapshot as variant', 'a.qty', 'a.status', 'a.failed_qty', 'a.expires_at');
+        abort_unless((clone $q)->exists() || Data::query(true, false)->where('c.number', $number)->exists(), 404);
+
+        return Data::page($q, $filters, 'a.id');
     }
 
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
