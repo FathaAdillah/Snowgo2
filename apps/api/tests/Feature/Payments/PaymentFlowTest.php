@@ -1056,6 +1056,7 @@ it('serializes cancellation-bearing bank attempts before an executor sends funds
 });
 
 it('uses the review timeout without shortening the original order and stock deadlines', function () {
+    DB::table('settings')->where('key', 'payment.verification_unlimited')->update(['value' => 0]);
     DB::table('settings')->where('key', 'payment.verification_hold_hours')->update(['value' => 1]);
     $original = now()->addHours(3)->toISOString();
     DB::table('orders')->update(['payment_due_at' => $original]);

@@ -12,14 +12,14 @@ final class OperationalSettings
         return (int) DB::table('settings')->where('key', $key)->soleValue('value');
     }
 
-    /** A zero verification hold keeps submitted proofs reviewable without a deadline. */
+    /** Kept separate from the hold hours so an older release still reads a bounded hold. */
     public const UNLIMITED_UNTIL = '9999-12-31T23:59:59Z';
 
     public static function verificationDeadline(Carbon $from): string
     {
-        $hours = self::value('payment.verification_hold_hours');
-
-        return $hours === 0 ? self::UNLIMITED_UNTIL : $from->copy()->addHours($hours)->toISOString();
+        return self::value('payment.verification_unlimited') === 1
+            ? self::UNLIMITED_UNTIL
+            : $from->copy()->addHours(self::value('payment.verification_hold_hours'))->toISOString();
     }
 
     /** Days after expiry in which a late payment may still be recovered; zero means no limit. */
