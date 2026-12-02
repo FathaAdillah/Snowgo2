@@ -184,6 +184,18 @@ Bedakan **gagal pemasok yang akan dicoba lagi** dari **kekurangan final untuk pe
 
 Status terminal · CANCELLED, CLOSED.
 
+**Vendor dan resi.** Batch dapat memilih vendor (`supplier_id`) dan menyimpan no. pesanan di vendor (`supplier_ref`); keduanya hanya bisa diubah selama batch OPEN/IN_PROGRESS. Staf juga dapat mencatat banyak resi paket dari vendor (`procurement_vendor_shipments`) sebagai pelacakan internal dengan optimistic locking.
+
+**Milestone pelanggan PO/RO** diturunkan dari tahap batch — admin tidak menginput dua kali dan pelanggan tidak pernah melihat nama vendor, resi atau nama tahap internal:
+
+| Milestone pelanggan | Tercapai saat |
+|---|---|
+| Barang sudah dipesankan | Event tahap pertama PURCHASED atau sesudahnya (SELLER_SHIPPED, AT_ORIGIN_WAREHOUSE, INTERNATIONAL_TRANSIT, AT_DESTINATION_WAREHOUSE, IMPORT_FEE_ASSESSMENT, RECEIVED) pada batch berisi item |
+| Barang sudah sampai di Indonesia | Event tahap pertama AT_DESTINATION_WAREHOUSE, IMPORT_FEE_ASSESSMENT atau RECEIVED |
+| Barang sudah sampai di gudang | Receipt pertama `received_qty > 0` untuk item, atau event tahap RECEIVED |
+
+Batch CANCELLED tidak dihitung; FAILED tidak ditampilkan (alur shortage/refund yang menangani). Tahap yang dilompati mengisi milestone sebelumnya pada waktu yang sama (minimum). Setelah paket dikirim dari gudang, pelanggan mengikuti tracking pengiriman yang sudah ada.
+
 ### ProcurementStage
 
 Milestone maju dengan bukti/catatan. RECEIVED dan FAILED terminal pada stage; retry supplier membuat batch baru untuk qty yang telah dilepas dari batch lama dengan audit. Cancel batch sebelum receipt final tidak membuat stok RTS.
@@ -193,7 +205,7 @@ Milestone maju dengan bukti/catatan. RECEIVED dan FAILED terminal pada stage; re
 | PENDING_PURCHASE | PURCHASED, FAILED |
 | PURCHASED | SELLER_SHIPPED, FAILED |
 | SELLER_SHIPPED | AT_ORIGIN_WAREHOUSE, INTERNATIONAL_TRANSIT, FAILED |
-| AT_ORIGIN_WAREHOUSE | INTERNATIONAL_TRANSIT, FAILED |
+| AT_ORIGIN_WAREHOUSE | INTERNATIONAL_TRANSIT, AT_DESTINATION_WAREHOUSE, FAILED |
 | INTERNATIONAL_TRANSIT | AT_DESTINATION_WAREHOUSE, FAILED |
 | AT_DESTINATION_WAREHOUSE | IMPORT_FEE_ASSESSMENT, RECEIVED, FAILED |
 | IMPORT_FEE_ASSESSMENT | RECEIVED, FAILED |
