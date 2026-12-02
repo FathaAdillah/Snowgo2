@@ -223,7 +223,11 @@ final class PaymentFlow
                     if (self::due($oldDue)) {
                         throw self::invalid();
                     }
-                    $deadline = min($deadline, Carbon::parse($oldDue)->toISOString());
+                    if ($newDue === OperationalSettings::UNLIMITED_UNTIL) {
+                        self::moveHolds($order->id, $newDue, false);
+                    } else {
+                        $deadline = min($deadline, Carbon::parse($oldDue)->toISOString());
+                    }
                 }
             }
             DB::table('order_transition_holds')->insert(['order_id' => $order->id, 'kind' => 'PROOF_REVIEW', 'source_ref' => $number]);
@@ -301,17 +305,21 @@ final class PaymentFlow
     /** Once review ends, an unlimited proof hold falls back to a fresh reservation window. */
     private static function boundUnlimitedHolds(object $payment): void
     {
-        $far = '9999-01-01T00:00:00Z';
         $resume = now()->addMinutes(OperationalSettings::value('inventory.reservation_ttl_minutes'))->toISOString();
         $orders = DB::table('orders')->whereIn('id', DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')->where('a.payment_id', $payment->id)->select('i.order_id'))->get(['id', 'payment_due_at']);
         foreach ($orders as $order) {
-            $due = max($resume, Carbon::parse($order->payment_due_at)->toISOString());
-            $items = DB::table('order_items')->where('order_id', $order->id)->select('id');
-            DB::table('payment_hold_extensions')->where('order_id', $order->id)->where('expires_at', '>=', $far)->update(['expires_at' => $due]);
-            DB::table('stock_expiry_work')->where('order_id', $order->id)->where('due_at', '>=', $far)->update(['due_at' => $due]);
-            DB::table('stock_reservations')->whereIn('order_item_id', $items)->where('expires_at', '>=', $far)->update(['expires_at' => $due]);
-            DB::table('preorder_allocations')->whereIn('order_item_id', $items)->where('expires_at', '>=', $far)->update(['expires_at' => $due]);
+            self::moveHolds($order->id, max($resume, Carbon::parse($order->payment_due_at)->toISOString()), true);
         }
+    }
+
+    private static function moveHolds(int $order, string $due, bool $onlyUnlimited): void
+    {
+        $items = DB::table('order_items')->where('order_id', $order)->select('id');
+        $scope = fn ($query, string $column) => $onlyUnlimited ? $query->where($column, '>=', '9999-01-01T00:00:00Z') : $query;
+        $scope(DB::table('payment_hold_extensions')->where('order_id', $order), 'expires_at')->update(['expires_at' => $due]);
+        $scope(DB::table('stock_expiry_work')->where('order_id', $order), 'due_at')->update(['due_at' => $due]);
+        $scope(DB::table('stock_reservations')->whereIn('order_item_id', $items)->where('status', 'ACTIVE'), 'expires_at')->update(['expires_at' => $due]);
+        $scope(DB::table('preorder_allocations')->whereIn('order_item_id', $items)->where('status', 'RESERVED'), 'expires_at')->update(['expires_at' => $due]);
     }
 
     public static function expireDue(): int

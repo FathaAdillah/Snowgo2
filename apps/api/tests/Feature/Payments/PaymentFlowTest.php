@@ -1087,6 +1087,12 @@ it('returns an unlimited proof hold to a fresh reservation window after rejectio
     expect(strtotime(DB::table('stock_expiry_work')->value('due_at')))->toBeLessThan($limit)
         ->and(strtotime(DB::table('payment_hold_extensions')->value('expires_at')))->toBeLessThan($limit)
         ->and(strtotime(DB::table('stock_reservations')->max('expires_at')))->toBeLessThan($limit);
+
+    ($this->login)($this->buyer);
+    $retry = ($this->open)();
+    ($this->write)("payments/$retry/proofs", ['file_id' => ($this->file)($retry)])->assertOk();
+    expect(DB::table('payments')->where('number', $retry)->value('expires_at'))->toStartWith('9999')
+        ->and(DB::table('stock_expiry_work')->value('due_at'))->toStartWith('9999');
 });
 
 it('hides latest Komerce reconciliation status from staff without reconciliation access', function () {
