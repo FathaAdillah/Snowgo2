@@ -315,11 +315,13 @@ final class PaymentFlow
     private static function moveHolds(int $order, string $due, bool $onlyUnlimited): void
     {
         $items = DB::table('order_items')->where('order_id', $order)->select('id');
-        $scope = fn ($query, string $column) => $onlyUnlimited ? $query->where($column, '>=', '9999-01-01T00:00:00Z') : $query;
+        $scope = fn ($query, string $column, ?string $live = null) => $onlyUnlimited
+            ? $query->where($column, '>=', '9999-01-01T00:00:00Z')
+            : ($live ? $query->where('status', $live) : $query);
         $scope(DB::table('payment_hold_extensions')->where('order_id', $order), 'expires_at')->update(['expires_at' => $due]);
         $scope(DB::table('stock_expiry_work')->where('order_id', $order), 'due_at')->update(['due_at' => $due]);
-        $scope(DB::table('stock_reservations')->whereIn('order_item_id', $items)->where('status', 'ACTIVE'), 'expires_at')->update(['expires_at' => $due]);
-        $scope(DB::table('preorder_allocations')->whereIn('order_item_id', $items)->where('status', 'RESERVED'), 'expires_at')->update(['expires_at' => $due]);
+        $scope(DB::table('stock_reservations')->whereIn('order_item_id', $items), 'expires_at', 'ACTIVE')->update(['expires_at' => $due]);
+        $scope(DB::table('preorder_allocations')->whereIn('order_item_id', $items), 'expires_at', 'RESERVED')->update(['expires_at' => $due]);
     }
 
     public static function expireDue(): int
