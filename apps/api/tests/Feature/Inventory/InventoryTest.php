@@ -124,6 +124,25 @@ it('applies physical receipts and signed adjustments once, with atomic audit and
     expect(fn () => DB::table('inventory_movements')->where('id', $movement)->delete())->toThrow(QueryException::class);
 });
 
+it('lists stock rows with product, variant and warehouse names staff can read and search', function () {
+    $this->actor->assignRole('inventory_staff');
+    $api = $this->api;
+    $level = $api('POST', 'stock-receipts', ['warehouse_id' => ($this->open)()] + $this->receipt)->assertOk()
+        ->assertJsonPath('data.product_name', 'Album')->assertJsonPath('data.variant_name', 'ALB-2')
+        ->assertJsonPath('data.warehouse_name', 'Utama')->assertJsonPath('data.warehouse_code', 'JKT')
+        ->assertJsonPath('data.thumbnail_url', null)->json('data.id');
+    $api('GET', 'stock-levels?q=album')->assertOk()->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.sku', 'ALB-2')->assertJsonPath('data.0.product_name', 'Album');
+    $api('GET', 'stock-levels?q=JKT')->assertOk()->assertJsonPath('meta.total', 0);
+    $adjustment = $api('POST', 'stock-adjustments', ['level_id' => $level, 'delta' => -2, 'reason_code' => 'COUNT'])->assertCreated()->json('data.id');
+    $api('GET', "stock-adjustments/$adjustment")->assertOk()
+        ->assertJsonPath('data.sku', 'ALB-2')->assertJsonPath('data.warehouse_name', 'Utama')->assertJsonPath('data.product_name', 'Album');
+    $api('GET', 'stock-movements?q=ALB-2')->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.variant_name', 'ALB-2')->assertJsonPath('data.0.warehouse_name', 'Utama')
+        ->assertJsonPath('data.0.order_number', null);
+    $api('GET', 'stock-movements?q=nothing-matches')->assertOk()->assertJsonCount(0, 'data');
+});
+
 it('projects only available default-warehouse units into public RTS prices and keeps internal stock private', function () {
     $this->actor->assignRole('inventory_staff');
     $api = $this->api;

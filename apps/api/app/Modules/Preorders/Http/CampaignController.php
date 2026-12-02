@@ -40,7 +40,7 @@ final class CampaignController
         ApiInput::fields($request, $filters);
         $q = DB::table('preorder_allocations as a')->join('order_items as i', 'i.id', '=', 'a.order_item_id')->join('orders as o', 'o.id', '=', 'i.order_id')
             ->join('preorder_campaigns as c', 'c.id', '=', 'o.campaign_id')->where(['c.slug' => $slug, 'o.user_id' => $request->user()->id])
-            ->select('o.number as order_number', 'i.sku_snapshot as sku', 'a.qty', 'a.status', 'a.failed_qty', 'a.expires_at');
+            ->select('o.number as order_number', 'i.sku_snapshot as sku', 'i.product_snapshot as name', 'i.variant_snapshot as variant', 'a.qty', 'a.status', 'a.failed_qty', 'a.expires_at');
         abort_unless((clone $q)->exists() || Data::query(false, false)->where('c.slug', $slug)->exists(), 404);
 
         return Data::page($q, $filters, 'a.id');

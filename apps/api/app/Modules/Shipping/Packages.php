@@ -28,10 +28,11 @@ final class Packages
     /** @return array<string,mixed> */
     public static function detail(string $number, ?int $owner = null): array
     {
-        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))->first(['s.id', 's.number', 'o.number as order_number', 'o.selling_method as method', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.provider', 's.provider_order_no', 's.provider_awb', 's.provider_order_state']) ?? abort(404);
+        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))->first(['s.id', 's.number', 'o.number as order_number', 'cp.display_name as customer_name', 'o.selling_method as method', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.created_at', 's.provider', 's.provider_order_no', 's.provider_awb', 's.provider_order_state']) ?? abort(404);
         $id = $s->id;
         unset($s->id);
         $s->shipped_at = $s->shipped_at ? Carbon::parse($s->shipped_at)->toISOString() : null;
+        $s->created_at = Carbon::parse($s->created_at)->toISOString();
         $s->items = DB::table('shipment_items as l')->join('order_items as i', 'i.id', '=', 'l.order_item_id')->where('l.shipment_id', $id)->get(['l.public_id as id', 'i.public_id as order_item_id', 'l.qty', 'i.product_snapshot as name']);
         $s->tracking = DB::table('tracking_events')->where('shipment_id', $id)->where('applied', true)->orderBy('occurred_at')->orderBy('id')->get(['normalized_status as status', 'occurred_at'])->map(fn ($e) => ['status' => $e->status, 'occurred_at' => Carbon::parse($e->occurred_at)->toISOString()]);
 
@@ -55,6 +56,10 @@ final class Packages
         foreach ($lines as $line) {
             $i = $items[$line['order_item_id']];
             $qty = (int) $line['qty'];
+            if (! $rts && DB::table('procurement_receipt_lines as r')->join('procurement_batch_items as bi', 'bi.id', '=', 'r.batch_item_id')
+                ->where('bi.order_item_id', $i->id)->where('r.warehouse_id', '<>', $warehouse->id)->exists()) {
+                throw new ApiProblem(409, 'QUANTITY_CONFLICT', 'Pilih gudang yang menerima barang pesanan ini.');
+            }
             $end = min($i->qty - $i->cancelled_qty, $rts ? $i->qty : $i->received_qty);
             if ($rts && ! DB::table('stock_reservations as h')->join('inventory_levels as l', 'l.id', '=', 'h.level_id')->where(['h.order_item_id' => $i->id, 'l.warehouse_id' => $warehouse->id, 'h.status' => 'COMMITTED'])->whereRaw('h.qty-h.shipped_qty-h.released_qty>=?', [$qty])->exists()) {
                 throw self::quantity();

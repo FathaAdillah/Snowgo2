@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { formatRupiah } from '~/composables/useDashboard'
+import { formatDateTime, formatRupiah } from '~/utils/format'
+import { statusMeta } from '~/utils/status'
 import type { paths } from '@snowego/api-types'
 
 type Detail = paths['/admin/refunds/{number}']['get']['responses'][200]['content']['application/json']
 definePageMeta({ permission: 'refunds.refund.view', key: route => route.fullPath })
 const { can } = useAdminAuth()
-const number = String(useRoute().params.number)
+const route = useRoute()
+const number = String(route.params.number)
 const base = '/api/v1/admin/refunds/' + encodeURIComponent(number)
 const { data, status, refresh } = useFetch<Detail>(base, inventoryFetch)
 const row = computed(() => data.value?.data)
@@ -28,6 +30,12 @@ watch(row, (value) => {
 const approval = computed(() => items.value.length ? items.value.reduce((a, l) => a + Number(l.approved_amount), 0) : amount.value)
 const mayReview = computed(() => can('refunds.refund.review'))
 const mayExecute = computed(() => can('refunds.refund.execute') && !row.value?.reviewed_by_me)
+const history = computed(() => (row.value?.history ?? []).map(event => ({
+  title: statusMeta(event.to_status).label,
+  description: event.actor_name ?? undefined,
+  date: formatDateTime(event.occurred_at),
+  icon: 'i-lucide-circle-dot'
+})))
 function transfer() {
   ask('/transfers', { transfer_ref: refBank.value, transferred_at: new Date(sentAt.value).toISOString(), proof_file_id: proof.value, allocations: allocations.value.map(l => ({ ...l })) }, 'Catat transfer yang sudah dikonfirmasi bank')
 }
@@ -35,6 +43,13 @@ function transfer() {
 
 <template>
   <section class="space-y-5">
+    <UButton
+      :to="{ path: '/finance/refunds', query: route.query }"
+      variant="link"
+      label="Daftar refund"
+      icon="i-lucide-arrow-left"
+      class="-ms-2.5"
+    />
     <header class="flex items-center justify-between">
       <h1 class="text-2xl font-bold">
         Refund {{ number }}
@@ -62,17 +77,35 @@ function transfer() {
           <StatusBadge :value="row.kind" />
           <StatusBadge :value="row.status" />
         </div>
-        <p>Diminta {{ formatRupiah(row.requested_amount) }} · {{ row.reason_code }}</p><p v-if="row.approved_amount">
+        <p>Pelanggan: {{ row.customer_name ?? '—' }} · Diminta {{ formatRupiah(row.requested_amount) }} · {{ row.reason_label ?? row.reason_code }}</p><p v-if="row.approved_amount">
           Disetujui {{ formatRupiah(row.approved_amount) }}
         </p>
         <p v-if="row.cancel_order">
           Pesanan akan dibatalkan setelah transfer.
         </p>
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            :to="`/orders/${row.order_number}`"
+            :label="`Pesanan ${row.order_number}`"
+            variant="link"
+            size="sm"
+          />
+          <UButton
+            v-for="payment in row.payment_numbers"
+            :key="payment"
+            :to="`/finance/payments/${payment}`"
+            :label="`Pembayaran ${payment}`"
+            variant="link"
+            size="sm"
+          />
+        </div>
         <p
           v-for="l in row.items"
           :key="l.order_item_id"
         >
-          {{ l.order_item_id }} · {{ l.qty }} unit · {{ formatRupiah(l.requested_amount) }}
+          {{ l.name ?? l.order_item_id }}<template v-if="l.variant">
+            — {{ l.variant }}
+          </template> · {{ l.qty }} unit · {{ formatRupiah(l.requested_amount) }}
         </p>
         <CaseEvidence
           owner="refund"
@@ -82,6 +115,21 @@ function transfer() {
           :upload-allowed="mayReview && ['REQUESTED', 'UNDER_REVIEW'].includes(row.status)"
           @uploaded="refresh()"
         />
+      </UCard>
+      <UCard>
+        <h2 class="mb-3 font-semibold">
+          Riwayat proses
+        </h2>
+        <UTimeline
+          v-if="history.length"
+          :items="history"
+        />
+        <p
+          v-else
+          class="text-sm text-muted"
+        >
+          Belum ada proses yang tercatat.
+        </p>
       </UCard>
       <div class="flex flex-wrap items-end gap-3">
         <UFormField

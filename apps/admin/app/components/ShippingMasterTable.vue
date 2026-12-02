@@ -1,101 +1,167 @@
 <script setup lang="ts">
 import type { InventoryAction } from '~/composables/useInventory'
+import type { RemoteChoice } from '~/utils/labels'
 
-const props = defineProps<{ resource: string, grant: string, title: string, fields: Record<string, string> }>()
+export type MasterField = {
+  label: string
+  kind?: 'text' | 'number' | 'money' | 'remote'
+  resource?: string
+  query?: Record<string, string | number | undefined>
+  choice?: (row: never) => RemoteChoice
+  initial?: (row: Record<string, unknown>) => RemoteChoice | undefined
+  hint?: string
+  /** Cannot be changed after creation (API rejects relation changes on edit). */
+  createOnly?: boolean
+}
+type Column = { key: string, header: string, format?: (row: Record<string, unknown>) => string, align?: 'right' }
 type Row = { id: number, active: boolean } & Record<string, string | number | boolean>
+
+const props = defineProps<{
+  resource: string
+  grant: string
+  title: string
+  fields: Record<string, MasterField | string>
+  columns?: Column[]
+  searchPlaceholder?: string
+}>()
+const spec = (field: MasterField | string): MasterField => typeof field === 'string' ? { label: field } : field
+const specs = computed(() => Object.entries(props.fields).map(([key, value]) => ({ key, ...spec(value) })))
+const tableColumns = computed(() => [
+  ...((props.columns ?? specs.value.map(f => ({ key: f.key, header: f.label }))) as Column[]).map(column => ({
+    accessorKey: column.key,
+    header: column.header,
+    ...(column.align === 'right' ? { meta: { class: { th: 'text-right', td: 'text-right' } } } : {})
+  })),
+  { accessorKey: 'active', header: 'Status' },
+  { id: 'actions', header: 'Aksi' }
+])
+const displayRows = computed<Row[]>(() => (data.value?.data ?? []).map((row) => {
+  const copy: Record<string, unknown> = { ...row }
+  for (const column of props.columns ?? []) {
+    if (column.format) copy[column.key] = column.format(row)
+  }
+  return copy as Row
+}))
+
 const { can } = useAdminAuth()
-const query = ref('')
-const { params, changePage } = useInventoryPaging(() => ({ q: query.value.trim() || undefined }))
+const { filters, params, changePage, reset, dirty } = useListFilters({ q: '' }, f => ({ q: f.q.trim() || undefined }))
 const url = `${inventoryApi}/${props.resource}`
 const { data, status, refresh } = useFetch<{ data: Row[], meta: { page: number, per_page: number, total: number } }>(url, { ...inventoryFetch, query: params })
-const columns = [{ accessorKey: 'id', header: 'ID' }, ...Object.entries(props.fields).map(([accessorKey, header]) => ({ accessorKey, header })), { accessorKey: 'active', header: 'Aktif' }, { id: 'actions', header: 'Aksi' }]
 const allowed = (key: string) => can(`${props.grant}.manage`) && can(`${props.grant}.${key}`)
-const editing = ref<number | null>()
-const draft = ref<Record<string, string | number>>({})
+const editing = ref<Row>()
+const open = ref(false)
+const draft = ref<Record<string, string | number | RemoteChoice | undefined>>({})
 const action = ref<InventoryAction>()
 function edit(row?: Row) {
-  editing.value = row?.id ?? null
-  draft.value = Object.fromEntries(Object.keys(props.fields).map(k => [k, typeof row?.[k] === 'number' ? Number(row[k]) : String(row?.[k] ?? '')]))
+  editing.value = row
+  draft.value = Object.fromEntries(specs.value.map((f) => {
+    if (f.kind === 'remote') {
+      return [f.key, row ? f.initial?.(row) : undefined]
+    }
+    return [f.key, row?.[f.key] ?? '']
+  }))
+  open.value = true
 }
-function save() {
-  const id = editing.value
-  const body = Object.fromEntries(Object.entries(draft.value).map(([k, v]) => [k, ['code', 'name'].includes(k) ? String(v).trim() : Number(v)]))
-  action.value = { url: id ? `${url}/${id}` : url, method: id ? 'PATCH' : 'POST', body: id ? body : { ...body, active: true }, label: `${id ? `Ubah #${id}` : 'Buat'} · ${props.title}` }
+function submit() {
+  const id = editing.value?.id
+  const body = Object.fromEntries(specs.value.filter(f => !id || !f.createOnly).map((f) => {
+    const value = draft.value[f.key]
+    if (f.kind === 'remote') return [f.key, Number((value as RemoteChoice)?.value)]
+    if (f.kind === 'text') return [f.key, String(value).trim()]
+    return [f.key, Number(value)]
+  }))
+  action.value = { url: id ? `${url}/${id}` : url, method: id ? 'PATCH' : 'POST', body: id ? body : { ...body, active: true }, label: `${id ? `Ubah` : 'Buat'} ${props.title}` }
 }
 function toggle(row: Row) {
-  action.value = { url: `${url}/${row.id}`, method: 'PATCH', body: { active: !row.active }, label: `${row.active ? 'Arsipkan' : 'Aktifkan'} ${props.title} #${row.id}` }
+  action.value = { url: `${url}/${row.id}`, method: 'PATCH', body: { active: !row.active }, label: `${row.active ? 'Arsipkan' : 'Aktifkan'} ${props.title} ${row.name ?? ''}` }
 }
 async function saved() {
-  action.value = editing.value = undefined
+  action.value = undefined
+  open.value = false
+  editing.value = undefined
   await refresh()
 }
 </script>
 
 <template>
   <section class="space-y-5">
-    <h1 class="text-2xl font-bold">
-      {{ title }}
-    </h1>
     <InventoryListTable
       :title="title"
-      :columns="columns"
-      :rows="data?.data ?? []"
+      :columns="tableColumns"
+      :rows="displayRows"
       :status="status"
       :meta="data?.meta"
+      :resettable="dirty"
       @page="changePage"
       @retry="refresh()"
+      @reset="reset"
     >
       <template #filters>
         <UInput
-          v-model="query"
-          :placeholder="resource === 'shipping-rates' ? 'Cari ID tarif' : 'Cari nama atau kode'"
-        /><UButton
+          v-model="filters.q"
+          type="search"
+          icon="i-lucide-search"
+          :placeholder="searchPlaceholder ?? 'Cari nama atau kode'"
+          :aria-label="`Cari ${title}`"
+          maxlength="120"
+          class="w-full sm:w-72"
+        />
+        <UButton
           v-if="allowed('create')"
-          label="Buat"
+          icon="i-lucide-plus"
+          :label="`Tambah ${title.toLowerCase()}`"
+          class="ms-auto"
           @click="edit()"
         />
       </template>
       <template #actions="{ item }">
         <AdminRowAction
           v-if="allowed('update')"
-          :label="`Edit ${title} #${item.id}`"
+          :label="`Edit ${title} ${item.name ?? item.id}`"
           icon="i-lucide-pencil"
           @click="edit(item)"
         /><AdminRowAction
           v-if="allowed('update') && (!item.active || allowed('archive'))"
-          :label="`${item.active ? 'Arsipkan' : 'Aktifkan'} ${title} #${item.id}`"
+          :label="`${item.active ? 'Arsipkan' : 'Aktifkan'} ${title} ${item.name ?? item.id}`"
           :icon="item.active ? 'i-lucide-archive' : 'i-lucide-archive-restore'"
           :color="item.active ? 'error' : 'neutral'"
           @click="toggle(item)"
         />
       </template>
     </InventoryListTable>
-    <UCard v-if="editing !== undefined">
-      <form
-        class="flex flex-wrap items-end gap-3"
-        @submit.prevent="save"
+    <AdminFormModal
+      v-if="open"
+      v-model:open="open"
+      :title="`${editing ? 'Ubah' : 'Tambah'} ${title.toLowerCase()}`"
+      submit-label="Tinjau"
+      @submit="submit"
+    >
+      <UFormField
+        v-for="field in specs"
+        :key="field.key"
+        :label="field.label"
+        :hint="field.hint"
+        required
       >
-        <UFormField
-          v-for="(label, field) in props.fields"
-          :key="field"
-          :label="label"
-        >
-          <UInput
-            v-model="draft[field]"
-            required
-            :disabled="!!editing && field.endsWith('_id')"
-            :type="['code', 'name'].includes(field) ? 'text' : 'number'"
-          />
-        </UFormField><UButton
-          type="submit"
-          label="Tinjau"
-        /><UButton
-          variant="ghost"
-          label="Batal"
-          @click="editing = undefined"
+        <RemoteSelect
+          v-if="field.kind === 'remote'"
+          v-model="draft[field.key] as RemoteChoice | undefined"
+          :resource="field.resource!"
+          :query="field.query"
+          :choice="field.choice!"
+          :disabled="!!editing && field.createOnly"
         />
-      </form>
-    </UCard>
+        <UInput
+          v-else
+          v-model="draft[field.key] as string"
+          required
+          :type="field.kind === 'text' || !field.kind ? 'text' : 'number'"
+          min="0"
+          :disabled="!!editing && field.createOnly"
+          class="w-full"
+        />
+      </UFormField>
+    </AdminFormModal>
     <ConfirmAdminAction
       v-if="action"
       :action="action"

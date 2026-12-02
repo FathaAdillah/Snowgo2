@@ -14,23 +14,21 @@ async function saved() {
 </script>
 
 <template>
-  <section class="min-w-0 space-y-6">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold text-highlighted">
-          Gudang
-        </h1><p class="text-sm text-muted">
-          Kelola lokasi penyimpanan dan gudang utama untuk stok siap kirim.
-        </p>
-      </div>
+  <AdminPage
+    title="Gudang"
+    description="Lokasi tempat stok fisik disimpan. Stok setiap produk dihitung per gudang."
+  >
+    <template
+      v-if="can('inventory.warehouse.create')"
+      #actions
+    >
       <UButton
-        v-if="can('inventory.warehouse.create')"
         label="Tambah Gudang"
         icon="i-lucide-plus"
         size="lg"
         @click="editing = 'new'"
       />
-    </header>
+    </template>
     <InventoryWarehouseForm
       v-if="editing"
       :key="editing === 'new' ? 'new' : editing.id"
@@ -43,5 +41,5 @@ async function saved() {
       ref="list"
       @edit="editing = $event"
     />
-  </section>
+  </AdminPage>
 </template>

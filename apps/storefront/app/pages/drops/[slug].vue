@@ -13,11 +13,15 @@ const campaign = computed(() => data.value?.data)
       @retry="refresh()"
     >
       <template v-if="campaign">
-        <h1>{{ campaign.name }}</h1>
-        <div class="panel stack">
-          <p>{{ campaign.origin }} · {{ campaign.transport_mode }} · {{ campaign.status }}</p>
-          <p>Periode {{ campaign.starts_at }} – {{ campaign.ends_at }}</p>
-          <p>Estimasi siap {{ campaign.ready_eta_from }} – {{ campaign.ready_eta_to }}. Estimasi kirim {{ campaign.ship_eta_from }} – {{ campaign.ship_eta_to }}.</p>
+        <div class="panel stack drop-schedule">
+          <span class="eyebrow">Preorder / {{ campaign.origin }}</span>
+          <h1>{{ campaign.name }}</h1>
+          <p>{{ campaign.status === 'OPEN' ? 'Pemesanan dibuka' : 'Tidak sedang menerima pesanan' }}</p>
+          <dl class="task-cards">
+            <div><dt>Periode pesan</dt><dd>{{ customerDate(campaign.starts_at) }} – {{ customerDate(campaign.ends_at) }}</dd></div>
+            <div><dt>Perkiraan siap</dt><dd>{{ customerDate(campaign.ready_eta_from) }} – {{ customerDate(campaign.ready_eta_to) }}</dd></div>
+            <div><dt>Perkiraan kirim</dt><dd>{{ customerDate(campaign.ship_eta_from) }} – {{ customerDate(campaign.ship_eta_to) }}</dd></div>
+          </dl>
           <p class="prose-copy">
             {{ campaign.terms }}
           </p>

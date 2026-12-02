@@ -3,14 +3,18 @@ import type { TableColumn } from '@nuxt/ui'
 import type { paths } from '@snowego/api-types'
 import { movementLabels, type InventoryList } from '~/composables/useInventory'
 import { statusMeta } from '~/utils/status'
+import { formatSigned } from '~/utils/format'
+import { reasonLabel } from '~/utils/labels'
 
 definePageMeta({ permission: 'inventory.movement.view', key: route => route.fullPath })
 useHead({ title: 'Mutasi Stok · Snowego Admin' })
 type Ledger = InventoryList<'/admin/stock-movements'>
+type Movement = Ledger['data'][number]
 type Query = NonNullable<paths['/admin/stock-movements']['get']['parameters']['query']>
 const route = useRoute()
 const initial = Number(route.query.level)
 const level = ref(Number.isInteger(initial) && initial > 0 && initial <= 2147483647 ? String(initial) : '')
+const search = ref('')
 const type = ref<NonNullable<Query['type']> | 'all'>('all')
 const from = ref('')
 const to = ref('')
@@ -21,7 +25,8 @@ const { data, status, refresh } = useFetch<Ledger>(`${inventoryApi}/stock-moveme
 function apply() {
   pages.value = []
   filters.value = {
-    level_id: Number(level.value) || undefined, type: type.value === 'all' ? undefined : type.value,
+    level_id: Number(level.value) || undefined,
+    q: search.value.trim() || undefined, type: type.value === 'all' ? undefined : type.value,
     from: from.value ? `${from.value}T00:00:00+07:00` : undefined,
     to: to.value ? `${to.value}T23:59:59.999999+07:00` : undefined
   }
@@ -29,23 +34,29 @@ function apply() {
 function next() {
   if (status.value === 'success' && data.value?.meta.next_cursor) pages.value.push(data.value.meta.next_cursor)
 }
-const columns: TableColumn<Ledger['data'][number]>[] = [
-  { accessorKey: 'id', header: 'Mutasi' }, { accessorKey: 'occurred_at', header: 'Waktu', cell: ({ row }) => inventoryTime(row.original.occurred_at) },
-  { accessorKey: 'level_id', header: 'ID saldo' }, { accessorKey: 'type', header: 'Jenis' },
-  { accessorKey: 'on_hand_delta', header: 'Perubahan fisik' }, { accessorKey: 'reserved_delta', header: 'Perubahan reservasi' },
-  { accessorKey: 'committed_delta', header: 'Perubahan alokasi' }, { accessorKey: 'reason_code', header: 'Alasan' }
+function deltaClass(value: number) {
+  return value > 0 ? 'text-success' : value < 0 ? 'text-error' : 'text-muted'
+}
+const right = { class: { th: 'text-right', td: 'text-right' } }
+const columns: TableColumn<Movement>[] = [
+  { accessorKey: 'occurred_at', header: 'Waktu', cell: ({ row }) => inventoryTime(row.original.occurred_at) },
+  { id: 'product', header: 'Produk' },
+  { accessorKey: 'sku', header: 'SKU' },
+  { accessorKey: 'warehouse_name', header: 'Gudang' },
+  { accessorKey: 'type', header: 'Jenis' },
+  { id: 'on_hand_delta', header: 'Fisik', meta: right },
+  { id: 'reserved_delta', header: 'Ditahan', meta: right },
+  { id: 'committed_delta', header: 'Dialokasikan', meta: right },
+  { id: 'reason', header: 'Alasan' },
+  { id: 'reference', header: 'Referensi' }
 ]
 </script>
 
 <template>
-  <section class="min-w-0 space-y-6">
-    <header>
-      <h1 class="text-2xl font-bold text-highlighted">
-        Mutasi Stok
-      </h1><p class="text-sm text-muted">
-        Riwayat stok fisik, reservasi, dan alokasi, dari yang terbaru. Mutasi yang sudah tercatat tidak dapat diedit.
-      </p>
-    </header>
+  <AdminPage
+    title="Mutasi Stok"
+    description="Riwayat semua perubahan stok, dari yang terbaru: barang masuk, penahanan untuk pesanan, dan pengiriman. Catatan di sini permanen dan tidak bisa diubah."
+  >
     <InventoryListTable
       title="Riwayat mutasi"
       :rows="data?.data ?? []"
@@ -58,13 +69,25 @@ const columns: TableColumn<Ledger['data'][number]>[] = [
           class="flex flex-wrap items-end gap-2"
           @submit.prevent="apply"
         >
-          <UFormField label="ID saldo">
+          <UFormField
+            v-if="level"
+            label="Saldo terpilih"
+          >
+            <UButton
+              label="Lihat semua saldo"
+              icon="i-lucide-x"
+              variant="outline"
+              color="neutral"
+              @click="level = ''; apply()"
+            />
+          </UFormField>
+          <UFormField label="Cari">
             <UInput
-              v-model="level"
-              type="number"
-              min="1"
-              max="2147483647"
-              placeholder="Semua saldo"
+              v-model="search"
+              type="search"
+              icon="i-lucide-search"
+              placeholder="SKU atau nama produk"
+              maxlength="120"
             />
           </UFormField>
           <UFormField
@@ -97,6 +120,61 @@ const columns: TableColumn<Ledger['data'][number]>[] = [
           />
         </form>
       </template>
+      <template #reserved_delta-header>
+        <span class="inline-flex items-center gap-1">
+          Ditahan
+          <UTooltip text="Unit yang sedang ditahan untuk pesanan yang belum dibayar.">
+            <UIcon
+              name="i-lucide-info"
+              class="size-4 text-muted"
+            />
+          </UTooltip>
+        </span>
+      </template>
+      <template #committed_delta-header>
+        <span class="inline-flex items-center gap-1">
+          Dialokasikan
+          <UTooltip text="Unit yang sudah diikat ke pesanan lunas dan menunggu pengiriman.">
+            <UIcon
+              name="i-lucide-info"
+              class="size-4 text-muted"
+            />
+          </UTooltip>
+        </span>
+      </template>
+      <template #product-cell="{ row }">
+        <div class="min-w-0">
+          <p class="font-medium text-highlighted">
+            {{ row.original.product_name }}
+          </p>
+          <p class="text-sm text-muted">
+            {{ row.original.variant_name }}
+          </p>
+        </div>
+      </template>
+      <template #on_hand_delta-cell="{ row }">
+        <span :class="deltaClass(row.original.on_hand_delta)">{{ formatSigned(row.original.on_hand_delta) }}</span>
+      </template>
+      <template #reserved_delta-cell="{ row }">
+        <span :class="deltaClass(row.original.reserved_delta)">{{ formatSigned(row.original.reserved_delta) }}</span>
+      </template>
+      <template #committed_delta-cell="{ row }">
+        <span :class="deltaClass(row.original.committed_delta)">{{ formatSigned(row.original.committed_delta) }}</span>
+      </template>
+      <template #reason-cell="{ row }">
+        {{ reasonLabel(row.original.reason_code, 'inventory') }}
+      </template>
+      <template #reference-cell="{ row }">
+        <UButton
+          v-if="row.original.order_number"
+          :to="`/orders/${row.original.order_number}`"
+          :label="row.original.order_number"
+          variant="link"
+          color="neutral"
+          class="p-0"
+        />
+        <span v-else>—</span>
+      </template>
       <template #cursor>
         <template v-if="data?.data.length || pages.length">
           <UButton
@@ -119,5 +197,5 @@ const columns: TableColumn<Ledger['data'][number]>[] = [
         </template>
       </template>
     </InventoryListTable>
-  </section>
+  </AdminPage>
 </template>

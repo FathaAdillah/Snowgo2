@@ -24,15 +24,27 @@ final class ShippingMasters
     {
         $d = $request->validate([...ApiInput::PAGE, 'active' => 'sometimes|string|in:0,1,true,false', 'q' => 'sometimes|required|string|max:120']);
         ApiInput::fields($request, $d);
-        $q = DB::table($table)->when(isset($d['active']), fn ($q) => $q->where('active', $request->boolean('active')));
+        $q = DB::table($table)->when(isset($d['active']), fn ($q) => $q->where($table.'.active', $request->boolean('active')));
         if (isset($d['q'])) {
             if ($table === 'shipping_rates') {
-                $q->whereRaw('id::text=?', [$d['q']]);
+                $q->whereRaw($table.'.id::text=?', [$d['q']]);
             } else {
-                $q->where(fn ($q) => $q->where('code', 'ilike', '%'.$d['q'].'%')->orWhere('name', 'ilike', '%'.$d['q'].'%'));
+                $q->where(fn ($q) => $q->where($table.'.code', 'ilike', '%'.$d['q'].'%')->orWhere($table.'.name', 'ilike', '%'.$d['q'].'%'));
             }
         }
-        $p = $q->orderByDesc('id')->paginate((int) ($d['per_page'] ?? 20), page: (int) ($d['page'] ?? 1));
+        // Human-readable relation names alongside the foreign keys staff used to type.
+        if ($table === 'courier_services') {
+            $q->leftJoin('couriers as c', 'c.id', '=', 'courier_services.courier_id')->select('courier_services.*')->addSelect('c.name as courier_name');
+        }
+        if ($table === 'shipping_rates') {
+            $q->leftJoin('courier_services as svc', 'svc.id', '=', 'shipping_rates.service_id')
+                ->leftJoin('couriers as sc', 'sc.id', '=', 'svc.courier_id')
+                ->leftJoin('regions as ro', 'ro.id', '=', 'shipping_rates.origin_region_id')
+                ->leftJoin('regions as rd', 'rd.id', '=', 'shipping_rates.destination_region_id')
+                ->select('shipping_rates.*')
+                ->addSelect(['svc.name as service_name', 'sc.name as courier_name', 'ro.name as origin_name', 'rd.name as destination_name']);
+        }
+        $p = $q->orderByDesc($table.'.id')->paginate((int) ($d['per_page'] ?? 20), page: (int) ($d['page'] ?? 1));
 
         return ApiResponse::success($p->items(), meta: ['page' => $p->currentPage(), 'total' => $p->total(), 'per_page' => $p->perPage(), 'last_page' => $p->lastPage()]);
     }
@@ -122,7 +134,7 @@ final class ShippingMasters
         return $this->save($request, 'couriers', 'courier', $d, $id);
     }
 
-    #[Response(200, type: 'array{success:bool,message:string,data:list<array{id:int,courier_id:int,code:string,name:string,active:bool}>,meta:array{request_id:string,page:int,per_page:int,last_page:int,total:int}}')]
+    #[Response(200, type: 'array{success:bool,message:string,data:list<array{id:int,courier_id:int,code:string,name:string,active:bool,courier_name:string|null}>,meta:array{request_id:string,page:int,per_page:int,last_page:int,total:int}}')]
     public function listService(Request $request): JsonResponse
     {
         return $this->index($request, 'courier_services');
@@ -156,7 +168,7 @@ final class ShippingMasters
         return $this->save($request, 'courier_services', 'service', $d, $id);
     }
 
-    #[Response(200, type: 'array{success:bool,message:string,data:list<array{id:int,base_amount:int,amount_per_kg:int,origin_region_id:int,destination_region_id:int,eta_min_days:int,eta_max_days:int,service_id:int,active:bool}>,meta:array{request_id:string,page:int,per_page:int,last_page:int,total:int}}')]
+    #[Response(200, type: 'array{success:bool,message:string,data:list<array{id:int,base_amount:int,amount_per_kg:int,origin_region_id:int,destination_region_id:int,eta_min_days:int,eta_max_days:int,service_id:int,active:bool,service_name:string|null,courier_name:string|null,origin_name:string|null,destination_name:string|null}>,meta:array{request_id:string,page:int,per_page:int,last_page:int,total:int}}')]
     public function listRate(Request $request): JsonResponse
     {
         return $this->index($request, 'shipping_rates');

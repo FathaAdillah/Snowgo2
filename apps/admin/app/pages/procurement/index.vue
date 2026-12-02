@@ -1,83 +1,100 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui'
-import type { Batch, BatchList } from '~/composables/useProcurement'
+import type { BatchList } from '~/composables/useProcurement'
 import { batchStatuses } from '~/composables/useProcurement'
 
 definePageMeta({ permission: 'procurement.batch.view' })
-useHead({ title: 'Batch Pengadaan · Snowego Admin' })
 const { may } = useProcurement()
 const creating = ref(false)
-const number = ref('')
-const state = ref('all')
-const { params, changePage } = useInventoryPaging(() => ({ number: number.value.trim() || undefined, status: state.value === 'all' ? undefined : state.value }))
+const { filters, params, changePage, reset, dirty } = useListFilters({ number: '', status: 'all' }, f => ({
+  number: f.number.trim() || undefined, status: f.status === 'all' ? undefined : f.status
+}))
 const { data, status, refresh } = useFetch<BatchList>(batchApi, { ...inventoryFetch, query: params })
 const rows = computed(() => (data.value?.data ?? []).map(b => ({ ...b, id: b.number })))
-const columns: TableColumn<Batch & { id: string }>[] = [
-  { accessorKey: 'number', header: 'Nomor batch' }, { id: 'source', header: 'Sumber', cell: ({ row }) => row.original.campaign_number ?? row.original.request_number },
-  { accessorKey: 'status', header: 'Status' }, { accessorKey: 'stage', header: 'Tahap' }, { accessorKey: 'eta_date', header: 'ETA' }, { id: 'actions', header: 'Aksi' }
-]
+const right = { class: { th: 'text-right', td: 'text-right' } }
+const columns = computed(() => [
+  { accessorKey: 'number', header: 'Batch' },
+  { id: 'source', header: 'Sumber' },
+  { accessorKey: 'status', header: 'Status' },
+  { accessorKey: 'stage', header: 'Tahap' },
+  { id: 'units', header: 'Unit', meta: right },
+  { accessorKey: 'eta_date', header: 'Estimasi tiba' },
+  { id: 'actions', header: 'Aksi' }
+])
 async function saved() {
   creating.value = false
-  number.value = ''
-  state.value = 'all'
-  changePage(1)
+  reset()
   await refresh()
 }
 </script>
 
 <template>
-  <section class="min-w-0 space-y-6">
-    <header class="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold text-highlighted">
-          Batch Pengadaan
-        </h1>
-        <p class="text-sm text-muted">
-          Pantau pembelian pemasok dan jumlah diterima untuk setiap pesanan.
-        </p>
-      </div>
+  <AdminPage
+    title="Batch Pengadaan"
+    description="Batch pengadaan adalah satu pembelian ke pemasok untuk memenuhi pesanan preorder atau request order yang sudah terbayar. Pantau tahapnya sampai barang diterima."
+  >
+    <template
+      v-if="may('create')"
+      #actions
+    >
       <UButton
-        v-if="may('create') && !creating"
         icon="i-lucide-plus"
         label="Tambah Batch"
         @click="creating = true"
       />
-    </header>
-    <ProcurementCreate
-      v-if="creating && may('create')"
-      @cancel="creating = false"
-      @saved="saved"
-    />
+    </template>
+    <USlideover
+      v-if="creating"
+      :open="true"
+      title="Buat batch pengadaan"
+      @update:open="open => { if (!open) creating = false }"
+    >
+      <template #body>
+        <ProcurementCreate
+          @cancel="creating = false"
+          @saved="saved"
+        />
+      </template>
+    </USlideover>
     <InventoryListTable
       title="Batch pengadaan"
       :columns="columns"
       :rows="rows"
       :status="status"
       :meta="data?.meta"
+      :resettable="dirty"
       @page="changePage"
       @retry="refresh()"
+      @reset="reset"
     >
       <template #filters>
-        <UFormField label="Nomor batch">
-          <UInput
-            v-model="number"
-            type="search"
-            maxlength="40"
-            placeholder="Nomor lengkap"
-          />
-        </UFormField>
-        <UFormField
-          label="Status"
-          class="shrink-0"
-        >
-          <StatusSelect
-            v-model="state"
-            :items="[{ label: 'Semua status', value: 'all' }, ...Object.entries(batchStatuses).map(([value, label]) => ({ label, value }))]"
-          />
-        </UFormField>
+        <UInput
+          v-model="filters.number"
+          type="search"
+          icon="i-lucide-search"
+          maxlength="40"
+          placeholder="Nomor batch lengkap"
+          aria-label="Cari batch"
+          class="w-full sm:w-72"
+        />
+        <StatusSelect
+          v-model="filters.status"
+          :items="[{ label: 'Semua status', value: 'all' }, ...Object.entries(batchStatuses).map(([value, label]) => ({ label, value }))]"
+        />
       </template>
-      <template #status="{ item }">
-        <StatusBadge :value="item.status" />
+      <template #source-cell="{ row }">
+        {{ row.original.campaign_number ?? row.original.request_number }}
+      </template>
+      <template #status-cell="{ row }">
+        <StatusBadge :value="row.original.status" />
+      </template>
+      <template #stage-cell="{ row }">
+        <StatusBadge :value="row.original.stage" />
+      </template>
+      <template #units-cell="{ row }">
+        {{ (row.original.items ?? []).reduce((s, i) => s + i.received_qty, 0) }} / {{ (row.original.items ?? []).reduce((s, i) => s + i.qty, 0) }}
+      </template>
+      <template #eta_date-cell="{ row }">
+        {{ row.original.eta_date ?? 'Belum ditetapkan' }}
       </template>
       <template #actions="{ item }">
         <AdminRowAction
@@ -87,5 +104,5 @@ async function saved() {
         />
       </template>
     </InventoryListTable>
-  </section>
+  </AdminPage>
 </template>

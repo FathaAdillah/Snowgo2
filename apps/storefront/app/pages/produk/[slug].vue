@@ -41,7 +41,7 @@ useHead(() => ({ script: product.value
       </div>
     </div>
     <div>
-      <NuxtLink to="/shop">Shop</NuxtLink>
+      <NuxtLink class="eyebrow" to="/shop">← Kembali ke katalog</NuxtLink>
       <h1>{{ product.name }}</h1>
       <p class="prose-copy">
         {{ product.description }}
@@ -51,7 +51,7 @@ useHead(() => ({ script: product.value
           v-for="o in product.offers"
           :key="o.campaign_slug || o.method"
         >
-          {{ o.method }} · Mulai {{ rupiah(o.from_amount) }}
+          {{ o.method === 'RTS' ? 'Siap kirim' : 'Preorder' }} · Mulai {{ rupiah(o.from_amount) }}
         </li>
       </ul>
     </div>

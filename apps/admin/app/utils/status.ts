@@ -107,13 +107,17 @@ const labels: Record<string, string> = {
   RESTOCK: 'Restok',
   DAMAGE: 'Rusak',
   NO_RECEIPT: 'Tidak diterima',
-  DEPOSIT: 'Uang muka'
+  DEPOSIT: 'Uang muka',
+  SHIPPED: 'Dikirim vendor',
+  ARRIVED_IN_INDONESIA: 'Tiba di Indonesia',
+  AT_WAREHOUSE: 'Tiba di gudang',
+  PROBLEM: 'Bermasalah'
 }
 
 const successValues = new Set([
   'ACTIVE', 'APPLIED', 'APPROVED', 'ACCEPTED', 'COMMITTED', 'COMPLETED', 'CONFIRMED',
   'CONSUMED', 'CONVERTED_TO_ORDER', 'DELIVERED', 'PAID', 'PUBLISHED',
-  'READY', 'REFUNDED', 'RESOLVED', 'active', '1'
+  'READY', 'REFUNDED', 'RESOLVED', 'AT_WAREHOUSE', 'active', '1'
 ])
 const warningValues = new Set([
   'AWAITING_SHIPMENT', 'INSPECTING', 'NEED_INFORMATION', 'PARTIALLY_REFUNDED', 'PENDING', 'PENDING_PAYMENT',
@@ -124,11 +128,11 @@ const infoValues = new Set([
   'FULFILLING', 'RECEIVED', 'IN_PROGRESS', 'IN_PROCUREMENT', 'IN_TRANSIT', 'INTERNATIONAL_TRANSIT',
   'ISSUED', 'OPEN', 'OUT_FOR_DELIVERY', 'PICKED_UP', 'QUOTED', 'SCHEDULED', 'SELLER_SHIPPED',
   'PURCHASED', 'AT_ORIGIN_WAREHOUSE', 'AT_DESTINATION_WAREHOUSE', 'SENT', 'PROCESSING',
-  'RENDERING'
+  'RENDERING', 'SHIPPED', 'ARRIVED_IN_INDONESIA'
 ])
 const errorValues = new Set([
   'CANCELLED', 'DISABLED', 'EXPIRED', 'FAILED', 'INSPECTION_FAILED', 'REJECTED',
-  'RETURNED', 'VOID', 'disabled'
+  'RETURNED', 'VOID', 'PROBLEM', 'disabled'
 ])
 const primaryValues = new Set([
   'READY_TO_SHIP', 'PREORDER', 'REQUEST_ORDER', 'RTS', 'PO', 'ready_stock', 'preorder',
@@ -137,8 +141,8 @@ const primaryValues = new Set([
 ])
 
 export function statusMeta(value: string | boolean | null | undefined): { label: string, color: StatusColor } {
-  if (value === true) return { label: 'Aktif', color: 'success' }
-  if (value === false) return { label: 'Nonaktif', color: 'neutral' }
+  if (value === true || value === 'true') return { label: 'Aktif', color: 'success' }
+  if (value === false || value === 'false') return { label: 'Tidak aktif', color: 'neutral' }
   if (value == null || value === '') return { label: '—', color: 'neutral' }
 
   const fallback = value

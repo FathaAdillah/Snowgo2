@@ -691,10 +691,11 @@ Pengadaan per sumber. Batch PO dapat berisi beberapa order; batch RO milik satu 
 | status | State (Procurement) | Tidak | — |
 | stage | State (ProcurementStage) | Tidak | — |
 | eta_date | date | Ya | — |
-| supplier_ref | varchar(160) | Ya | — |
+| supplier_id | bigint FK → suppliers.id | Ya | — |
+| supplier_ref | varchar(160) | Ya | "No. pesanan di vendor" |
 | notes | text | Ya | — |
 
-**Constraint dan indeks tambahan** · I(campaign_id,status); I(request_order_id); C(num_nonnulls(campaign_id,request_order_id)=1).
+**Constraint dan indeks tambahan** · I(campaign_id,status); I(request_order_id); I(supplier_id); C(num_nonnulls(campaign_id,request_order_id)=1).
 
 ### DB-PRC-002 — procurement_batch_items
 
@@ -724,6 +725,40 @@ Histori pengadaan. Append-only
 | occurred_at | timestamptz | Tidak | now |
 
 **Constraint dan indeks tambahan** · U(batch_id,event_key); I(batch_id,occurred_at).
+
+### DB-PRC-004 — procurement_vendor_shipments
+
+Resi paket dari vendor menuju gudang; banyak resi per batch. Khusus pelacakan internal — milestone pelanggan diturunkan dari `procurement_stage_events` dan `procurement_receipt_lines`, bukan dari tabel ini
+
+| Kolom | Tipe | Nullable | Default atau atribut |
+|---|---|---|---|
+| batch_id | bigint FK → procurement_batches.id | Tidak | — |
+| courier_name | varchar(80) | Tidak | — |
+| tracking_number | varchar(120) | Tidak | — |
+| status | varchar(24) | Tidak | C(SHIPPED, IN_TRANSIT, ARRIVED_IN_INDONESIA, AT_WAREHOUSE, PROBLEM) |
+| shipped_on | date | Tidak | — |
+| eta_date | date | Ya | — |
+| note | varchar(1000) | Ya | — |
+| version | integer | Tidak | 1 (optimistic lock, 409 STALE_VERSION) |
+| created_by | bigint FK → users.id | Tidak | — |
+
+**Constraint dan indeks tambahan** · U(batch_id,tracking_number); I(status).
+
+### DB-PRC-005 — suppliers
+
+Master vendor/pemasok, termasuk luar negeri
+
+| Kolom | Tipe | Nullable | Default atau atribut |
+|---|---|---|---|
+| code | varchar(32) | Tidak | Unique, uppercase |
+| name | varchar(160) | Tidak | — |
+| country_code | char(2) | Ya | Uppercase |
+| contact_name | varchar(160) | Ya | — |
+| email | varchar(160) | Ya | — |
+| phone | varchar(60) | Ya | — |
+| website | varchar(300) | Ya | — |
+| notes | varchar(1000) | Ya | — |
+| active | boolean | Tidak | true |
 
 Setiap penerimaan menyimpan delta per baris dalam `procurement_receipt_lines` (append-only, actor, waktu, jumlah diterima/gagal dan snapshot alasan). Lock berurutan: sumber kampanye/request → batch → order (ID terurut) → item → alokasi. Sisa yang boleh ditugaskan = qty order − received_qty − cancelled_qty − sisa penugasan pada batch OPEN/IN_PROGRESS. Pelepasan batch tidak menghapus histori. Order RO hanya bisa merujuk satu request milik pembeli yang sama; satu request hanya bisa dikonversi sekali.
 

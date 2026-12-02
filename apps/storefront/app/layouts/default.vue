@@ -5,11 +5,13 @@ const links = [
   { label: 'Keranjang', path: '/keranjang', icon: 'shopping-cart' }, { label: 'Akun', path: '/akun', icon: 'user-round' }
 ]
 const route = useRoute()
+const drawer = useTemplateRef<HTMLDialogElement>('categoryDrawer')
+watch(() => route.fullPath, () => drawer.value?.close())
 const search = ref('')
 watch(() => route.query.q, (q) => {
   search.value = typeof q === 'string' ? q : ''
 }, { immediate: true })
-const { data: categories } = await useFetch<StoreRead<'/categories'>>('/api/v1/categories', { query: { per_page: 100 } })
+const { data: categories, error: categoryError, refresh: retryCategories } = await useFetch<StoreRead<'/categories'>>('/api/v1/categories', { query: { per_page: 100 } })
 const { data: pages } = await useFetch<StoreRead<'/content'>>('/api/v1/content')
 const policies = computed(() => pages.value?.data.filter(p => p.type === 'PAGE' || p.type === 'FAQ') ?? [])
 </script>
@@ -67,8 +69,14 @@ const policies = computed(() => pages.value?.data.filter(p => p.type === 'PAGE' 
         class="category-bar"
         aria-label="Kategori dan layanan"
       >
-        <NuxtLink to="/shop">
-          <SnowIcon name="menu" /> Semua Kategori</NuxtLink>
+        <button
+          type="button"
+          class="drawer-trigger"
+          aria-haspopup="dialog"
+          @click="drawer?.showModal()"
+        >
+          <SnowIcon name="menu" /> Semua Kategori
+        </button>
         <NuxtLink
           v-for="c in categories?.data.slice(0, 6)"
           :key="c.slug"
@@ -81,6 +89,46 @@ const policies = computed(() => pages.value?.data.filter(p => p.type === 'PAGE' 
         <NuxtLink to="/request-order">Request Order</NuxtLink>
       </nav>
     </header>
+    <dialog
+      ref="categoryDrawer"
+      class="catalog-drawer"
+      aria-labelledby="drawer-title"
+      @click="e => { if (e.target === drawer) drawer?.close() }"
+    >
+      <div class="drawer-inner">
+        <div class="section-title">
+          <span class="eyebrow">Katalog Snowe GO</span><button
+            aria-label="Tutup kategori"
+            class="subtle"
+            @click="drawer?.close()"
+          >
+            Tutup
+          </button>
+        </div>
+        <h2 id="drawer-title">
+          Semua kategori
+        </h2>
+        <p>Pilih koleksi yang ingin kamu jelajahi.</p>
+        <nav
+          class="drawer-items"
+          aria-label="Pilih kategori"
+          @click="drawer?.close()"
+        >
+          <NuxtLink to="/shop"><SnowIcon name="shopping-bag" /> Semua produk</NuxtLink>
+          <NuxtLink
+            v-for="c in categories?.data"
+            :key="c.slug"
+            :to="{ path: '/shop', query: { category: c.slug } }"
+          ><SnowIcon name="sparkles" /> {{ c.name }}</NuxtLink>
+        </nav>
+        <button
+          v-if="categoryError"
+          @click="retryCategories()"
+        >
+          Muat ulang kategori
+        </button>
+      </div>
+    </dialog>
     <main
       id="main"
       class="store-main"
@@ -119,7 +167,7 @@ const policies = computed(() => pages.value?.data.filter(p => p.type === 'PAGE' 
         </section>
         <section>
           <h2>Akun</h2>
-          <NuxtLink to="/akun">Profil</NuxtLink>
+          <NuxtLink to="/akun">Ringkasan akun</NuxtLink>
           <NuxtLink to="/pesanan">Pesanan saya</NuxtLink>
           <NuxtLink to="/favorit">Favorit</NuxtLink>
         </section>

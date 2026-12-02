@@ -14,7 +14,7 @@ defineExpose({ refresh })
 const action = ref<InventoryAction>()
 const canEdit = computed(() => can('inventory.warehouse.update'))
 const columns = computed<TableColumn<Warehouse>[]>(() => [
-  { accessorKey: 'id', header: 'ID' }, { accessorKey: 'code', header: 'Kode' }, { accessorKey: 'name', header: 'Nama' },
+  { accessorKey: 'code', header: 'Kode' }, { accessorKey: 'name', header: 'Nama' },
   { accessorKey: 'district_code', header: 'Kecamatan' }, { accessorKey: 'address', header: 'Alamat' }, { id: 'status', header: 'Status' },
   ...(canEdit.value ? [{ id: 'actions', header: 'Aksi' }] : [])
 ])

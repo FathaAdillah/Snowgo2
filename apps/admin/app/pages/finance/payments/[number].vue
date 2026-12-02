@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
 import { invoiceMoney } from '~/composables/useInvoices'
-import { inventoryTime } from '~/composables/useInventory'
-import type { FileDownload } from '~/composables/useRequestOrders'
+import { formatDateTime } from '~/utils/format'
+import { statusMeta } from '~/utils/status'
 
 definePageMeta({ permission: 'payments.payment.view', key: r => r.path })
-const number = String(useRoute().params.number)
+const route = useRoute()
+const number = String(route.params.number)
 const url = `/api/v1/admin/payments/${encodeURIComponent(number)}`
 type Detail = paths['/admin/payments/{number}']['get']['responses'][200]['content']['application/json']
 const { data, status, refresh } = useFetch<Detail>(url, inventoryFetch)
@@ -19,28 +20,45 @@ const action = ref<{ method: 'POST', url: string, body: Record<string, unknown>,
 function confirm(path: string, body: Record<string, unknown>, label: string) {
   action.value = { method: 'POST', url: `${url}/${path}`, body, label }
 }
-async function download(id: string) {
-  try {
-    const response = await $fetch<FileDownload>(`/api/v1/admin/files/${id}/download`, { cache: 'no-store' })
-    window.location.assign(response.data.url)
-  } catch (e) { error.value = authErrorMessage(e) }
-}
 async function saved() {
   action.value = undefined
   await refresh()
 }
+const method = computed(() => !p.value ? '—' : p.value.provider === 'MANUAL' ? 'Transfer manual' : `${p.value.provider} ${p.value.channel ?? ''}`.trim())
+const timeline = computed(() => (p.value?.history ?? []).map(event => ({
+  title: statusMeta(event.to_status).label,
+  description: [event.actor_name, event.reason_code].filter(Boolean).join(' · ') || undefined,
+  date: formatDateTime(event.occurred_at),
+  icon: 'i-lucide-circle-dot'
+})))
+const details = computed(() => p.value
+  ? [
+      { label: 'Pelanggan', value: p.value.customer_name },
+      { label: 'Jumlah', value: invoiceMoney(p.value.amount) },
+      { label: 'Metode', value: method.value },
+      { label: 'Dibuat', value: formatDateTime(p.value.created_at) },
+      { label: 'Batas bayar', value: formatDateTime(p.value.expires_at) },
+      { label: 'Dikirim pembeli', value: formatDateTime(p.value.submitted_at) },
+      { label: 'Terverifikasi', value: formatDateTime(p.value.verified_at) },
+      { label: 'Referensi provider', value: p.value.external_ref },
+      { label: 'Alasan', value: p.value.reason_code },
+      { label: 'Klaim review sampai', value: formatDateTime(p.value.claim_until) }
+    ]
+  : [])
 </script>
 
 <template>
-  <section class="space-y-5">
-    <UButton
-      to="/finance/payments"
-      variant="link"
-      label="Daftar pembayaran"
-    />
-    <h1 class="text-2xl font-bold">
-      Pembayaran {{ number }}
-    </h1>
+  <AdminPage
+    :title="`Pembayaran ${number}`"
+    description="Cocokkan bukti dan referensi bank. Verifikasi hanya bisa dilakukan staf yang memegang review."
+    :back="{ to: { path: '/finance/payments', query: route.query }, label: 'Daftar pembayaran' }"
+  >
+    <template #badges>
+      <StatusBadge
+        v-if="p"
+        :value="p.status"
+      />
+    </template>
     <UAlert
       v-if="status === 'error'"
       color="error"
@@ -48,36 +66,66 @@ async function saved() {
       :actions="[{ label: 'Coba lagi', onClick: () => refresh() }]"
     />
     <template v-else-if="p">
-      <UCard>
-        <div class="flex flex-wrap items-center gap-2">
-          <StatusBadge :value="p.status" />
-          <span>{{ invoiceMoney(p.amount) }}</span>
+      <div class="grid gap-4 xl:grid-cols-[1fr_360px]">
+        <div class="space-y-4">
+          <UCard>
+            <DetailList :items="details" />
+            <div class="mt-4 flex flex-wrap gap-2">
+              <UButton
+                v-for="order in p.order_numbers"
+                :key="order"
+                :to="`/orders/${order}`"
+                :label="`Pesanan ${order}`"
+                variant="outline"
+              />
+              <UButton
+                v-for="invoice in p.invoice_numbers"
+                :key="invoice"
+                :to="`/invoices/${invoice}`"
+                :label="`Invoice ${invoice}`"
+                variant="outline"
+              />
+            </div>
+          </UCard>
+          <UCard>
+            <h2 class="mb-3 font-semibold">
+              Bukti pembayaran
+            </h2>
+            <div
+              v-if="can('payments.proof.view') && can('foundation.file.download') && p.proof_ids.length"
+              class="space-y-2"
+            >
+              <FilePreview
+                v-for="(id, i) in p.proof_ids"
+                :id="id"
+                :key="id"
+                :label="`Unduh bukti ${i + 1}`"
+              />
+            </div>
+            <p
+              v-else
+              class="text-sm text-muted"
+            >
+              {{ p.proof_ids.length ? 'Anda tidak memiliki izin melihat bukti pembayaran.' : 'Belum ada bukti pembayaran.' }}
+            </p>
+          </UCard>
         </div>
-        <p>Invoice: {{ p.invoice_numbers.join(', ') }} · Batas: {{ inventoryTime(p.expires_at) }}</p>
-        <p v-if="p.provider !== 'MANUAL'">
-          Provider: {{ p.provider }} · Kanal: {{ p.channel?.toUpperCase() || 'QRIS' }} · Referensi: {{ p.external_ref || 'Belum tersedia' }}
-        </p>
-        <p v-if="p.claim_until">
-          Klaim sampai {{ inventoryTime(p.claim_until) }}
-        </p>
-        <p v-if="p.reason_code">
-          Alasan: {{ p.reason_code }}
-        </p>
-        <template v-if="can('payments.proof.view') && can('foundation.file.view') && can('foundation.file.download')">
-          <AdminRowAction
-            v-for="(id, i) in p.proof_ids"
-            :key="id"
-            :label="`Unduh bukti ${i + 1}`"
-            icon="i-lucide-download"
-            @click="download(id)"
+        <UCard>
+          <h2 class="mb-3 font-semibold">
+            Riwayat verifikasi
+          </h2>
+          <UTimeline
+            v-if="timeline.length"
+            :items="timeline"
           />
-        </template>
-        <UAlert
-          v-if="error"
-          :title="error"
-          color="error"
-        />
-      </UCard>
+          <p
+            v-else
+            class="text-sm text-muted"
+          >
+            Belum ada perubahan status.
+          </p>
+        </UCard>
+      </div>
       <div class="flex flex-wrap items-end gap-3">
         <template v-if="(!p.provider || p.provider === 'MANUAL') && can('payments.payment.review')">
           <UButton
@@ -143,6 +191,11 @@ async function saved() {
           @click="refresh()"
         />
       </div>
+      <UAlert
+        v-if="error"
+        :title="error"
+        color="error"
+      />
     </template>
     <p
       v-else
@@ -156,5 +209,5 @@ async function saved() {
       @saved="saved"
       @cancel="action = undefined"
     />
-  </section>
+  </AdminPage>
 </template>

@@ -1173,6 +1173,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/preorder-campaigns/{number}/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preorders.staff.allocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/procurement-batches": {
         parameters: {
             query?: never;
@@ -1202,7 +1218,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["procurement.update"];
         trace?: never;
     };
     "/admin/procurement-batches/{number}/closures": {
@@ -1253,6 +1269,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/procurement-batches/{number}/vendor-shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["procurement.shipment.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/procurement-batches/eligible-items": {
         parameters: {
             query?: never;
@@ -1261,6 +1293,70 @@ export interface paths {
             cookie?: never;
         };
         get: operations["procurement.choices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/procurement-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["inventory.procurement-stock.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/procurement-vendor-shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["procurement.shipment.index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/procurement-vendor-shipments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["procurement.shipment.update"];
+        trace?: never;
+    };
+    "/admin/procurement-vendor-shipments/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["procurement.shipment.archive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2323,6 +2419,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["procurement.supplier.index"];
+        put?: never;
+        post: operations["procurement.supplier.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["procurement.supplier.show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["procurement.supplier.update"];
         trace?: never;
     };
     "/admin/tags": {
@@ -7200,6 +7328,7 @@ export interface operations {
                             active: boolean;
                             code: string;
                             courier_id: number;
+                            courier_name: string | null;
                             id: number;
                             name: string;
                         }[];
@@ -7528,6 +7657,7 @@ export interface operations {
     "support.customers.index": {
         parameters: {
             query?: {
+                active?: "0" | "1" | "true" | "false";
                 page?: number;
                 per_page?: number;
                 q?: string;
@@ -7547,12 +7677,15 @@ export interface operations {
                     "application/json": {
                         data: {
                             active: boolean;
+                            active_order_count: number;
                             address_count: number;
                             created_at: string;
                             display_name: string;
                             email: string;
                             id: number;
                             order_count: number;
+                            paid_total_amount: number;
+                            phone?: string | null;
                         }[];
                         message: string;
                         meta: {
@@ -7592,12 +7725,15 @@ export interface operations {
                     "application/json": {
                         data: {
                             active: boolean;
+                            active_order_count: number;
                             address_count: number;
                             created_at: string;
                             display_name: string;
                             email: string;
                             id: number;
                             order_count: number;
+                            paid_total_amount: number;
+                            phone?: string | null;
                         };
                         message: string;
                         meta: {
@@ -8931,10 +9067,13 @@ export interface operations {
     "orders.staff.index": {
         parameters: {
             query?: {
+                customer_id?: number;
                 from?: string;
+                fulfillment?: "UNFULFILLED" | "AWAITING_STOCK" | "READY_TO_PACK" | "PACKING" | "PACKED" | "READY_FOR_DISPATCH" | "PARTIALLY_SHIPPED" | "SHIPPED" | "DELIVERED" | "RETURNED";
                 method?: "READY_TO_SHIP" | "PREORDER" | "REQUEST_ORDER";
                 page?: number;
                 per_page?: number;
+                q?: string;
                 status?: "PENDING_PAYMENT" | "CONFIRMED" | "EXPIRED" | "CANCELLED" | "COMPLETED";
                 to?: string;
             };
@@ -9000,6 +9139,7 @@ export interface operations {
                             };
                             created_at: string;
                             currency: string;
+                            customer_name?: string | null;
                             discount_amount?: number;
                             dispatch_due_at?: string | null;
                             fulfillment_status: string;
@@ -9029,6 +9169,14 @@ export interface operations {
                             refundable_amount?: number;
                             shipment_numbers: string[];
                             shipping_amount?: number;
+                            sourcing?: {
+                                milestones: {
+                                    key: string;
+                                    reached_at: string | null;
+                                }[];
+                                name: string | null;
+                                order_item_id: string | null;
+                            }[];
                             /** @enum {string} */
                             status: "PENDING_PAYMENT" | "CONFIRMED" | "EXPIRED" | "CANCELLED" | "COMPLETED";
                             subtotal_amount?: number;
@@ -9122,6 +9270,7 @@ export interface operations {
                             };
                             created_at: string;
                             currency: string;
+                            customer_name?: string | null;
                             discount_amount?: number;
                             dispatch_due_at?: string | null;
                             fulfillment_status: string;
@@ -9151,6 +9300,14 @@ export interface operations {
                             refundable_amount?: number;
                             shipment_numbers: string[];
                             shipping_amount?: number;
+                            sourcing?: {
+                                milestones: {
+                                    key: string;
+                                    reached_at: string | null;
+                                }[];
+                                name: string | null;
+                                order_item_id: string | null;
+                            }[];
                             /** @enum {string} */
                             status: "PENDING_PAYMENT" | "CONFIRMED" | "EXPIRED" | "CANCELLED" | "COMPLETED";
                             subtotal_amount?: number;
@@ -9267,6 +9424,7 @@ export interface operations {
                             };
                             created_at: string;
                             currency: string;
+                            customer_name?: string | null;
                             discount_amount?: number;
                             dispatch_due_at?: string | null;
                             fulfillment_status: string;
@@ -9296,6 +9454,14 @@ export interface operations {
                             refundable_amount?: number;
                             shipment_numbers: string[];
                             shipping_amount?: number;
+                            sourcing?: {
+                                milestones: {
+                                    key: string;
+                                    reached_at: string | null;
+                                }[];
+                                name: string | null;
+                                order_item_id: string | null;
+                            }[];
                             /** @enum {string} */
                             status: "PENDING_PAYMENT" | "CONFIRMED" | "EXPIRED" | "CANCELLED" | "COMPLETED";
                             subtotal_amount?: number;
@@ -9706,6 +9872,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;
@@ -9768,13 +9936,27 @@ export interface operations {
                         data: {
                             amount: number;
                             bank_tx_ref: string;
+                            created_at: string;
+                            customer_name: string | null;
                             decision_note: string | null;
+                            difference_amount: number;
+                            expected_amount: number;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             id: number;
+                            invoice_numbers: string[];
                             opened_by_me: boolean;
+                            order_number: string;
                             payment_number: string;
+                            proof_file_id: string | null;
                             provider: string;
                             provider_ref: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
                             reviewed_by_me: boolean;
@@ -9818,13 +10000,27 @@ export interface operations {
                         data: {
                             amount: number;
                             bank_tx_ref: string;
+                            created_at: string;
+                            customer_name: string | null;
                             decision_note: string | null;
+                            difference_amount: number;
+                            expected_amount: number;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             id: number;
+                            invoice_numbers: string[];
                             opened_by_me: boolean;
+                            order_number: string;
                             payment_number: string;
+                            proof_file_id: string | null;
                             provider: string;
                             provider_ref: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
                             reviewed_by_me: boolean;
@@ -9877,13 +10073,27 @@ export interface operations {
                         data: {
                             amount: number;
                             bank_tx_ref: string;
+                            created_at: string;
+                            customer_name: string | null;
                             decision_note: string | null;
+                            difference_amount: number;
+                            expected_amount: number;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             id: number;
+                            invoice_numbers: string[];
                             opened_by_me: boolean;
+                            order_number: string;
                             payment_number: string;
+                            proof_file_id: string | null;
                             provider: string;
                             provider_ref: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
                             reviewed_by_me: boolean;
@@ -9935,13 +10145,27 @@ export interface operations {
                         data: {
                             amount: number;
                             bank_tx_ref: string;
+                            created_at: string;
+                            customer_name: string | null;
                             decision_note: string | null;
+                            difference_amount: number;
+                            expected_amount: number;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             id: number;
+                            invoice_numbers: string[];
                             opened_by_me: boolean;
+                            order_number: string;
                             payment_number: string;
+                            proof_file_id: string | null;
                             provider: string;
                             provider_ref: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
                             reviewed_by_me: boolean;
@@ -9964,10 +10188,12 @@ export interface operations {
     "payments.staff.index": {
         parameters: {
             query?: {
+                customer_id?: number;
                 from?: string;
                 order?: string;
                 page?: number;
                 per_page?: number;
+                q?: string;
                 status?: "UNPAID" | "WAITING_CONFIRMATION" | "UNDER_REVIEW" | "EXPIRED" | "CANCELLED" | "REJECTED" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
                 to?: string;
             };
@@ -9991,13 +10217,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -10052,13 +10288,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -10121,13 +10367,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -10186,13 +10442,27 @@ export interface operations {
                         data: {
                             amount: number;
                             bank_tx_ref: string;
+                            created_at: string;
+                            customer_name: string | null;
                             decision_note: string | null;
+                            difference_amount: number;
+                            expected_amount: number;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             id: number;
+                            invoice_numbers: string[];
                             opened_by_me: boolean;
+                            order_number: string;
                             payment_number: string;
+                            proof_file_id: string | null;
                             provider: string;
                             provider_ref: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_transfer_ref: string | null;
                             review_note: string | null;
                             reviewed_by_me: boolean;
@@ -10248,13 +10518,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -10359,10 +10639,12 @@ export interface operations {
                                 deposit_unit_amount: number | null;
                                 max_qty: number;
                                 min_qty: number;
+                                product: string | null;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
                                 unit_amount: number;
+                                variant: string | null;
                             }[];
                         }[];
                         message: string;
@@ -10456,10 +10738,12 @@ export interface operations {
                                 deposit_unit_amount: number | null;
                                 max_qty: number;
                                 min_qty: number;
+                                product: string | null;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
                                 unit_amount: number;
+                                variant: string | null;
                             }[];
                         };
                         message: string;
@@ -10586,10 +10870,12 @@ export interface operations {
                                 deposit_unit_amount: number | null;
                                 max_qty: number;
                                 min_qty: number;
+                                product: string | null;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
                                 unit_amount: number;
+                                variant: string | null;
                             }[];
                         };
                         message: string;
@@ -10697,10 +10983,12 @@ export interface operations {
                                 deposit_unit_amount: number | null;
                                 max_qty: number;
                                 min_qty: number;
+                                product: string | null;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
                                 unit_amount: number;
+                                variant: string | null;
                             }[];
                         };
                         message: string;
@@ -10838,10 +11126,12 @@ export interface operations {
                                 deposit_unit_amount: number | null;
                                 max_qty: number;
                                 min_qty: number;
+                                product: string | null;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
                                 unit_amount: number;
+                                variant: string | null;
                             }[];
                         };
                         message: string;
@@ -10929,6 +11219,72 @@ export interface operations {
             };
         };
     };
+    "preorders.staff.allocations": {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All allocations in this campaign */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            expires_at: string;
+                            failed_qty: number;
+                            name: string | null;
+                            order_number: string;
+                            qty: number;
+                            sku: string;
+                            status: string;
+                            variant: string | null;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            per_page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Campaign not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "procurement.index": {
         parameters: {
             query?: {
@@ -10959,11 +11315,13 @@ export interface operations {
                             eta_date: string | null;
                             items: {
                                 failed_qty: number;
+                                name: string | null;
                                 order_item_id: string;
                                 order_number: string;
                                 qty: number;
                                 received_qty: number;
                                 sku: string | null;
+                                variant: string | null;
                             }[];
                             next_stages: string[];
                             notes: string | null;
@@ -10977,7 +11335,19 @@ export interface operations {
                                 stage: string;
                             }[];
                             status: string;
+                            supplier_id: number | null;
+                            supplier_name: string | null;
                             supplier_ref: string | null;
+                            vendor_shipments: {
+                                courier_name: string;
+                                eta_date: string | null;
+                                id: number;
+                                note: string | null;
+                                shipped_on: string;
+                                status: string;
+                                tracking_number: string;
+                                version: number;
+                            }[];
                         }[];
                         message: string;
                         meta: {
@@ -11019,6 +11389,7 @@ export interface operations {
                     }[];
                     notes?: string;
                     request_number?: string;
+                    supplier_id?: number;
                     supplier_ref?: string;
                 };
             };
@@ -11038,11 +11409,13 @@ export interface operations {
                             eta_date: string | null;
                             items: {
                                 failed_qty: number;
+                                name: string | null;
                                 order_item_id: string;
                                 order_number: string;
                                 qty: number;
                                 received_qty: number;
                                 sku: string | null;
+                                variant: string | null;
                             }[];
                             next_stages: string[];
                             notes: string | null;
@@ -11056,7 +11429,19 @@ export interface operations {
                                 stage: string;
                             }[];
                             status: string;
+                            supplier_id: number | null;
+                            supplier_name: string | null;
                             supplier_ref: string | null;
+                            vendor_shipments: {
+                                courier_name: string;
+                                eta_date: string | null;
+                                id: number;
+                                note: string | null;
+                                shipped_on: string;
+                                status: string;
+                                tracking_number: string;
+                                version: number;
+                            }[];
                         };
                         message: string;
                         meta: {
@@ -11168,11 +11553,13 @@ export interface operations {
                             eta_date: string | null;
                             items: {
                                 failed_qty: number;
+                                name: string | null;
                                 order_item_id: string;
                                 order_number: string;
                                 qty: number;
                                 received_qty: number;
                                 sku: string | null;
+                                variant: string | null;
                             }[];
                             next_stages: string[];
                             notes: string | null;
@@ -11186,7 +11573,19 @@ export interface operations {
                                 stage: string;
                             }[];
                             status: string;
+                            supplier_id: number | null;
+                            supplier_name: string | null;
                             supplier_ref: string | null;
+                            vendor_shipments: {
+                                courier_name: string;
+                                eta_date: string | null;
+                                id: number;
+                                note: string | null;
+                                shipped_on: string;
+                                status: string;
+                                tracking_number: string;
+                                version: number;
+                            }[];
                         };
                         message: string;
                         meta: {
@@ -11207,6 +11606,161 @@ export interface operations {
                 content: {
                     "application/json": {
                         code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
+    "procurement.update": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    notes?: string | null;
+                    supplier_id?: number | null;
+                    supplier_ref?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Batch updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            campaign_number: string | null;
+                            closure_reason: string | null;
+                            closure_target: string | null;
+                            eta_date: string | null;
+                            items: {
+                                failed_qty: number;
+                                name: string | null;
+                                order_item_id: string;
+                                order_number: string;
+                                qty: number;
+                                received_qty: number;
+                                sku: string | null;
+                                variant: string | null;
+                            }[];
+                            next_stages: string[];
+                            notes: string | null;
+                            number: string;
+                            request_number: string | null;
+                            stage: string;
+                            stage_events: {
+                                eta_date: string | null;
+                                note: string | null;
+                                occurred_at: string;
+                                stage: string;
+                            }[];
+                            status: string;
+                            supplier_id: number | null;
+                            supplier_name: string | null;
+                            supplier_ref: string | null;
+                            vendor_shipments: {
+                                courier_name: string;
+                                eta_date: string | null;
+                                id: number;
+                                note: string | null;
+                                shipped_on: string;
+                                status: string;
+                                tracking_number: string;
+                                version: number;
+                            }[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Unknown batch or supplier */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Batch already final */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description CSRF mismatch */
+            419: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Invalid input or reused key */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED";
+                        errors?: {
+                            [key: string]: string[];
+                        };
                         message: string;
                         meta: {
                             request_id: string;
@@ -11252,11 +11806,13 @@ export interface operations {
                             eta_date: string | null;
                             items: {
                                 failed_qty: number;
+                                name: string | null;
                                 order_item_id: string;
                                 order_number: string;
                                 qty: number;
                                 received_qty: number;
                                 sku: string | null;
+                                variant: string | null;
                             }[];
                             next_stages: string[];
                             notes: string | null;
@@ -11270,7 +11826,19 @@ export interface operations {
                                 stage: string;
                             }[];
                             status: string;
+                            supplier_id: number | null;
+                            supplier_name: string | null;
                             supplier_ref: string | null;
+                            vendor_shipments: {
+                                courier_name: string;
+                                eta_date: string | null;
+                                id: number;
+                                note: string | null;
+                                shipped_on: string;
+                                status: string;
+                                tracking_number: string;
+                                version: number;
+                            }[];
                         };
                         message: string;
                         meta: {
@@ -11379,6 +11947,7 @@ export interface operations {
                     }[];
                     note?: string;
                     reason_code?: string;
+                    warehouse_id?: number;
                 };
             };
         };
@@ -11397,11 +11966,13 @@ export interface operations {
                             eta_date: string | null;
                             items: {
                                 failed_qty: number;
+                                name: string | null;
                                 order_item_id: string;
                                 order_number: string;
                                 qty: number;
                                 received_qty: number;
                                 sku: string | null;
+                                variant: string | null;
                             }[];
                             next_stages: string[];
                             notes: string | null;
@@ -11415,7 +11986,19 @@ export interface operations {
                                 stage: string;
                             }[];
                             status: string;
+                            supplier_id: number | null;
+                            supplier_name: string | null;
                             supplier_ref: string | null;
+                            vendor_shipments: {
+                                courier_name: string;
+                                eta_date: string | null;
+                                id: number;
+                                note: string | null;
+                                shipped_on: string;
+                                status: string;
+                                tracking_number: string;
+                                version: number;
+                            }[];
                         };
                         message: string;
                         meta: {
@@ -11540,11 +12123,13 @@ export interface operations {
                             eta_date: string | null;
                             items: {
                                 failed_qty: number;
+                                name: string | null;
                                 order_item_id: string;
                                 order_number: string;
                                 qty: number;
                                 received_qty: number;
                                 sku: string | null;
+                                variant: string | null;
                             }[];
                             next_stages: string[];
                             notes: string | null;
@@ -11558,7 +12143,19 @@ export interface operations {
                                 stage: string;
                             }[];
                             status: string;
+                            supplier_id: number | null;
+                            supplier_name: string | null;
                             supplier_ref: string | null;
+                            vendor_shipments: {
+                                courier_name: string;
+                                eta_date: string | null;
+                                id: number;
+                                note: string | null;
+                                shipped_on: string;
+                                status: string;
+                                tracking_number: string;
+                                version: number;
+                            }[];
                         };
                         message: string;
                         meta: {
@@ -11645,6 +12242,129 @@ export interface operations {
             };
         };
     };
+    "procurement.shipment.create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    courier_name: string;
+                    /** Format: date */
+                    eta_date?: string | null;
+                    note?: string | null;
+                    /** Format: date */
+                    shipped_on: string;
+                    /** @enum {string} */
+                    status: "SHIPPED" | "IN_TRANSIT" | "ARRIVED_IN_INDONESIA" | "AT_WAREHOUSE" | "PROBLEM";
+                    tracking_number: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Vendor shipment recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            batch_number: string;
+                            courier_name: string;
+                            eta_date: string | null;
+                            id: number;
+                            note: string | null;
+                            shipped_on: string;
+                            status: string;
+                            supplier_name: string | null;
+                            tracking_number: string;
+                            version: number;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Unknown batch */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Duplicate tracking number */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED";
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
     "procurement.choices": {
         parameters: {
             query?: {
@@ -11668,10 +12388,12 @@ export interface operations {
                         data: {
                             available_qty: number;
                             campaign_number: string | null;
+                            name: string | null;
                             order_item_id: string;
                             order_number: string;
                             request_number: string | null;
                             sku: string | null;
+                            variant: string | null;
                         }[];
                         message: string;
                         meta: {
@@ -11689,6 +12411,261 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "inventory.procurement-stock.index": {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Goods physically held for procurement orders (not sellable RTS) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: string;
+                            name: string | null;
+                            on_hand: number;
+                            order_number: string;
+                            received_qty: number;
+                            shipped_qty: number;
+                            sku: string | null;
+                            warehouse_name: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            per_page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "procurement.shipment.index": {
+        parameters: {
+            query?: {
+                batch?: string;
+                page?: number;
+                per_page?: number;
+                q?: string;
+                status?: "SHIPPED" | "IN_TRANSIT" | "ARRIVED_IN_INDONESIA" | "AT_WAREHOUSE" | "PROBLEM";
+                supplier_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vendor shipment recap */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            batch_number: string;
+                            courier_name: string;
+                            eta_date: string | null;
+                            id: number;
+                            note: string | null;
+                            shipped_on: string;
+                            status: string;
+                            supplier_name: string | null;
+                            tracking_number: string;
+                            version: number;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            per_page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "procurement.shipment.update": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    courier_name?: string;
+                    /** Format: date */
+                    eta_date?: string | null;
+                    note?: string | null;
+                    /** Format: date */
+                    shipped_on?: string;
+                    /** @enum {string} */
+                    status?: "SHIPPED" | "IN_TRANSIT" | "ARRIVED_IN_INDONESIA" | "AT_WAREHOUSE" | "PROBLEM";
+                    tracking_number?: string;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Vendor shipment updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            batch_number: string;
+                            courier_name: string;
+                            eta_date: string | null;
+                            id: number;
+                            note: string | null;
+                            shipped_on: string;
+                            status: string;
+                            supplier_name: string | null;
+                            tracking_number: string;
+                            version: number;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Unknown vendor shipment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Stale version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED";
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
+    "procurement.shipment.archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private archive for one vendor parcel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: string;
+                            label: string;
+                            mime: string;
+                            status: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            404: components["responses"]["ModelNotFoundException"];
         };
     };
     "catalog.product-media.index": {
@@ -11717,9 +12694,11 @@ export interface operations {
                             active: boolean;
                             alt: string;
                             file_id: string;
+                            file_status: string;
                             id: number;
                             position: number;
                             product_id: number;
+                            url: string | null;
                             variant_id: number | null;
                         }[];
                         message: string;
@@ -11774,9 +12753,11 @@ export interface operations {
                             active: boolean;
                             alt: string;
                             file_id: string;
+                            file_status: string;
                             id: number;
                             position: number;
                             product_id: number;
+                            url: string | null;
                             variant_id: number | null;
                         };
                         message: string;
@@ -11882,9 +12863,11 @@ export interface operations {
                             active: boolean;
                             alt: string;
                             file_id: string;
+                            file_status: string;
                             id: number;
                             position: number;
                             product_id: number;
+                            url: string | null;
                             variant_id: number | null;
                         };
                         message: string;
@@ -11953,9 +12936,11 @@ export interface operations {
                             active: boolean;
                             alt: string;
                             file_id: string;
+                            file_status: string;
                             id: number;
                             position: number;
                             product_id: number;
+                            url: string | null;
                             variant_id: number | null;
                         };
                         message: string;
@@ -12063,17 +13048,22 @@ export interface operations {
                         data: {
                             authenticity: string;
                             brand_id: number | null;
+                            brand_name: string | null;
                             category_ids: number[];
                             collection_ids: number[];
                             description: string;
                             id: number;
                             name: string;
+                            preorder_price_from: number | null;
+                            price_from: number | null;
                             seo_description: string | null;
                             seo_title: string | null;
                             slug: string;
                             status: string;
                             tag_ids: number[];
                             tax_class_id: number | null;
+                            thumbnail_url: string | null;
+                            variant_count: number;
                         }[];
                         message: string;
                         meta: {
@@ -12134,17 +13124,22 @@ export interface operations {
                         data: {
                             authenticity: string;
                             brand_id: number | null;
+                            brand_name: string | null;
                             category_ids: number[];
                             collection_ids: number[];
                             description: string;
                             id: number;
                             name: string;
+                            preorder_price_from: number | null;
+                            price_from: number | null;
                             seo_description: string | null;
                             seo_title: string | null;
                             slug: string;
                             status: string;
                             tag_ids: number[];
                             tax_class_id: number | null;
+                            thumbnail_url: string | null;
+                            variant_count: number;
                         };
                         message: string;
                         meta: {
@@ -12248,17 +13243,22 @@ export interface operations {
                         data: {
                             authenticity: string;
                             brand_id: number | null;
+                            brand_name: string | null;
                             category_ids: number[];
                             collection_ids: number[];
                             description: string;
                             id: number;
                             name: string;
+                            preorder_price_from: number | null;
+                            price_from: number | null;
                             seo_description: string | null;
                             seo_title: string | null;
                             slug: string;
                             status: string;
                             tag_ids: number[];
                             tax_class_id: number | null;
+                            thumbnail_url: string | null;
+                            variant_count: number;
                         };
                         message: string;
                         meta: {
@@ -12333,17 +13333,22 @@ export interface operations {
                         data: {
                             authenticity: string;
                             brand_id: number | null;
+                            brand_name: string | null;
                             category_ids: number[];
                             collection_ids: number[];
                             description: string;
                             id: number;
                             name: string;
+                            preorder_price_from: number | null;
+                            price_from: number | null;
                             seo_description: string | null;
                             seo_title: string | null;
                             slug: string;
                             status: string;
                             tag_ids: number[];
                             tax_class_id: number | null;
+                            thumbnail_url: string | null;
+                            variant_count: number;
                         };
                         message: string;
                         meta: {
@@ -13380,21 +14385,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -13464,21 +14482,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -13519,21 +14550,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -13584,21 +14628,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -13651,21 +14708,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -13723,21 +14793,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -13795,21 +14878,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -14056,7 +15152,9 @@ export interface operations {
         parameters: {
             query?: {
                 active?: "0" | "1" | "true" | "false";
+                kind?: "COUNTRY" | "PROVINCE" | "CITY" | "DISTRICT";
                 page?: number;
+                parent?: string;
                 per_page?: number;
                 q?: string;
             };
@@ -15472,6 +16570,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -15481,13 +16580,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -15553,6 +16656,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -15562,13 +16666,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -15609,6 +16717,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -15618,13 +16727,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -15681,6 +16794,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -15690,13 +16804,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -15746,6 +16864,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -15755,13 +16874,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -15814,6 +16937,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -15823,13 +16947,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -15882,6 +17010,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -15891,13 +17020,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -16390,6 +17523,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;
@@ -16467,6 +17602,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;
@@ -16524,6 +17661,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;
@@ -16589,6 +17728,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;
@@ -16656,6 +17797,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;
@@ -16756,6 +17899,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;
@@ -16859,12 +18004,16 @@ export interface operations {
                             active: boolean;
                             amount_per_kg: number;
                             base_amount: number;
+                            courier_name: string | null;
+                            destination_name: string | null;
                             destination_region_id: number;
                             eta_max_days: number;
                             eta_min_days: number;
                             id: number;
+                            origin_name: string | null;
                             origin_region_id: number;
                             service_id: number;
+                            service_name: string | null;
                         }[];
                         message: string;
                         meta: {
@@ -17282,7 +18431,11 @@ export interface operations {
                             delta: number;
                             id: number;
                             level_id: number;
+                            product_name: string;
                             reason_code: string;
+                            sku: string;
+                            variant_name: string;
+                            warehouse_name: string;
                         }[];
                         message: string;
                         meta: {
@@ -17335,7 +18488,11 @@ export interface operations {
                             delta: number;
                             id: number;
                             level_id: number;
+                            product_name: string;
                             reason_code: string;
+                            sku: string;
+                            variant_name: string;
+                            warehouse_name: string;
                         };
                         message: string;
                         meta: {
@@ -17441,7 +18598,11 @@ export interface operations {
                             delta: number;
                             id: number;
                             level_id: number;
+                            product_name: string;
                             reason_code: string;
+                            sku: string;
+                            variant_name: string;
+                            warehouse_name: string;
                         };
                         message: string;
                         meta: {
@@ -17479,6 +18640,7 @@ export interface operations {
                 low_stock?: "0" | "1" | "true" | "false";
                 page?: number;
                 per_page?: number;
+                q?: string;
                 sku?: string;
                 warehouse?: string;
             };
@@ -17500,10 +18662,15 @@ export interface operations {
                             committed: number;
                             id: number;
                             on_hand: number;
+                            product_name: string;
                             reorder_point: number;
                             reserved: number;
                             sku: string;
+                            thumbnail_url: string | null;
+                            variant_name: string;
+                            warehouse_code: string;
                             warehouse_id: number;
+                            warehouse_name: string;
                         }[];
                         message: string;
                         meta: {
@@ -17546,10 +18713,15 @@ export interface operations {
                             committed: number;
                             id: number;
                             on_hand: number;
+                            product_name: string;
                             reorder_point: number;
                             reserved: number;
                             sku: string;
+                            thumbnail_url: string | null;
+                            variant_name: string;
+                            warehouse_code: string;
                             warehouse_id: number;
+                            warehouse_name: string;
                         };
                         message: string;
                         meta: {
@@ -17588,6 +18760,7 @@ export interface operations {
                 from?: string;
                 level_id?: number;
                 per_page?: number;
+                q?: string;
                 to?: string;
                 type?: "INITIAL" | "PURCHASE" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT" | "RESERVATION" | "RESERVATION_RELEASE" | "COMMIT" | "COMMIT_RELEASE" | "SALE" | "RETURN" | "REPLACEMENT";
             };
@@ -17610,10 +18783,15 @@ export interface operations {
                             level_id: number;
                             occurred_at: string;
                             on_hand_delta: number;
+                            order_number: string | null;
+                            product_name: string;
                             reason_code: string | null;
                             reserved_delta: number;
+                            sku: string;
                             source_key: string;
                             type: string;
+                            variant_name: string;
+                            warehouse_name: string;
                         }[];
                         message: string;
                         meta: {
@@ -17654,10 +18832,15 @@ export interface operations {
                             level_id: number;
                             occurred_at: string;
                             on_hand_delta: number;
+                            order_number: string | null;
+                            product_name: string;
                             reason_code: string | null;
                             reserved_delta: number;
+                            sku: string;
                             source_key: string;
                             type: string;
+                            variant_name: string;
+                            warehouse_name: string;
                         };
                         message: string;
                         meta: {
@@ -17725,10 +18908,15 @@ export interface operations {
                             committed: number;
                             id: number;
                             on_hand: number;
+                            product_name: string;
                             reorder_point: number;
                             reserved: number;
                             sku: string;
+                            thumbnail_url: string | null;
+                            variant_name: string;
+                            warehouse_code: string;
                             warehouse_id: number;
+                            warehouse_name: string;
                         };
                         message: string;
                         meta: {
@@ -17837,11 +19025,14 @@ export interface operations {
                             expires_at: string;
                             id: number;
                             order_number: string;
+                            product_name: string;
                             qty: number;
                             released_qty: number;
                             shipped_qty: number;
                             sku: string;
                             status: string;
+                            variant_name: string;
+                            warehouse_name: string;
                         }[];
                         message: string;
                         meta: {
@@ -17880,14 +19071,25 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            events: {
+                                committed_delta: number;
+                                id: number;
+                                occurred_at: string;
+                                on_hand_delta: number;
+                                reserved_delta: number;
+                                type: string;
+                            }[];
                             expires_at: string;
                             id: number;
                             order_number: string;
+                            product_name: string;
                             qty: number;
                             released_qty: number;
                             shipped_qty: number;
                             sku: string;
                             status: string;
+                            variant_name: string;
+                            warehouse_name: string;
                         };
                         message: string;
                         meta: {
@@ -17908,6 +19110,311 @@ export interface operations {
                 content: {
                     "application/json": {
                         code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
+    "procurement.supplier.index": {
+        parameters: {
+            query?: {
+                active?: "0" | "1" | "true" | "false";
+                page?: number;
+                per_page?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            code: string;
+                            contact_name: string | null;
+                            country_code: string | null;
+                            email: string | null;
+                            id: number;
+                            name: string;
+                            notes: string | null;
+                            phone: string | null;
+                            website: string | null;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            per_page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "procurement.supplier.create": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    active?: boolean;
+                    code: string;
+                    contact_name?: string | null;
+                    country_code?: string | null;
+                    /** Format: email */
+                    email?: string | null;
+                    name: string;
+                    notes?: string | null;
+                    phone?: string | null;
+                    /** Format: uri */
+                    website?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            code: string;
+                            contact_name: string | null;
+                            country_code: string | null;
+                            email: string | null;
+                            id: number;
+                            name: string;
+                            notes: string | null;
+                            phone: string | null;
+                            website: string | null;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Duplicate supplier code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED";
+                        errors?: {
+                            [key: string]: string[];
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
+    "procurement.supplier.show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            code: string;
+                            contact_name: string | null;
+                            country_code: string | null;
+                            email: string | null;
+                            id: number;
+                            name: string;
+                            notes: string | null;
+                            phone: string | null;
+                            website: string | null;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+        };
+    };
+    "procurement.supplier.update": {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+                "X-XSRF-TOKEN": string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    active?: boolean;
+                    code?: string;
+                    contact_name?: string | null;
+                    country_code?: string | null;
+                    /** Format: email */
+                    email?: string | null;
+                    name?: string;
+                    notes?: string | null;
+                    phone?: string | null;
+                    /** Format: uri */
+                    website?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            active: boolean;
+                            code: string;
+                            contact_name: string | null;
+                            country_code: string | null;
+                            email: string | null;
+                            id: number;
+                            name: string;
+                            notes: string | null;
+                            phone: string | null;
+                            website: string | null;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description Duplicate supplier code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "VALIDATION_FAILED" | "IDEMPOTENCY_KEY_REUSED";
+                        errors?: {
+                            [key: string]: string[];
+                        };
                         message: string;
                         meta: {
                             request_id: string;
@@ -18897,9 +20404,11 @@ export interface operations {
                             length_mm: number | null;
                             name: string;
                             product_id: number;
+                            product_name: string;
                             rts_enabled: boolean;
                             rts_price_amount: number | null;
                             sku: string;
+                            thumbnail_url: string | null;
                             unit_id: number;
                             weight_g: number;
                             width_mm: number | null;
@@ -18966,9 +20475,11 @@ export interface operations {
                             length_mm: number | null;
                             name: string;
                             product_id: number;
+                            product_name: string;
                             rts_enabled: boolean;
                             rts_price_amount: number | null;
                             sku: string;
+                            thumbnail_url: string | null;
                             unit_id: number;
                             weight_g: number;
                             width_mm: number | null;
@@ -19080,9 +20591,11 @@ export interface operations {
                             length_mm: number | null;
                             name: string;
                             product_id: number;
+                            product_name: string;
                             rts_enabled: boolean;
                             rts_price_amount: number | null;
                             sku: string;
+                            thumbnail_url: string | null;
                             unit_id: number;
                             weight_g: number;
                             width_mm: number | null;
@@ -19163,9 +20676,11 @@ export interface operations {
                             length_mm: number | null;
                             name: string;
                             product_id: number;
+                            product_name: string;
                             rts_enabled: boolean;
                             rts_price_amount: number | null;
                             sku: string;
+                            thumbnail_url: string | null;
                             unit_id: number;
                             weight_g: number;
                             width_mm: number | null;
@@ -22278,6 +23793,7 @@ export interface operations {
                             };
                             created_at: string;
                             currency: string;
+                            customer_name?: string | null;
                             discount_amount?: number;
                             dispatch_due_at?: string | null;
                             fulfillment_status: string;
@@ -22307,6 +23823,14 @@ export interface operations {
                             refundable_amount?: number;
                             shipment_numbers: string[];
                             shipping_amount?: number;
+                            sourcing?: {
+                                milestones: {
+                                    key: string;
+                                    reached_at: string | null;
+                                }[];
+                                name: string | null;
+                                order_item_id: string | null;
+                            }[];
                             /** @enum {string} */
                             status: "PENDING_PAYMENT" | "CONFIRMED" | "EXPIRED" | "CANCELLED" | "COMPLETED";
                             subtotal_amount?: number;
@@ -22739,10 +24263,12 @@ export interface operations {
     "payments.customer.index": {
         parameters: {
             query?: {
+                customer_id?: number;
                 from?: string;
                 order?: string;
                 page?: number;
                 per_page?: number;
+                q?: string;
                 status?: "UNPAID" | "WAITING_CONFIRMATION" | "UNDER_REVIEW" | "EXPIRED" | "CANCELLED" | "REJECTED" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
                 to?: string;
             };
@@ -22766,13 +24292,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -22837,13 +24373,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -22902,13 +24448,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -22960,13 +24516,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -23024,13 +24590,23 @@ export interface operations {
                             channel: string | null;
                             claim_until: string | null;
                             claimed_by_me: boolean;
+                            created_at: string;
                             currency: string;
+                            customer_name: string | null;
                             expires_at: string;
                             external_ref: string | null;
+                            history?: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                reason_code: string | null;
+                                to_status: string;
+                            }[];
                             holder_name?: string;
                             invoice_numbers: string[];
                             latest_reconciliation_status?: string | null;
                             number: string;
+                            order_numbers: string[];
                             payment_id?: string;
                             payment_url?: string;
                             proof_ids: string[];
@@ -23160,8 +24736,10 @@ export interface operations {
                                 deposit_unit_amount: number | null;
                                 max_qty: number;
                                 min_qty: number;
+                                product: string | null;
                                 sku: string;
                                 unit_amount: number;
+                                variant: string | null;
                             }[];
                         };
                         message: string;
@@ -23216,10 +24794,12 @@ export interface operations {
                         data: {
                             expires_at: string;
                             failed_qty: number;
+                            name: string | null;
                             order_number: string;
                             qty: number;
                             sku: string;
                             status: string;
+                            variant: string | null;
                         }[];
                         message: string;
                         meta: {
@@ -23589,21 +25169,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -23672,21 +25265,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -23726,21 +25332,34 @@ export interface operations {
                             approved_amount: number | null;
                             cancel_order: boolean;
                             completed_at: string | null;
+                            created_at: string;
+                            customer_name: string | null;
                             evidence: {
                                 id: string;
                                 status: string;
                             }[];
                             executor_is_me: boolean;
+                            history: {
+                                actor_name: string | null;
+                                from_status: string | null;
+                                occurred_at: string;
+                                to_status: string;
+                            }[];
                             items: {
                                 approved_amount: number | null;
+                                name: string | null;
                                 order_item_id: string;
                                 qty: number;
                                 requested_amount: number;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             kind: string;
                             number: string;
                             order_number: string;
+                            payment_numbers: string[];
                             reason_code: string;
+                            reason_label: string | null;
                             requested_amount: number;
                             requested_by_me: boolean;
                             reviewed_by_me: boolean;
@@ -24630,6 +26249,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -24639,13 +26259,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -24710,6 +26334,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -24719,13 +26344,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -24765,6 +26394,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -24774,13 +26404,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -24828,6 +26462,7 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: {
+                            customer_name: string | null;
                             customer_tracking_number: string | null;
                             evidence: {
                                 id: string;
@@ -24837,13 +26472,17 @@ export interface operations {
                             items: {
                                 accepted_qty: number;
                                 disposition: string | null;
+                                name: string | null;
                                 qty: number;
                                 shipment_item_id: string;
+                                sku: string | null;
+                                variant: string | null;
                             }[];
                             number: string;
                             order_number: string;
                             outcome_note: string | null;
                             reason_code: string;
+                            reason_label: string | null;
                             refund_number: string | null;
                             refund_status: string | null;
                             replacement_number: string | null;
@@ -24939,6 +26578,8 @@ export interface operations {
                     "application/json": {
                         data: {
                             carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
                             items: {
                                 id: string;
                                 name: string;

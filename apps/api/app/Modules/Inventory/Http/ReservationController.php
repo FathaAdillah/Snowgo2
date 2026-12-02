@@ -30,12 +30,14 @@ final class ReservationController
         return Data::page($rows, 'r.id', $request);
     }
 
-    #[Response(200, 'RTS stock reservation', type: 'array{success:bool,message:string,data:'.Data::RESERVATION.',meta:array{request_id:string}}')]
+    #[Response(200, 'RTS stock reservation', type: 'array{success:bool,message:string,data:'.Data::RESERVATION_DETAIL.',meta:array{request_id:string}}')]
     #[Response(404, 'Not found', type: ApiResponse::ERROR_SCHEMA)]
     public function show(Request $request, int $id): JsonResponse
     {
         ApiInput::fields($request, []);
+        $row = Data::reservations()->where('r.id', $id)->first() ?? abort(404);
+        $row->events = Data::reservationEvents($id);
 
-        return Data::detail(Data::reservations(), 'r.id', $id);
+        return ApiResponse::success($row)->header('Cache-Control', 'private, no-store');
     }
 }

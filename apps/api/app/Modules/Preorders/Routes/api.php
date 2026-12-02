@@ -15,6 +15,7 @@ Route::prefix('preorders')->name('preorders.')->group(function () {
 Route::prefix('admin/preorder-campaigns')->name('preorders.staff.')->middleware([StaffOrigin::class, 'auth:web', EnsureIdentity::class.':staff', 'can:preorders.campaign.view'])->group(function () {
     Route::get('/', [StaffCampaignController::class, 'index'])->name('index');
     Route::get('{number}', [StaffCampaignController::class, 'show'])->name('show');
+    Route::get('{number}/allocations', [StaffCampaignController::class, 'allocations'])->name('allocations');
     Route::middleware('can:preorders.campaign.manage')->group(function () {
         Route::post('/', [StaffCampaignController::class, 'create'])->middleware('can:preorders.campaign.create')->name('create');
         Route::patch('{number}', [StaffCampaignController::class, 'update'])->middleware('can:preorders.campaign.update')->name('update');

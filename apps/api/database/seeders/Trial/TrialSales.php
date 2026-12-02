@@ -140,18 +140,32 @@ final readonly class TrialSales
         }
     }
 
-    public function procureRequest(): void
+    public function procureRequest(bool $awaitChecker = false, bool $atWarehouse = false): void
     {
-        $case = RequestCases::submit($this->buyer, ['title' => 'Trial: photobook impor', 'description' => 'Contoh permintaan dan pengadaan.',
-            'items' => [['name' => 'Photobook edisi kolektor', 'qty' => 1]]]);
+        $qty = $atWarehouse ? 5 : ($awaitChecker ? 2 : 1);
+        $case = RequestCases::submit($this->buyer, ['title' => $awaitChecker ? "Latihan checker: $qty photobook" : 'Trial: photobook impor', 'description' => 'Contoh permintaan dan pengadaan.',
+            'items' => [['name' => 'Photobook edisi kolektor', 'qty' => $qty]]]);
         RequestCases::review($case, $this->staff, ['decision' => 'START']);
         $review = RequestSource::lock($case->id);
         $item = DB::table('request_order_items')->where('request_order_id', $case->id)->sole();
         $draft = QuotationDrafts::save($review, null, $this->staff, ['valid_until' => now()->addDays(7)->toISOString(), 'term' => 'FULL',
-            'terms' => 'Trial, harga barang saja.', 'items' => [['request_item_id' => $item->public_id, 'label' => $item->name, 'qty' => 1, 'weight_g' => 600, 'unit_amount' => 260000]]]);
+            'terms' => 'Trial, harga barang saja.', 'items' => [['request_item_id' => $item->public_id, 'label' => $item->name, 'qty' => $qty, 'weight_g' => 600, 'unit_amount' => 260000]]]);
         QuotationLifecycle::dispatch($review, QuotationData::locked($case->id, $draft->number), $this->staff);
         $sale = QuotationLifecycle::decide(RequestSource::lock($case->id), QuotationData::locked($case->id, $draft->number), $this->buyer, ['decision' => 'ACCEPT', 'address_id' => $this->address]);
         $this->pay($sale['invoice_number']);
+        if ($awaitChecker) {
+            $number = app(BatchLifecycle::class)->create(['request_number' => $case->number,
+                'supplier_id' => DB::table('suppliers')->where('code', 'TRIAL-AURORA-KR')->soleValue('id'),
+                'notes' => $atWarehouse ? 'Latihan checker: 4 diterima dan 1 gagal final.' : 'Latihan: catat resi, perbarui tahap, lalu periksa dua barang di gudang.',
+                'items' => [['order_item_id' => $this->item($sale['order_number'])->public_id, 'qty' => $qty]]], $this->staff);
+            if ($atWarehouse) {
+                foreach (['PURCHASED', 'SELLER_SHIPPED', 'AT_ORIGIN_WAREHOUSE', 'AT_DESTINATION_WAREHOUSE'] as $stage) {
+                    app(BatchLifecycle::class)->stage(BatchSources::lockBatch($number), compact('stage'), $this->staff);
+                }
+            }
+
+            return;
+        }
         $this->receive($sale['order_number'], ['request_number' => $case->number]);
         $this->ship($sale['order_number'], 'DELIVERED');
     }

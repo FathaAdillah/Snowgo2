@@ -17,27 +17,36 @@ use Illuminate\Support\Facades\DB;
 
 final class RefundController
 {
-    private const ROW = 'array{number:string,order_number:string,status:string,kind:string,reason_code:string,requested_amount:int,approved_amount:int|null,cancel_order:bool,requested_by_me:bool,reviewed_by_me:bool,executor_is_me:bool,evidence:list<array{id:string,status:string}>,items:list<array{order_item_id:string,qty:int,requested_amount:int,approved_amount:int|null}>,completed_at:string|null}';
+    private const ROW = 'array{number:string,order_number:string,customer_name:string|null,payment_numbers:list<string>,status:string,kind:string,reason_code:string,reason_label:string|null,requested_amount:int,approved_amount:int|null,cancel_order:bool,requested_by_me:bool,reviewed_by_me:bool,executor_is_me:bool,evidence:list<array{id:string,status:string}>,items:list<array{order_item_id:string,name:string|null,variant:string|null,sku:string|null,qty:int,requested_amount:int,approved_amount:int|null}>,history:list<array{from_status:string|null,to_status:string,occurred_at:string,actor_name:string|null}>,completed_at:string|null,created_at:string}';
 
     private const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 
     private function rows(Request $request): Builder
     {
         return DB::table('refunds as c')->join('orders as o', 'o.id', '=', 'c.order_id')->join('reason_codes as rc', 'rc.id', '=', 'c.reason_id')
+            ->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')
             ->when(! $request->routeIs('refunds.staff.*'), fn ($q) => $q->where('o.user_id', $request->user()->id))
-            ->select('c.number', 'o.number as order_number', 'c.status', 'c.kind', 'rc.code as reason_code', 'c.requested_amount', 'c.approved_amount', 'c.cancel_order', 'c.completed_at')
+            ->select('c.number', 'o.number as order_number', 'cp.display_name as customer_name', 'c.status', 'c.kind', 'rc.code as reason_code', 'rc.label as reason_label', 'c.requested_amount', 'c.approved_amount', 'c.cancel_order', 'c.completed_at', 'c.created_at')
             ->selectRaw('c.requested_by=? as requested_by_me, coalesce(c.reviewed_by=?,false) as reviewed_by_me, coalesce(c.executor_id=?,false) as executor_is_me', array_fill(0, 3, $request->user()->id))
+            ->selectRaw('(SELECT json_agg(DISTINCT p.number ORDER BY p.number) FROM payments p JOIN payment_allocations a ON a.payment_id=p.id JOIN invoices i ON i.id=a.invoice_id WHERE i.order_id=o.id) AS payment_numbers')
             ->selectRaw("(SELECT json_agg(json_build_object('id',f.public_id,'status',f.status) ORDER BY f.id) FROM stored_files f WHERE f.owner_type='refund' AND f.collection='refund_evidence' AND f.owner_id=c.id AND f.status!='DELETED') AS evidence")
-            ->selectRaw("(SELECT json_agg(json_build_object('order_item_id',i.public_id,'qty',r.qty,'requested_amount',r.requested_amount,'approved_amount',r.approved_amount) ORDER BY r.id)
-                FROM refund_items r JOIN order_items i ON i.id=r.order_item_id WHERE r.refund_id=c.id) AS items");
+            ->selectRaw("(SELECT json_agg(json_build_object('order_item_id',i.public_id,'name',i.product_snapshot,'variant',i.variant_snapshot,'sku',i.sku_snapshot,'qty',r.qty,'requested_amount',r.requested_amount,'approved_amount',r.approved_amount) ORDER BY r.id)
+                FROM refund_items r JOIN order_items i ON i.id=r.order_item_id WHERE r.refund_id=c.id) AS items")
+            ->selectRaw("(SELECT json_agg(json_build_object('from_status',h.from_status,'to_status',h.to_status,'occurred_at',h.occurred_at,'actor_name',COALESCE(u.staff_display_name,u.email)) ORDER BY h.id)
+                FROM status_histories h LEFT JOIN users u ON u.id=h.actor_id WHERE h.subject_type='refund' AND h.subject_id=c.id) AS history");
     }
 
     /** @return array<string,mixed> */
     private function present(object $r): array
     {
-        $r->evidence = json_decode($r->evidence ?? '[]', true, flags: JSON_THROW_ON_ERROR);
-        $r->items = json_decode($r->items ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        foreach (['evidence', 'items', 'payment_numbers', 'history'] as $field) {
+            $r->$field = json_decode($r->$field ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        }
+        foreach ($r->history as &$event) {
+            $event['occurred_at'] = Carbon::parse($event['occurred_at'])->toISOString();
+        }
         $r->completed_at = $r->completed_at ? Carbon::parse($r->completed_at)->toISOString() : null;
+        $r->created_at = Carbon::parse($r->created_at)->toISOString();
 
         return (array) $r;
     }

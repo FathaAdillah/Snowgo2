@@ -180,6 +180,27 @@ it('separates staff read, PII, cancel and complete permissions even on replay an
     $this->getJson($support.'/activity')->assertOk()->assertJsonMissing(['reference' => $number]);
 });
 
+it('lets staff search orders by number or customer and filter by fulfillment state', function () {
+    $number = ($this->place)();
+    $staff = ($this->asStaff)();
+    $staff->givePermissionTo('orders.order.view');
+    $url = '/api/v1/admin/orders';
+    $this->getJson($url.'?q='.urlencode($number))->assertOk()->assertJsonPath('meta.total', 1);
+    // Without the PII grant, email search is off-limits even though the staffer can view orders.
+    $this->getJson($url.'?q='.urlencode($this->buyer->email))->assertOk()->assertJsonPath('meta.total', 0);
+    $staff->givePermissionTo('customers.customer.pii_view');
+    $this->getJson($url.'?q='.urlencode($this->buyer->email))->assertOk()->assertJsonPath('meta.total', 1);
+    $staff->revokePermissionTo('customers.customer.pii_view');
+    $this->getJson($url.'?q=Buyer')->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson($url.'?q=tidak-ada')->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson($url.'?fulfillment=UNFULFILLED')->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson($url.'?fulfillment=SHIPPED')->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson($url.'?fulfillment=BOGUS')->assertUnprocessable();
+    $this->getJson($url.'?customer_id='.$this->buyer->id)->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson($url.'?customer_id='.$staff->id)->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson($url.'?status=CONFIRMED&q='.urlencode($number))->assertOk()->assertJsonPath('meta.total', 0);
+});
+
 function competingOrderCancellation(string $number, int $owner): Closure
 {
     return static function () use ($number, $owner) {

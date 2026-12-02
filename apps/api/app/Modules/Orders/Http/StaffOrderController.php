@@ -20,12 +20,27 @@ final class StaffOrderController
     #[Response(200, 'Order details without addresses', type: OrderResponse::STAFF_PAGE)]
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate([...OrderController::FILTERS, 'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d']);
+        $data = $request->validate([...OrderController::FILTERS, 'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d',
+            'q' => 'sometimes|required|string|max:120', 'customer_id' => 'sometimes|required|integer|min:1', 'fulfillment' => 'sometimes|required|string|in:UNFULFILLED,AWAITING_STOCK,READY_TO_PACK,PACKING,PACKED,READY_FOR_DISPATCH,PARTIALLY_SHIPPED,SHIPPED,DELIVERED,RETURNED']);
         ApiInput::fields($request, $data);
         if (isset($data['from'], $data['to']) && $data['from'] > $data['to']) {
             throw ValidationException::withMessages(['to' => 'Must not precede from.']);
         }
         $rows = OrderDirectory::details(null, false);
+        if (isset($data['customer_id'])) {
+            $rows->where('o.user_id', $data['customer_id']);
+        }
+        if (isset($data['q'])) {
+            $term = '%'.addcslashes($data['q'], '\\%_').'%';
+            // Email is PII: only staff with the customer PII grant may probe it.
+            $withEmail = $request->user()->can('customers.customer.pii_view');
+            $rows->where(fn ($q) => $q->whereLike('o.number', $term)
+                ->orWhereExists(fn ($s) => $s->select(DB::raw(1))->from('customer_profiles as cp')->whereColumn('cp.user_id', 'o.user_id')->whereLike('cp.display_name', $term))
+                ->when($withEmail, fn ($q) => $q->orWhereExists(fn ($s) => $s->select(DB::raw(1))->from('users as u')->whereColumn('u.id', 'o.user_id')->whereLike('u.email', $term))));
+        }
+        if (isset($data['fulfillment'])) {
+            $rows->where('o.fulfillment_status', $data['fulfillment']);
+        }
         if ($from = $request->date('from')) {
             $rows->where('o.created_at', '>=', $from->startOfDay()->toIso8601String());
         }
@@ -43,14 +58,14 @@ final class StaffOrderController
         ApiInput::fields($request, []);
         $user = $request->user();
         if (! $user->can('customers.customer.pii_view')) {
-            return OrderResponse::one($number, null, true);
+            return OrderResponse::one($number, null, true, false, true);
         }
 
         return DB::transaction(function () use ($user, $number) {
             $id = OrderDirectory::scope(null)->where('number', $number)->value('id') ?? abort(404);
             app(Journal::class)->audit('OrderAddressAccessed', Subject::Order, $id, $user->id);
 
-            return OrderResponse::one($number, null, true, true);
+            return OrderResponse::one($number, null, true, true, true);
         });
     }
 

@@ -17,7 +17,7 @@ final class CampaignData
 
     private const FIELDS = 'number:string,slug:string,name:string,status:string,starts_at:string,ends_at:string,ready_eta_from:string,ready_eta_to:string,ship_eta_from:string,ship_eta_to:string,payment_scheme:string';
 
-    private const VARIANT = 'sku:string,unit_amount:int,deposit_unit_amount:int|null,available_qty:int,min_qty:int,max_qty:int';
+    private const VARIANT = 'sku:string,product:string|null,variant:string|null,unit_amount:int,deposit_unit_amount:int|null,available_qty:int,min_qty:int,max_qty:int';
 
     private const DETAILS = self::FIELDS.',origin:string,transport_mode:string,terms:string,variants:list<array{'.self::VARIANT;
 
@@ -33,7 +33,7 @@ final class CampaignData
 
     public const STAFF_PAGE = 'array{success:bool,message:string,data:list<'.self::STAFF_ROW.'>,meta:'.self::META.'}';
 
-    public const ALLOCATIONS = 'array{success:bool,message:string,data:list<array{order_number:string,sku:string,qty:int,status:string,failed_qty:int,expires_at:string}>,meta:'.self::META.'}';
+    public const ALLOCATIONS = 'array{success:bool,message:string,data:list<array{order_number:string,sku:string,name:string|null,variant:string|null,qty:int,status:string,failed_qty:int,expires_at:string}>,meta:'.self::META.'}';
 
     public static function query(bool $staff, bool $detail): Builder
     {
@@ -44,8 +44,9 @@ final class CampaignData
         }
         if ($detail) {
             $extra = $staff ? ",'quota',v.quota,'reserved_qty',v.reserved_qty,'confirmed_qty',v.confirmed_qty" : '';
-            $variants = DB::table('preorder_campaign_variants as v')->join('product_variants as p', 'p.id', '=', 'v.variant_id')->whereColumn('v.campaign_id', 'c.id')
-                ->selectRaw("json_agg(json_build_object('sku',p.sku,'unit_amount',v.unit_amount,'deposit_unit_amount',v.deposit_unit_amount,
+            $variants = DB::table('preorder_campaign_variants as v')->join('product_variants as p', 'p.id', '=', 'v.variant_id')
+                ->join('products as prod', 'prod.id', '=', 'p.product_id')->whereColumn('v.campaign_id', 'c.id')
+                ->selectRaw("json_agg(json_build_object('sku',p.sku,'product',prod.name,'variant',p.name,'unit_amount',v.unit_amount,'deposit_unit_amount',v.deposit_unit_amount,
                     'min_qty',v.min_qty,'max_qty',v.max_qty,'available_qty',v.quota-v.reserved_qty-v.confirmed_qty $extra) ORDER BY p.sku)");
             if (! $staff) {
                 $variants->whereIn('v.variant_id', ProductDirectory::offerableVariants()->select('id'));

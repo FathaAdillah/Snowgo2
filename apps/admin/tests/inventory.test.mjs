@@ -13,21 +13,24 @@ const server = await createServer({
 after(() => server.close())
 const load = async path => (await server.ssrLoadModule(`/app/${path}`)).default
 const inventory = await server.ssrLoadModule('/app/composables/useInventory.ts')
+const listFilters = await server.ssrLoadModule('/app/composables/useListFilters.ts')
+const routeTab = await server.ssrLoadModule('/app/composables/useRouteTab.ts')
 const procurement = await server.ssrLoadModule('/app/composables/useProcurement.ts')
 const requestOrders = await server.ssrLoadModule('/app/composables/useRequestOrders.ts')
 const { adminNavigation, hasPageAccess } = await server.ssrLoadModule('/app/composables/useAdminNavigation.ts')
 const { directorySources } = await server.ssrLoadModule('/app/composables/useDirectories.ts')
 const caseActions = await server.ssrLoadModule('/app/composables/useCaseAction.ts')
 const { statusMeta } = await server.ssrLoadModule('/app/utils/status.ts')
+const format = await server.ssrLoadModule('/app/utils/format.ts')
 const components = {}
-for (const name of ['AdminRowAction', 'CouponManager', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'ShippingPackageList', 'StatusBadge', 'StatusSelect']) {
+for (const name of ['AdminFormModal', 'AdminPage', 'AdminRowAction', 'CatalogResourceManager', 'CouponManager', 'DetailList', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'RemoteSelect', 'ReasonSelect', 'ShippingPackageList', 'StatusBadge', 'StatusSelect']) {
   components[name] = await load(`components/${name}.vue`)
 }
 const wh = { id: 9, code: 'BDG', name: 'Bandung', active: true, is_default: false, district_code: '11.01.01', address: 'Jalan A' }
 
 test('directory links accept the individual view permissions of their resources', () => {
   const links = adminNavigation.flatMap(entry => entry.children ?? []).filter(row => row.to?.startsWith('/directory/'))
-  assert.equal(links.length, 11)
+  assert.equal(links.length, 1)
   for (const link of links) {
     const sources = directorySources(link.to.split('/').pop())
     assert.ok(sources.length)
@@ -42,14 +45,14 @@ test('directory links accept the individual view permissions of their resources'
 })
 
 test('region mapping remains available to authorized staff in any shipping mode', async () => {
-  const source = directorySources('regions')[0]
-  const table = await render('components/DirectoryTable', ['shipping.region.map'], {
-    rows: [{ id: 12, code: 'BDG', name: 'Bandung' }]
-  }, { source })
+  const region = { id: 12, code: 'BDG', name: 'Bandung', kind: 'DISTRICT', parent_code: '32', active: true, komerce_destination_id: null, komerce_destination_label: null }
+  const page = await render('pages/shipping/regions', ['geography.region.view', 'shipping.region.map'], { rows: [region] })
 
-  assert.match(table.html, /Petakan/)
-  assert.ok(table.buttons.Petakan)
-  assert.deepEqual(table.requests.map(request => request.url()), [`${inventory.inventoryApi}/${source.endpoint}`])
+  assert.equal(page.meta.permission, 'geography.region.view')
+  assert.ok(page.buttons['Petakan Bandung'])
+  page.buttons['Petakan Bandung'].onClick({ detail: 0 })
+  assert.equal(page.state.selectedRegion.value.name, 'Bandung')
+  assert.deepEqual(page.requests.map(page.requestUrl), ['/api/v1/admin/regions', '/api/v1/admin/regions'])
 })
 
 test('uncertain Komerce shipments stay operable and require a confirmed acknowledged retry', async () => {
@@ -95,11 +98,20 @@ test('uncertain Komerce shipments stay operable and require a confirmed acknowle
 })
 
 test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
-  const fixture = { params: { group: 'taxonomy' }, rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
-  const { html, requests } = await render('pages/directory/[group]', ['catalog.brand.view'], fixture)
-  assert.deepEqual(requests.map(r => r.url()), ['/api/v1/admin/brands'])
+  const fixture = { rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
+  const { html, requests, meta, requestUrl } = await render('pages/catalog/taxonomy', ['catalog.brand.view'], fixture)
+  assert.deepEqual(requests.map(requestUrl), ['/api/v1/admin/brands'])
   assert.match(html, /Aurora Records/)
-  assert.doesNotMatch(html, /Kategori/)
+  assert.deepEqual(meta.permission, ['catalog.category.view', 'catalog.brand.view'])
+})
+
+test('the variants index lists SKU across products and links into the product variant tab', async () => {
+  const row = { id: 3, product_id: 7, sku: 'PIN-1', name: 'Pin merah', product_name: 'Kopi Pin', rts_enabled: true, rts_price_amount: 25000, active: true, thumbnail_url: null }
+  const { html, requests, meta, buttons, requestUrl } = await render('pages/catalog/variants', ['catalog.variant.view', 'catalog.variant.update'], { rows: [row], total: 30 })
+  assert.equal(meta.permission, 'catalog.variant.view')
+  assert.deepEqual(requests.map(requestUrl), ['/api/v1/admin/variants'])
+  assert.match(html, /Kopi Pin|PIN-1|25\.000/)
+  assert.equal(buttons['Kelola varian Pin merah'].to, '/catalog/products/7?tab=variants')
 })
 
 test('coupon readers see quota counters without fetching promotion rules', async () => {
@@ -128,23 +140,27 @@ test('promotion actions require manage plus the action grant and send only edite
 })
 
 test('preorder campaign transitions follow status and require manage plus the action grant', async () => {
-  const row = { number: 'PO-1', name: 'Album', payment_scheme: 'FULL_ONLY', status: 'OPEN', variants: [{ sku: 'A', reserved_qty: 0, confirmed_qty: 0 }] }
-  const show = (...actions) => render('components/PreorderCampaignManager', actions.map(a => `preorders.campaign.${a}`), { rows: [row] })
-  assert.deepEqual((await show('view', 'close')).buttons, {})
-  const staff = await show('view', 'manage', 'close', 'start_procurement', 'cancel')
-  assert.deepEqual(Object.keys(staff.buttons), ['Tutup kampanye Album', 'Batalkan kampanye Album'])
-  staff.buttons['Tutup kampanye Album'].onClick()
+  const variant = { sku: 'A', product: 'Album', variant: null, unit_amount: 100, deposit_unit_amount: null, quota: 10, available_qty: 10, min_qty: 1, max_qty: 5, reserved_qty: 0, confirmed_qty: 0 }
+  const row = { number: 'PO-1', slug: 'po-1', name: 'Album', payment_scheme: 'FULL_ONLY', transport_mode: 'AIR', origin: 'KR', terms: 'T',
+    starts_at: '2027-01-01T00:00:00Z', ends_at: '2027-01-08T00:00:00Z', ready_eta_from: '2027-02-01', ready_eta_to: '2027-02-05', ship_eta_from: '2027-02-10', ship_eta_to: '2027-02-15',
+    status: 'OPEN', variants: [variant] }
+  const show = (r = row, ...actions) => render('pages/preorders/[number]', actions.map(a => `preorders.campaign.${a}`), { rows: r, params: { number: r.number } })
+  assert.equal((await show(row, 'view', 'close')).buttons['Tutup kampanye'], undefined)
+  const staff = await show(row, 'view', 'manage', 'close', 'start_procurement', 'cancel')
+  assert.deepEqual(Object.keys(staff.buttons).filter(b => b.endsWith('kampanye')), ['Tutup kampanye', 'Batalkan kampanye'])
+  staff.buttons['Tutup kampanye'].onClick()
+  staff.state.confirm()
   assert.equal(staff.state.action.value.url, '/api/v1/admin/preorder-campaigns/PO-1/actions/CLOSE')
   assert.equal(staff.state.action.value.method, 'POST')
   row.status = 'CLOSED'
-  assert.deepEqual((await show('view', 'manage', 'start_procurement')).buttons, {})
-  row.variants[0].confirmed_qty = 2
-  assert.deepEqual(Object.keys((await show('view', 'manage', 'close', 'start_procurement', 'cancel')).buttons), ['Mulai pengadaan kampanye Album'])
-  row.variants[0].reserved_qty = 1
-  assert.deepEqual((await show('view', 'manage', 'start_procurement')).buttons, {})
+  assert.equal((await show(row, 'view', 'manage', 'start_procurement')).buttons['Mulai pengadaan kampanye'], undefined)
+  variant.confirmed_qty = 2
+  assert.deepEqual(Object.keys((await show(row, 'view', 'manage', 'close', 'start_procurement', 'cancel')).buttons).filter(b => b.endsWith('kampanye')), ['Mulai pengadaan kampanye'])
+  variant.reserved_qty = 1
+  assert.equal((await show(row, 'view', 'manage', 'start_procurement')).buttons['Mulai pengadaan kampanye'], undefined)
   row.status = 'FULFILLING'
-  row.variants[0].reserved_qty = 0
-  assert.deepEqual(Object.keys((await show('view', 'manage', 'complete')).buttons), ['Selesaikan kampanye Album'])
+  variant.reserved_qty = 0
+  assert.deepEqual(Object.keys((await show(row, 'view', 'manage', 'complete')).buttons).filter(b => b.endsWith('kampanye')), ['Selesaikan kampanye'])
 })
 
 test('scoped targeting is separate from rule editing, and an empty selection cannot become a global promotion', async () => {
@@ -195,18 +211,18 @@ test('shipping master actions have no visible text and keep tooltip, target, per
   const reader = await show(true, 'view')
   assert.deepEqual(reader.buttons, {})
   const editor = await show(true, 'manage', 'update')
-  assert.deepEqual(Object.keys(editor.buttons), ['Edit Kurir #9'])
+  assert.deepEqual(Object.keys(editor.buttons), ['Edit Kurir JNE'])
   const archiver = await show(true, 'manage', 'update', 'archive')
-  const label = 'Arsipkan Kurir #9'
+  const label = 'Arsipkan Kurir JNE'
   const button = archiver.buttons[label]
-  assert.match(archiver.html, /data-tooltip="Arsipkan Kurir #9"><button aria-label="Arsipkan Kurir #9"[^>]*><\/button>/)
+  assert.match(archiver.html, /data-tooltip="Arsipkan Kurir JNE"><button aria-label="Arsipkan Kurir JNE"[^>]*><\/button>/)
   assert.equal(button.icon, 'i-lucide-archive')
   assert.equal(button.variant, 'outline')
   assert.ok(Object.hasOwn(button, 'square'))
-  button.onClick()
+  button.onClick({ detail: 0 })
   assert.deepEqual(archiver.state.action.value.body, { active: false })
   const restorer = await show(false, 'manage', 'update')
-  restorer.buttons['Aktifkan Kurir #9'].onClick()
+  restorer.buttons['Aktifkan Kurir JNE'].onClick({ detail: 0 })
   assert.deepEqual(restorer.state.action.value.body, { active: true })
 })
 
@@ -297,9 +313,10 @@ async function render(path, grants, fixture = {}, props = {}) {
   const buttons = {}
   const selectItems = []
   let pager, retry, state, meta
-  Object.assign(globalThis, inventory, procurement, requestOrders, caseActions, {
-    formatRupiah: String, computed, reactive, ref, watch, useTemplateRef, useHead() {}, definePageMeta(value) { meta = value },
-    useRoute: () => ({ query: fixture.route ?? {}, params: fixture.params ?? {} }), useAdminAuth: () => ({ can: grant => grants.includes(grant) }),
+  Object.assign(globalThis, inventory, procurement, requestOrders, caseActions, format, listFilters, routeTab, {
+    computed, reactive, ref, watch, useTemplateRef, useHead() {}, definePageMeta(value) { meta = value },
+    useRoute: () => ({ query: fixture.route ?? {}, params: fixture.params ?? {} }), useRouter: () => ({ replace() {} }),
+    useToast: () => ({ add() {} }), useAdminAuth: () => ({ can: grant => grants.includes(grant) }),
     useFetch(url, options) {
       if (options.immediate !== false) requests.push({ url, query: options.query })
       return {
@@ -308,6 +325,7 @@ async function render(path, grants, fixture = {}, props = {}) {
       }
     }
   })
+  const requestUrl = r => typeof r.url === 'function' ? r.url() : (r.url?.value ?? r.url)
   const component = await load(`${path}.vue`)
   const app = createSSRApp({
     ...component,
@@ -326,6 +344,14 @@ async function render(path, grants, fixture = {}, props = {}) {
   for (const name of ['UCard', 'UFormField', 'UBadge', 'UInput', 'USelectMenu', 'UCheckbox', 'UTextarea', 'ConfirmAdminAction', 'ShippingMasterTable', 'ProcurementCreate', 'CaseEvidence', 'CaseCreate']) {
     app.component(name, (_, { attrs, slots }) => h('div', [attrs.label, slots.header?.(), slots.default?.()]))
   }
+  for (const name of ['UModal', 'USlideover']) {
+    app.component(name, (_, { attrs, slots }) => h('div', [attrs.title, attrs.description, slots.header?.(), slots.default?.(), slots.body?.(), slots.content?.(), slots.footer?.()]))
+  }
+  app.component('UTabs', (_, { slots }) => h('div', Object.values(slots).map(slot => slot())))
+  app.component('UUser', (_, { attrs }) => h('div', [attrs.name, attrs.description]))
+  app.component('UTimeline', (_, { attrs }) => h('ol', (attrs.items ?? []).map(item => h('li', [item.title, item.description, item.date]))))
+  app.component('USkeleton', () => h('div'))
+  app.component('UIcon', () => h('i'))
   app.component('USelect', (_, { attrs, slots }) => {
     const items = Array.isArray(attrs.items) ? attrs.items : []
     selectItems.push(items)
@@ -353,7 +379,7 @@ async function render(path, grants, fixture = {}, props = {}) {
       h('td', slots[`${id ?? accessorKey}-cell`]?.({ row: { original } }) ?? original[accessorKey])))))
   })
   const html = await renderToString(app)
-  return { html, buttons, requests, state, pager, retry, meta, selectItems }
+  return { html, buttons, requests, state, pager, retry, meta, selectItems, requestUrl }
 }
 
 test('report presets use the new WIB day at the UTC month boundary', async (t) => {
@@ -379,7 +405,7 @@ test('finance page and menu require the same dedicated grant; filters and cash/a
   state.interval.value = 'month'
   assert.equal(requests[0].query.value.method, 'preorder')
   assert.equal(requests[0].query.value.interval, 'month')
-  for (const expected of ['15.000', '5.000', '10.000', '8.000', '6.000', 'Preorder', '2026-11-01', 'bukan laba']) assert.ok(html.includes(expected))
+  for (const expected of ['15.000', '5.000', '10.000', '8.000', '6.000', 'Preorder', '1 Nov 2026', 'bukan laba']) assert.ok(html.includes(expected))
 })
 
 test('inventory navigation matches page permissions and only offers implemented destinations', async () => {
@@ -513,7 +539,10 @@ test('procurement actions require individual grants and a valid lifecycle state'
   assert.deepEqual((await show(batch)).buttons, {})
   assert.deepEqual(Object.keys((await show(batch, 'stage')).buttons), ['Catat tahap'])
   assert.deepEqual(Object.keys((await show({ ...batch, stage: 'FAILED', next_stages: [], closure_target: 'CANCELLED' }, 'receipt', 'stage', 'close')).buttons), ['Batalkan batch'])
-  const receive = await show(batch, 'receipt')
+  for (const stage of ['PURCHASED', 'SELLER_SHIPPED', 'AT_ORIGIN_WAREHOUSE', 'INTERNATIONAL_TRANSIT']) {
+    assert.deepEqual((await show({ ...batch, stage }, 'receipt')).buttons, {})
+  }
+  const receive = await show({ ...batch, stage: 'AT_DESTINATION_WAREHOUSE' }, 'receipt')
   receive.buttons['Catat penerimaan atau kekurangan'].onClick()
   receive.state.received.value = 1
   receive.state.failed.value = 1
@@ -523,6 +552,17 @@ test('procurement actions require individual grants and a valid lifecycle state'
   receive.state.submit()
   assert.deepEqual(receive.state.action.value.body, { reason_code: 'SHORT', items: [{ order_item_id: 'I1', received_qty: 1, failed_qty: 1 }] })
   assert.match(receive.state.action.value.url, /BAT-1\/receipts$/)
+  const five = await show({ ...batch, stage: 'AT_DESTINATION_WAREHOUSE', items: [{ ...batch.items[0], qty: 6 }] }, 'receipt')
+  five.buttons['Catat penerimaan atau kekurangan'].onClick()
+  five.state.reason.value = 'SHORT'
+  five.state.received.value = 5
+  five.state.failed.value = 1
+  five.state.submit()
+  assert.match(five.state.receiptError.value, /Hanya 5 unit/)
+  assert.equal(five.state.action.value, undefined)
+  five.state.received.value = 4
+  five.state.submit()
+  assert.deepEqual(five.state.action.value.body.items, [{ order_item_id: 'I1', received_qty: 4, failed_qty: 1 }])
 })
 
 test('request queue menu and detail link require the case read permission', async () => {
@@ -561,12 +601,16 @@ test('separates internal drafts, customer replies and state-dependent review act
 })
 
 test('reservation table shows partial dispatch without offering stock commands', async () => {
-  const row = { id: 17, order_number: 'RTS-42', sku: 'ALB', status: 'COMMITTED', qty: 7, shipped_qty: 3, released_qty: 1, expires_at: '2026-11-24T12:00:00Z' }
+  const row = { id: 17, order_number: 'RTS-42', sku: 'ALB', status: 'COMMITTED', qty: 7, shipped_qty: 3, released_qty: 1,
+    expires_at: '2026-11-24T12:00:00Z', product_name: 'Album', variant_name: 'Hitam', warehouse_name: 'Utama' }
   const list = await render('pages/inventory/reservations', ['inventory.reservation.view'], { rows: [row], total: 21 })
   assert.match(list.html, /RTS-42/)
+  assert.match(list.html, /Album/)
   assert.match(list.html, /Dialokasikan/)
-  assert.deepEqual(list.buttons, {})
+  assert.deepEqual(Object.keys(list.buttons), ['RTS-42', 'Lihat reservasi pesanan RTS-42'])
   assert.equal(list.requests[0].url, '/api/v1/admin/stock-reservations')
+  list.buttons['Lihat reservasi pesanan RTS-42'].onClick({ detail: 0 })
+  assert.deepEqual(list.requests.map(request => request.url.value ?? request.url), ['/api/v1/admin/stock-reservations', '/api/v1/admin/stock-reservations/17'])
   list.pager['onUpdate:page'](2)
   assert.equal(list.requests[0].query.value.page, 2)
 })
@@ -590,7 +634,7 @@ test('stock pagination and list states stay distinct; retries reuse the endpoint
     const list = await show({ total })
     assert.equal(list.pager.total, total)
     assert.ok(Object.hasOwn(list.pager, 'show-controls'))
-    assert.doesNotMatch(list.html, /Koreksi saldo|Lihat mutasi saldo/)
+    assert.doesNotMatch(list.html, /Koreksi stok|Lihat riwayat stok/)
     if (total > 20) {
       list.pager['onUpdate:page'](2)
       assert.equal(list.requests[0].query.value.page, 2)
@@ -616,8 +660,9 @@ test('movement cursor round-trip and WIB date filters use server-side query valu
   buttons.Berikutnya.onClick()
   state.from.value = state.to.value = '2026-11-24'
   state.type.value = 'PURCHASE'
+  state.search.value = 'ALB'
   state.apply()
-  assert.deepEqual(query.value, { level_id: 9, type: 'PURCHASE', cursor: undefined, from: '2026-11-24T00:00:00+07:00', to: '2026-11-24T23:59:59.999999+07:00' })
+  assert.deepEqual(query.value, { level_id: 9, q: 'ALB', type: 'PURCHASE', cursor: undefined, from: '2026-11-24T00:00:00+07:00', to: '2026-11-24T23:59:59.999999+07:00' })
   assert.match(inventory.inventoryTime('2026-11-23 17:15:00.123456+00'), /24 Nov 2026.*00.15 WIB/)
 })
 
@@ -625,7 +670,7 @@ test('operations permission gates protect history requests and transaction butto
   const show = grant => render('pages/inventory/operations', [`inventory.${grant}`])
   const read = await show('adjustment.view')
   assert.match(read.html, /Riwayat koreksi/)
-  assert.doesNotMatch(read.html, /Terima Stok|Koreksi Stok/)
+  assert.deepEqual(read.buttons, {})
   assert.equal(read.requests[0].url, '/api/v1/admin/stock-adjustments')
   for (const [grant, label] of [['receipt.create', 'Terima Stok'], ['adjustment.create', 'Koreksi Stok']]) {
     const write = await show(grant)
@@ -653,32 +698,24 @@ test('unscoped sidebar navigation remounts the ledger and correction form withou
   }
 })
 
-test('receipt and correction confirm signed quantities against their own endpoints', async () => {
-  const receipt = await render('components/InventoryStockForm', ['inventory.receipt.create'], {}, { mode: 'receipt' })
-  assert.deepEqual(receipt.requests, [])
-  assert.match(receipt.html, /ID gudang aktif/)
-  receipt.state.reason.value = ' COUNT '
-  receipt.state.warehouse.value = 9
-  receipt.state.sku.value = ' SKU-1 '
-  receipt.state.quantity.value = -2
-  receipt.state.submit()
-  assert.equal(receipt.state.action.value, undefined)
-  receipt.state.quantity.value = 2
-  receipt.state.submit()
-  assert.equal(receipt.state.action.value.url, '/api/v1/admin/stock-receipts')
-  assert.deepEqual(receipt.state.action.value.body, { reason_code: 'COUNT', note: null, sku: 'SKU-1', warehouse_id: 9, qty: 2, type: 'PURCHASE' })
-  const withPicker = await render('components/InventoryStockForm', ['inventory.receipt.create', 'inventory.warehouse.view'], {}, { mode: 'receipt' })
-  assert.equal(withPicker.requests[0].url, '/api/v1/admin/warehouses')
-  assert.equal(withPicker.requests[0].query.value.active, '1')
-  const form = withPicker.state
-  form.selectedWarehouse.value = { value: 52, label: 'SBY — Surabaya' }
-  form.reason.value = 'COUNT'
-  form.sku.value = 'SKU-1'
-  form.quantity.value = 8
+test('receipt and correction pick records by name and confirm signed quantities against their own endpoints', async () => {
+  const receipt = await render('components/InventoryStockForm', ['inventory.receipt.create', 'inventory.warehouse.view'], {}, { mode: 'receipt' })
+  assert.deepEqual(receipt.requests.map(receipt.requestUrl), ['/api/v1/admin/warehouses', '/api/v1/admin/variants'])
+  const form = receipt.state
+  form.reason.value = ' COUNT '
+  form.selectedWarehouse.value = { value: 9, label: 'JKT — Utama' }
+  form.selectedSku.value = { value: 'SKU-1' }
+  form.quantity.value = -2
   form.submit()
-  assert.equal(form.action.value.body.warehouse_id, 52)
-  assert.match(form.action.value.label, /SBY — Surabaya \(#52\)/)
-  const correction = (await render('components/InventoryStockForm', ['inventory.adjustment.create'], {}, { mode: 'adjustment', initialLevel: 7 })).state
+  assert.equal(form.action.value, undefined)
+  form.quantity.value = 2
+  form.submit()
+  assert.equal(form.action.value.url, '/api/v1/admin/stock-receipts')
+  assert.deepEqual(form.action.value.body, { reason_code: 'COUNT', note: null, sku: 'SKU-1', warehouse_id: 9, qty: 2, type: 'PURCHASE' })
+  assert.match(form.action.value.label, /JKT — Utama/)
+  const correction = (await render('components/InventoryStockForm', ['inventory.adjustment.create'], {
+    rows: { id: 7, sku: 'SKU-1', warehouse_name: 'Utama', product_name: 'Album', variant_name: 'Hitam' }
+  }, { mode: 'adjustment', initialLevel: 7 })).state
   correction.reason.value = 'COUNT'
   correction.quantity.value = 0
   correction.submit()
@@ -700,8 +737,9 @@ test('shipping readers see packages but cannot plan without action grants', asyn
   assert.equal(tracker.meta.permission, 'shipping.shipment.view')
   assert.equal(tracker.requests.find(r => r.url.endsWith('/shipments')).query.value.status, 'FAILED')
   assert.match(tracker.html, /Tracking pengiriman/)
-  assert.doesNotMatch(reader.html, /Tinjau paket/)
-  assert.match((await show(['shipping.shipment.view', 'shipping.shipment.manage', 'shipping.shipment.create'])).html, /Tinjau paket/)
+  assert.equal(reader.buttons['Rencanakan paket'], undefined)
+  const planner = await show(['shipping.shipment.view', 'shipping.shipment.manage', 'shipping.shipment.create'])
+  assert.ok(planner.buttons['Rencanakan paket'])
   const links = adminNavigation.find(e => e.label === 'Pengiriman').children
   assert.deepEqual(links.filter(l => hasPageAccess(l.permission, p => p === 'shipping.rate.view')).map(l => l.to), ['/shipping/shipping-rates'])
 })
@@ -735,7 +773,9 @@ test('status metadata uses Indonesian labels, semantic colors and readable fallb
   assert.notEqual(statusMeta('RECEIVED').label, statusMeta('ACCEPTED').label)
   assert.deepEqual(statusMeta('SOME_NEW_VALUE'), { label: 'Some new value', color: 'neutral' })
   assert.deepEqual(statusMeta(true), { label: 'Aktif', color: 'success' })
-  assert.deepEqual(statusMeta(false), { label: 'Nonaktif', color: 'neutral' })
+  assert.deepEqual(statusMeta(false), { label: 'Tidak aktif', color: 'neutral' })
+  assert.deepEqual(statusMeta('true'), statusMeta(true))
+  assert.deepEqual(statusMeta('false'), statusMeta(false))
   assert.deepEqual(statusMeta(null), { label: '—', color: 'neutral' })
   assert.deepEqual(statusMeta(''), { label: '—', color: 'neutral' })
 })

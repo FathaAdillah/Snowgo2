@@ -1,94 +1,54 @@
 <script setup lang="ts">
 definePageMeta({ middleware: 'customer' })
-const { data, error, refresh } = await useFetch<StoreRead<'/profile'>>('/api/v1/profile', { server: false })
-const { busy, problem, notice, run } = useCustomerAction()
-const profile = reactive({ display_name: '', phone: '', marketing_opt_in: false })
-watch(data, (v) => {
-  if (v) Object.assign(profile, { display_name: v.data.display_name, phone: v.data.phone || '', marketing_opt_in: v.data.marketing_opt_in })
-}, { immediate: true })
-async function save() {
-  await run(async () => {
-    await customerWrite('/profile', 'PATCH', { ...profile, phone: profile.phone || null })
-    await refresh()
-  }, 'Profil tersimpan.')
-}
-async function logout() {
-  await customerWrite('/auth/logout', 'POST')
-  clearNuxtData()
-  await navigateTo('/')
-}
+useHead({ title: 'Ringkasan akun · Snowe GO' })
+const { data: profile, status, refresh } = await useFetch<StoreRead<'/profile'>>('/api/v1/profile', { server: false })
+const shortcuts = [
+  { to: '/pesanan', icon: 'package', title: 'Lacak pesanan', text: 'Ikuti barangmu dari pengadaan sampai ke rumah.' },
+  { to: '/invoice', icon: 'bookmark', title: 'Cek tagihan', text: 'Lihat uang muka, pelunasan, dan batas pembayaran.' },
+  { to: '/request-order', icon: 'sparkles', title: 'Titip cari barang', text: 'Kirim permintaan untuk barang yang belum ada di katalog.' }
+]
 </script>
 
 <template>
-  <section class="stack">
-    <h1>Akun saya</h1>
+  <div class="account-shell">
     <CustomerLinks />
-    <div class="panel stack">
+    <section class="stack">
+      <header class="welcome-card">
+        <div>
+          <span class="eyebrow">Snowe GO / Ruang kolektor</span>
+          <h1>Halo, {{ profile?.data.display_name || 'Kolektor' }}!</h1>
+          <p>Temukan koleksi baru, cek tagihan, dan ikuti perjalanan pesananmu di sini.</p>
+          <NuxtLink
+            to="/shop"
+            class="button"
+          >Jelajahi koleksi <SnowIcon name="arrow-right" /></NuxtLink>
+        </div>
+        <img
+          src="/brand/drop-cat.webp"
+          alt=""
+          width="220"
+          height="220"
+        >
+      </header>
       <p
-        v-if="error"
+        v-if="status === 'error'"
         role="alert"
       >
-        Profil gagal dimuat. <button @click="refresh()">
+        Profil belum termuat. <button @click="refresh()">
           Coba lagi
         </button>
       </p>
-      <form
-        v-else-if="data"
-        @submit.prevent="save"
-      >
-        <p>{{ data.data.email }}</p>
-        <label>Nama<input
-          v-model="profile.display_name"
-          required
-          autocomplete="name"
+      <h2>Mau melakukan apa?</h2>
+      <div class="task-cards">
+        <NuxtLink
+          v-for="s in shortcuts"
+          :key="s.to"
+          :to="s.to"
+          class="task-card"
         >
-        </label>
-        <label>Telepon<input
-          v-model="profile.phone"
-          type="tel"
-          autocomplete="tel"
-        >
-        </label>
-        <label>
-          <span>
-            <input
-              v-model="profile.marketing_opt_in"
-              type="checkbox"
-            > Saya ingin menerima kabar promosi</span>
-        </label>
-        <div>
-          <button :disabled="busy">
-            Simpan profil
-          </button>
-        </div>
-      </form>
-      <p
-        v-else
-        role="status"
-      >
-        Memuat profil…
-      </p>
-      <p
-        v-if="problem"
-        role="alert"
-      >
-        {{ problem }}
-      </p>
-      <p
-        v-if="notice"
-        role="status"
-      >
-        {{ notice }}
-      </p>
-      <div>
-        <button
-          class="subtle"
-          :disabled="busy"
-          @click="run(logout)"
-        >
-          Keluar
-        </button>
+          <SnowIcon :name="s.icon" /><h3>{{ s.title }}</h3><p>{{ s.text }}</p>
+        </NuxtLink>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 </template>

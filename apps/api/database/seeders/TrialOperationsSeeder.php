@@ -32,6 +32,8 @@ final class TrialOperationsSeeder extends Seeder
             DB::transaction(function () {
                 DB::select("select pg_advisory_xact_lock(hashtextextended('trial-operations-v1', 0))");
                 if (DB::table('audit_logs')->where('action', 'TrialOperationsSeeded')->exists()) {
+                    $this->vendorParcels();
+
                     return;
                 }
                 DB::statement('LOCK TABLE orders IN SHARE ROW EXCLUSIVE MODE');
@@ -80,10 +82,36 @@ final class TrialOperationsSeeder extends Seeder
                         'reason_code' => 'STOCK_COUNT', 'note' => 'Trial: contoh stok menipis'], $staff->id, 'trial-count');
                 }
                 app(Journal::class)->audit('TrialOperationsSeeded', Subject::User, $buyer->id, null);
+                $this->vendorParcels();
             });
         } finally {
             config($original);
         }
+    }
+
+    /** Extend only this rehearsal's PO/RO fixtures, including installations seeded before vendor tracking existed. */
+    private function vendorParcels(): void
+    {
+        if (DB::table('audit_logs')->where('action', 'TrialVendorParcelsSeeded')->exists()) {
+            return;
+        }
+        $buyer = DB::table('users')->where('email', 'trial-buyer@snowgo.invalid')->soleValue('id');
+        $actor = DB::table('users')->where('email', 'trial-operator@snowgo.invalid')->soleValue('id');
+        $batches = DB::table('procurement_batches as b')->join('procurement_batch_items as bi', 'bi.batch_id', '=', 'b.id')
+            ->join('order_items as i', 'i.id', '=', 'bi.order_item_id')->join('orders as o', 'o.id', '=', 'i.order_id')
+            ->where('o.user_id', $buyer)->where('b.supplier_ref', 'TRIAL-SUPPLIER')->whereNull('b.supplier_id')
+            ->select('b.id', 'b.number', 'b.created_at')->distinct()->get();
+        if ($batches->isNotEmpty()) {
+            $vendor = DB::table('suppliers')->insertGetId(['code' => 'TRIAL-AURORA-KR', 'name' => 'Aurora Music Korea (Simulasi)', 'country_code' => 'KR']);
+            foreach ($batches as $batch) {
+                DB::table('procurement_batches')->where('id', $batch->id)->update(['supplier_id' => $vendor]);
+                DB::table('procurement_vendor_shipments')->insert([
+                    'batch_id' => $batch->id, 'courier_name' => 'Ekspedisi Uji Korea', 'tracking_number' => 'TRIAL-KR-'.$batch->number,
+                    'status' => 'AT_WAREHOUSE', 'shipped_on' => substr($batch->created_at, 0, 10), 'created_by' => $actor,
+                ]);
+            }
+        }
+        app(Journal::class)->audit('TrialVendorParcelsSeeded', Subject::User, $buyer, null);
     }
 
     private function actor(string $label, string $type): User

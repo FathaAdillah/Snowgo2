@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
 
-definePageMeta({ permission: 'admin.setting.view' })
+definePageMeta({ permission: ['admin.setting.view', 'geography.unit.view', 'geography.tax.view'] })
 type Page = paths['/admin/settings']['get']['responses'][200]['content']['application/json']
 type Row = Page['data'][number]
 type ModeOption = { value: string, label: string, ready: boolean, reasons: string[] }
@@ -14,6 +14,12 @@ const { data, status, refresh } = useFetch<Page>(base, inventoryFetch)
 const { data: providerModes, status: modesStatus, refresh: refreshModes } = useFetch<ProviderModesPage>(modesBase, inventoryFetch)
 const edit = ref<Row>()
 const value = ref(0)
+const tabs = computed(() => [
+  ...(can('admin.setting.view') ? [{ label: 'Informasi & Operasional', value: 'informasi', icon: 'i-lucide-store', slot: 'informasi' as const }] : []),
+  ...(can('geography.unit.view') ? [{ label: 'Satuan', value: 'satuan', icon: 'i-lucide-ruler', slot: 'satuan' as const }] : []),
+  ...(can('geography.tax.view') ? [{ label: 'Konfigurasi Pajak', value: 'pajak', icon: 'i-lucide-receipt-percent', slot: 'pajak' as const }] : [])
+])
+const tab = useRouteTab(() => tabs.value.map(item => item.value))
 const modeAreas = ['payment', 'shipping'] as const
 const modeAction = ref<{ url: string, method: 'PUT', body: Record<string, unknown>, label: string }>()
 const { action, ask, finish } = useCaseAction(base, async () => {
@@ -44,125 +50,153 @@ async function savedMode() {
 </script>
 
 <template>
-  <section class="space-y-5">
-    <h1 class="text-2xl font-bold">
-      Pengaturan Toko
-    </h1>
-    <UCard>
-      <template #header>
-        <h2 class="font-semibold">
-          Integrasi provider
-        </h2>
-      </template>
-      <div class="grid gap-4 lg:grid-cols-2">
-        <div
-          v-for="area in modeAreas"
-          :key="area"
-          class="space-y-3"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <h3 class="font-medium">
-              {{ area === 'payment' ? 'Pembayaran' : 'Pengiriman' }}
-            </h3>
-            <UBadge
-              v-if="activeModeLabel(area)"
-              :label="activeModeLabel(area)"
-              color="primary"
-              variant="subtle"
-              class="rounded-full"
-            />
-          </div>
-          <p
-            v-if="modesStatus === 'pending'"
-            role="status"
-            class="text-sm text-muted"
+  <AdminPage
+    title="Pengaturan Toko"
+    description="Konfigurasi operasional toko: mode provider pembayaran/pengiriman, batas waktu, satuan produk, dan kelas pajak."
+  >
+    <UTabs
+      v-model="tab"
+      :items="tabs"
+      :unmount-on-hide="true"
+      class="w-full"
+    >
+      <template #informasi>
+        <div class="space-y-5">
+          <UCard>
+            <template #header>
+              <h2 class="font-semibold">
+                Integrasi provider
+              </h2>
+            </template>
+            <div class="grid gap-4 lg:grid-cols-2">
+              <div
+                v-for="area in modeAreas"
+                :key="area"
+                class="space-y-3"
+              >
+                <div class="flex items-center justify-between gap-3">
+                  <h3 class="font-medium">
+                    {{ area === 'payment' ? 'Pembayaran' : 'Pengiriman' }}
+                  </h3>
+                  <UBadge
+                    v-if="activeModeLabel(area)"
+                    :label="activeModeLabel(area)"
+                    color="primary"
+                    variant="subtle"
+                    class="rounded-full"
+                  />
+                </div>
+                <p
+                  v-if="modesStatus === 'pending'"
+                  role="status"
+                  class="text-sm text-muted"
+                >
+                  Memuat mode provider…
+                </p>
+                <div
+                  v-else
+                  role="radiogroup"
+                  :aria-label="area === 'payment' ? 'Mode pembayaran' : 'Mode pengiriman'"
+                  class="grid gap-2"
+                >
+                  <UButton
+                    v-for="option in providerModes?.data[area].options ?? []"
+                    :key="option.value"
+                    :label="option.label"
+                    :variant="providerModes?.data[area].value === option.value ? 'soft' : 'outline'"
+                    color="neutral"
+                    block
+                    :disabled="!can('admin.setting.manage') || !option.ready || providerModes?.data[area].value === option.value"
+                    @click="chooseMode(area, option)"
+                  >
+                    <template #leading>
+                      <span
+                        class="size-2 rounded-full"
+                        :class="providerModes?.data[area].value === option.value ? 'bg-primary' : 'bg-muted'"
+                      />
+                    </template>
+                  </UButton>
+                  <p
+                    v-for="option in (providerModes?.data[area].options ?? []).filter(item => !item.ready)"
+                    :key="`${option.value}-reasons`"
+                    class="text-xs text-muted"
+                  >
+                    {{ option.label }}: {{ option.reasons.join(' · ') }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </UCard>
+          <InventoryListTable
+            title="Batas waktu operasional"
+            :columns="columns"
+            :rows="(data?.data ?? []).map(r => ({ ...r, id: r.key, label: labels[r.key] }))"
+            :status="status"
+            @retry="refresh()"
           >
-            Memuat mode provider…
-          </p>
-          <div
-            v-else
-            role="radiogroup"
-            :aria-label="area === 'payment' ? 'Mode pembayaran' : 'Mode pengiriman'"
-            class="grid gap-2"
+            <template #actions="{ item }">
+              <AdminRowAction
+                v-if="can('admin.setting.manage')"
+                :label="`Ubah ${item.label ?? item.key}`"
+                icon="i-lucide-pencil"
+                @click="edit = item; value = item.value"
+              />
+            </template>
+          </InventoryListTable>
+          <form
+            v-if="edit && can('admin.setting.manage')"
+            class="flex items-end gap-2"
+            @submit.prevent="ask('/' + edit.key, { value, revision: edit.revision }, 'Simpan ' + labels[edit.key], 'PUT')"
           >
+            <UFormField :label="labels[edit.key]">
+              <UInput
+                v-model="value"
+                required
+                type="number"
+                :min="edit.minimum"
+                :max="edit.maximum"
+              />
+            </UFormField>
             <UButton
-              v-for="option in providerModes?.data[area].options ?? []"
-              :key="option.value"
-              :label="option.label"
-              :variant="providerModes?.data[area].value === option.value ? 'soft' : 'outline'"
-              color="neutral"
-              block
-              :disabled="!can('admin.setting.manage') || !option.ready || providerModes?.data[area].value === option.value"
-              @click="chooseMode(area, option)"
-            >
-              <template #leading>
-                <span
-                  class="size-2 rounded-full"
-                  :class="providerModes?.data[area].value === option.value ? 'bg-primary' : 'bg-muted'"
-                />
-              </template>
-            </UButton>
-            <p
-              v-for="option in (providerModes?.data[area].options ?? []).filter(item => !item.ready)"
-              :key="`${option.value}-reasons`"
-              class="text-xs text-muted"
-            >
-              {{ option.label }}: {{ option.reasons.join(' · ') }}
-            </p>
-          </div>
+              label="Simpan"
+              type="submit"
+            /><UButton
+              variant="outline"
+              label="Batal"
+              @click="edit = undefined; refresh()"
+            />
+          </form>
+          <ConfirmAdminAction
+            v-if="action"
+            :action="action"
+            @cancel="action = undefined"
+            @saved="finish"
+          />
+          <ConfirmAdminAction
+            v-if="modeAction"
+            :action="modeAction"
+            @cancel="modeAction = undefined"
+            @saved="savedMode"
+          />
         </div>
-      </div>
-    </UCard>
-    <InventoryListTable
-      title="Batas waktu operasional"
-      :columns="columns"
-      :rows="(data?.data ?? []).map(r => ({ ...r, id: r.key, label: labels[r.key] }))"
-      :status="status"
-      @retry="refresh()"
-    >
-      <template #actions="{ item }">
-        <AdminRowAction
-          v-if="can('admin.setting.manage')"
-          :label="`Ubah ${item.label ?? item.key}`"
-          icon="i-lucide-pencil"
-          @click="edit = item; value = item.value"
+      </template>
+      <template #satuan>
+        <ShopReferenceTable
+          resource="units"
+          grant="geography.unit"
+          title="Satuan"
+          description="Satuan jumlah produk (pcs, pak, gram, dan sebagainya) yang dipakai di varian dan stok."
         />
       </template>
-    </InventoryListTable>
-    <form
-      v-if="edit && can('admin.setting.manage')"
-      class="flex items-end gap-2"
-      @submit.prevent="ask('/' + edit.key, { value, revision: edit.revision }, 'Simpan ' + labels[edit.key], 'PUT')"
-    >
-      <UFormField :label="labels[edit.key]">
-        <UInput
-          v-model="value"
-          required
-          type="number"
-          :min="edit.minimum"
-          :max="edit.maximum"
+      <template #pajak>
+        <ShopReferenceTable
+          resource="tax-classes"
+          grant="geography.tax"
+          title="Kelas pajak"
+          rate
+          description="Golongan tarif pajak yang ditempel ke produk. Isi tarif dalam persen; sistem menyimpannya sebagai basis poin (bps) — 1% sama dengan 100 bps."
         />
-      </UFormField>
-      <UButton
-        label="Simpan"
-        type="submit"
-      /><UButton
-        variant="outline"
-        label="Batal"
-        @click="edit = undefined; refresh()"
-      />
-    </form>
-    <ConfirmAdminAction
-      v-if="action"
-      :action="action"
-      @cancel="action = undefined"
-      @saved="finish"
-    />
-    <ConfirmAdminAction
-      v-if="modeAction"
-      :action="modeAction"
-      @cancel="modeAction = undefined"
-      @saved="savedMode"
-    />
-  </section>
+      </template>
+    </UTabs>
+  </AdminPage>
 </template>

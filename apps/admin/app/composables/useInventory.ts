@@ -1,5 +1,6 @@
 import type { paths } from '@snowego/api-types'
 import { stockMovementLabels } from '~/utils/status'
+import { formatDateTime } from '~/utils/format'
 
 type ListPath = '/admin/warehouses' | '/admin/stock-levels' | '/admin/stock-movements' | '/admin/stock-adjustments' | '/admin/stock-reservations'
 export type InventoryList<P extends ListPath> = paths[P]['get']['responses'][200]['content']['application/json']
@@ -10,12 +11,7 @@ export type InventoryAction = { url: string, method: 'PATCH' | 'POST', body: Rec
 export const inventoryApi = '/api/v1/admin'
 export const inventoryFetch = { cache: 'no-store' as const, lazy: true, deep: false, headers: { Accept: 'application/json' } }
 export const movementLabels = stockMovementLabels
-const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
-export function inventoryTime(value: string) {
-  if (value.startsWith('9999')) return 'Tanpa batas'
-  const iso = value.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00').replace(/(\.\d{3})\d+/, '$1')
-  return `${dateFormatter.format(new Date(iso))} WIB`
-}
+export const inventoryTime = formatDateTime
 
 export function useInventoryPaging<T extends Record<string, string | undefined>>(filters: () => T) {
   const params = ref({ ...filters(), page: 1 })

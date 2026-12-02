@@ -5,6 +5,7 @@ namespace App\Modules\Shipping;
 use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
+use App\Support\Http\ApiProblem;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -23,6 +24,9 @@ final class Tracking
             $orderId = DB::table('shipments')->where('number', $number)->value('order_id') ?? abort(404);
             $order = DB::table('orders')->where('id', $orderId)->lockForUpdate()->firstOrFail();
             $shipment = DB::table('shipments')->where('number', $number)->lockForUpdate()->firstOrFail();
+            if ($shipment->provider === 'KOMERCE' && $providerStatus === null) {
+                throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Pelacakan paket ini diperbarui otomatis oleh RajaOngkir/Komerce.');
+            }
             $events = DB::table('tracking_events')->where('shipment_id', $shipment->id);
             if ((clone $events)->where('event_key', $key)->exists()) {
                 return;

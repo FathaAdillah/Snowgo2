@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 
 final class VariantController
 {
-    private const ROW = 'array{id:int,product_id:int,sku:string,name:string,unit_id:int,rts_enabled:bool,rts_price_amount:int|null,weight_g:int,length_mm:int|null,width_mm:int|null,height_mm:int|null,active:bool,attribute_value_ids:list<int>}';
+    private const ROW = 'array{id:int,product_id:int,sku:string,name:string,unit_id:int,rts_enabled:bool,rts_price_amount:int|null,weight_g:int,length_mm:int|null,width_mm:int|null,height_mm:int|null,active:bool,attribute_value_ids:list<int>,product_name:string,thumbnail_url:string|null}';
 
     private const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 

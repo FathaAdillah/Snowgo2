@@ -1,29 +1,75 @@
 <script setup lang="ts">
-import type { TableColumn } from '@nuxt/ui'
-import type { Batch, BatchDetail } from '~/composables/useProcurement'
+import type { BatchDetail } from '~/composables/useProcurement'
+import { batchStages } from '~/composables/useProcurement'
+import { formatDateTime } from '~/utils/format'
+import type { RemoteChoice } from '~/utils/labels'
+import type { InventoryAction } from '~/composables/useInventory'
 
 definePageMeta({ permission: 'procurement.batch.view', key: route => route.path })
+const { can } = useAdminAuth()
 const number = String(useRoute().params.number)
-useHead({ title: `${number} · Batch Pengadaan` })
 const { data, status, refresh } = useFetch<BatchDetail>(`${batchApi}/${encodeURIComponent(number)}`, inventoryFetch)
 const batch = computed(() => data.value?.data)
-const columns: TableColumn<Batch['items'][number]>[] = [
-  { accessorKey: 'order_number', header: 'Pesanan' }, { accessorKey: 'sku', header: 'SKU' }, { accessorKey: 'qty', header: 'Ditugaskan' },
-  { accessorKey: 'received_qty', header: 'Diterima' }, { accessorKey: 'failed_qty', header: 'Gagal final' }
+const editable = computed(() => batch.value ? ['OPEN', 'IN_PROGRESS'].includes(batch.value.status) : false)
+const editing = ref(false)
+const vendor = ref<RemoteChoice>()
+const vendorRef = ref('')
+const vendorNotes = ref('')
+const vendorAction = ref<InventoryAction>()
+watch(editing, (open) => {
+  if (!open || !batch.value) return
+  vendor.value = batch.value.supplier_id ? { value: batch.value.supplier_id, label: batch.value.supplier_name ?? '' } : undefined
+  vendorRef.value = batch.value.supplier_ref ?? ''
+  vendorNotes.value = batch.value.notes ?? ''
+})
+function saveVendor() {
+  const body: Record<string, unknown> = {}
+  const current = batch.value
+  if (!current) return
+  const nextId = vendor.value ? Number(vendor.value.value) : null
+  if (nextId !== current.supplier_id) body.supplier_id = nextId
+  if (vendorRef.value.trim() !== (current.supplier_ref ?? '')) body.supplier_ref = vendorRef.value.trim() || null
+  if (vendorNotes.value.trim() !== (current.notes ?? '')) body.notes = vendorNotes.value.trim() || null
+  if (!Object.keys(body).length) {
+    editing.value = false
+    return
+  }
+  vendorAction.value = { url: `${batchApi}/${number}`, method: 'PATCH', body, label: `Simpan vendor dan catatan batch ${number}?` }
+}
+
+// UStepper menampilkan urutan tahap dari riwayat, ditambah tahap saat ini bila belum tercatat.
+const stepperItems = computed(() => {
+  const events = batch.value?.stage_events ?? []
+  const seen = events.map(e => ({ title: batchStages[e.stage] ?? e.stage, description: formatDateTime(e.occurred_at) }))
+  if (batch.value && !events.some(e => e.stage === batch.value!.stage)) {
+    seen.push({ title: batchStages[batch.value.stage] ?? batch.value.stage, description: 'Tahap saat ini' })
+  }
+  return seen
+})
+const right = { class: { th: 'text-right', td: 'text-right' } }
+const columns = [
+  { accessorKey: 'order_number', header: 'Pesanan' },
+  { accessorKey: 'name', header: 'Produk' },
+  { accessorKey: 'qty', header: 'Ditugaskan', meta: right },
+  { accessorKey: 'received_qty', header: 'Diterima', meta: right },
+  { accessorKey: 'failed_qty', header: 'Gagal final', meta: right }
 ]
+const itemRows = computed(() => (batch.value?.items ?? []).map(i => ({ ...i, id: i.order_item_id })))
 </script>
 
 <template>
-  <section class="min-w-0 space-y-5">
-    <UButton
-      to="/procurement"
-      variant="link"
-      icon="i-lucide-arrow-left"
-      label="Daftar batch"
-    />
-    <h1 class="text-2xl font-bold text-highlighted">
-      Batch {{ number }}
-    </h1>
+  <AdminPage
+    :title="`Batch ${number}`"
+    :back="{ to: '/procurement', label: 'Daftar batch' }"
+    description="Tahap menunjukkan posisi barang dari pembelian ke pemasok sampai diterima di gudang."
+  >
+    <template
+      v-if="batch"
+      #badges
+    >
+      <StatusBadge :value="batch.status" />
+      <StatusBadge :value="batch.stage" />
+    </template>
     <UAlert
       v-if="status === 'error'"
       title="Detail batch tidak dapat dimuat."
@@ -38,70 +84,149 @@ const columns: TableColumn<Batch['items'][number]>[] = [
     </p>
     <template v-else>
       <UCard>
-        <div class="flex flex-wrap items-center gap-3">
-          <StatusBadge :value="batch.status" />
-          <StatusBadge :value="batch.stage" />
-        </div>
-        <dl class="mt-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <dt class="text-muted">
-              Sumber
-            </dt><dd>{{ batch.campaign_number ?? batch.request_number }}</dd>
-          </div>
-          <div>
-            <dt class="text-muted">
-              Estimasi tiba
-            </dt><dd>{{ batch.eta_date ?? 'Belum ditetapkan' }}</dd>
-          </div>
-          <div>
-            <dt class="text-muted">
-              Referensi pemasok
-            </dt><dd>{{ batch.supplier_ref ?? '—' }}</dd>
-          </div>
-          <div>
-            <dt class="text-muted">
-              Catatan
-            </dt><dd>{{ batch.notes ?? '—' }}</dd>
-          </div>
-          <div v-if="batch.closure_reason">
-            <dt class="text-muted">
-              Alasan penutupan
-            </dt><dd>{{ batch.closure_reason }}</dd>
-          </div>
-        </dl>
-      </UCard>
-      <UCard>
-        <template #header>
-          <h2 class="font-semibold">
-            Unit per pesanan
-          </h2>
-        </template><UTable
-          :data="batch.items"
-          :columns="columns"
-          :get-row-id="item => item.order_item_id"
+        <UStepper
+          :items="stepperItems"
+          :model-value="Math.max(0, stepperItems.length - 1)"
+          disabled
         />
       </UCard>
       <ProcurementActions
         :batch="batch"
         @saved="refresh()"
       />
-      <UCard>
-        <template #header>
-          <h2 class="font-semibold">
-            Riwayat tahap
-          </h2>
-        </template>
-        <ol class="space-y-2">
-          <li
-            v-for="e in batch.stage_events"
-            :key="e.stage"
-          >
-            <StatusBadge :value="e.stage" /> · {{ inventoryTime(e.occurred_at) }} <span v-if="e.eta_date">· ETA {{ e.eta_date }}</span><p v-if="e.note">
-              {{ e.note }}
-            </p>
-          </li>
-        </ol>
-      </UCard>
+      <div class="grid gap-6 lg:grid-cols-3">
+        <div class="space-y-6 lg:col-span-2">
+          <UCard>
+            <template #header>
+              <h2 class="font-semibold">
+                Unit per pesanan
+              </h2>
+            </template>
+            <UTable
+              :data="itemRows"
+              :columns="columns"
+            >
+              <template #order_number-cell="{ row }">
+                <ULink
+                  :to="`/orders/${row.original.order_number}`"
+                  class="font-medium"
+                >
+                  {{ row.original.order_number }}
+                </ULink>
+              </template>
+              <template #name-cell="{ row }">
+                {{ row.original.name ?? '—' }}<span
+                  v-if="row.original.variant"
+                  class="text-muted"
+                > · {{ row.original.variant }}</span>
+                <p class="text-xs text-muted">
+                  {{ row.original.sku ?? '—' }}
+                </p>
+              </template>
+              <template #failed_qty-header>
+                <span class="inline-flex items-center justify-end gap-1">
+                  Gagal final
+                  <UTooltip text="Unit yang tidak bisa dipasok lagi; otomatis masuk antrean refund pelanggan.">
+                    <UIcon
+                      name="i-lucide-info"
+                      class="size-4 text-muted"
+                    />
+                  </UTooltip>
+                </span>
+              </template>
+            </UTable>
+          </UCard>
+          <ProcurementVendorShipments
+            :number="number"
+            :stage="batch.stage"
+            :shipments="batch.vendor_shipments ?? []"
+            @saved="refresh()"
+          />
+        </div>
+        <div class="space-y-6">
+          <UCard>
+            <template #header>
+              <h2 class="font-semibold">
+                Detail batch
+              </h2>
+            </template>
+            <DetailList
+              :columns="1"
+              :items="[
+                { label: 'Sumber', value: batch.campaign_number ?? batch.request_number },
+                { label: 'Vendor', value: batch.supplier_name ?? 'Belum dipilih' },
+                { label: 'No. pesanan di vendor', value: batch.supplier_ref },
+                { label: 'Estimasi tiba', value: batch.eta_date ?? 'Belum ditetapkan' },
+                { label: 'Catatan', value: batch.notes },
+                { label: 'Alasan penutupan', value: batch.closure_reason }
+              ]"
+            />
+            <UButton
+              v-if="editable && can('procurement.batch.view') && can('procurement.batch.manage')"
+              class="mt-3"
+              label="Ubah vendor & catatan"
+              variant="outline"
+              @click="editing = true"
+            />
+          </UCard>
+          <UCard>
+            <template #header>
+              <h2 class="font-semibold">
+                Riwayat tahap
+              </h2>
+            </template>
+            <UTimeline :items="(batch.stage_events ?? []).map(e => ({ title: batchStages[e.stage] ?? e.stage, date: formatDateTime(e.occurred_at), description: [e.note, e.eta_date ? `ETA ${e.eta_date}` : null].filter(Boolean).join(' · '), icon: 'i-lucide-circle-dot' }))" />
+          </UCard>
+        </div>
+      </div>
     </template>
-  </section>
+    <AdminFormModal
+      v-if="editing"
+      v-model:open="editing"
+      title="Ubah vendor & catatan batch"
+      description="Hanya bisa diubah selama batch belum ditutup."
+      @submit="saveVendor"
+    >
+      <UFormField
+        label="Vendor"
+        class="sm:col-span-2"
+        hint="Pemasok tempat pesanan dibuat; kosongkan bila belum dipilih."
+      >
+        <RemoteSelect
+          v-model="vendor"
+          resource="suppliers"
+          :choice="(row: { id: number, name: string }) => ({ value: row.id, label: row.name })"
+          :initial="vendor ? [vendor] : []"
+          placeholder="Cari vendor…"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="No. pesanan di vendor"
+        class="sm:col-span-2"
+      >
+        <UInput
+          v-model="vendorRef"
+          maxlength="160"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="Catatan"
+        class="sm:col-span-2"
+      >
+        <UTextarea
+          v-model="vendorNotes"
+          maxlength="1000"
+          class="w-full"
+        />
+      </UFormField>
+    </AdminFormModal>
+    <ConfirmAdminAction
+      v-if="vendorAction"
+      :action="vendorAction"
+      @cancel="vendorAction = undefined"
+      @saved="vendorAction = undefined; editing = false; refresh()"
+    />
+  </AdminPage>
 </template>

@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 final class CatalogAdmin
@@ -32,7 +33,7 @@ final class CatalogAdmin
     public function page(Request $request, Resource $kind, array $filters): JsonResponse
     {
         ApiInput::fields($request, $filters);
-        $q = $this->query($kind);
+        $q = $this->query($kind, true);
         if (isset($filters['active'])) {
             $active = filter_var($filters['active'], FILTER_VALIDATE_BOOL);
             $kind === Resource::Product ? $q->where('r.status', $active ? '=' : '<>', 'PUBLISHED') : $q->where('r.active', $active);
@@ -44,7 +45,11 @@ final class CatalogAdmin
         }
         if (isset($filters['q'])) {
             $term = '%'.addcslashes($filters['q'], '\\%_').'%';
-            $q->whereLike('r.'.$kind->searchField(), $term);
+            $field = 'r.'.$kind->searchField();
+            // Staff look variants up by SKU or the names shown on the list, not by internal IDs.
+            $kind === Resource::Variant
+                ? $q->where(fn (Builder $b) => $b->whereLike($field, $term)->orWhereLike('r.name', $term)->orWhereLike('p.name', $term))
+                : $q->whereLike($field, $term);
         }
         $page = $q->orderByDesc('r.id')->paginate((int) ($filters['per_page'] ?? 20));
 
@@ -53,19 +58,26 @@ final class CatalogAdmin
 
     public function show(Resource $kind, int $id, int $status = 200): JsonResponse
     {
-        $row = $this->query($kind)->where('r.id', $id)->first() ?? abort(404);
+        $row = $this->query($kind, true)->where('r.id', $id)->first() ?? abort(404);
 
         return ApiResponse::success($this->rows($kind, collect([$row]))[0], status: $status)->header('Cache-Control', 'private, no-store');
     }
 
-    private function query(Resource $kind): Builder
+    /** `$display` adds read-only names for lists and detail; mutations lock and audit the bare record. */
+    private function query(Resource $kind, bool $display = false): Builder
     {
         $q = DB::table($kind->value.' as r')->select('r.*');
         if (in_array($kind, [Resource::Product, Resource::Variant, Resource::Category, Resource::Brand], true)) {
             $q->whereNull('r.deleted_at');
         }
         if ($kind === Resource::ProductMedia) {
-            $q->join('stored_files as f', 'f.id', '=', 'r.file_id')->addSelect('f.public_id as file_ref');
+            $q->join('stored_files as f', 'f.id', '=', 'r.file_id')->addSelect('f.public_id as file_ref', 'f.status as file_status');
+        }
+        if ($display && $kind === Resource::Variant) {
+            $q->join('products as p', 'p.id', '=', 'r.product_id')->addSelect('p.name as product_name');
+        }
+        if ($display && $kind === Resource::Product) {
+            $q->leftJoin('brands as b', 'b.id', '=', 'r.brand_id')->addSelect('b.name as brand_name');
         }
 
         return $q;
@@ -89,7 +101,45 @@ final class CatalogAdmin
                 ->orderBy($fk)->get([$parent, $fk])->groupBy($parent)->map(fn ($values) => $values->pluck($fk)->all());
         }
 
-        return $rows->map(function ($row) use ($kind, $links) {
+        // Display fields only (names, counts, published thumbnail); writes still use the IDs above.
+        $summary = [];
+        if ($kind === Resource::Product && $rows->isNotEmpty()) {
+            $ids = $rows->pluck('id')->all();
+            $variants = DB::table('product_variants')->whereIntegerInRaw('product_id', $ids)->whereNull('deleted_at')->where('active', true)
+                ->groupBy('product_id')->selectRaw('product_id, count(*) as total, min(rts_price_amount) as price_from')->get()->keyBy('product_id');
+            // Cheapest offer of a sellable preorder campaign, so preorder-only products still show a price.
+            $preorders = DB::table('preorder_campaign_variants as cv')
+                ->join('preorder_campaigns as c', 'c.id', '=', 'cv.campaign_id')
+                ->join('product_variants as v', 'v.id', '=', 'cv.variant_id')
+                ->whereIntegerInRaw('v.product_id', $ids)->whereNull('v.deleted_at')
+                ->whereIn('c.status', ['SCHEDULED', 'OPEN'])
+                ->groupBy('v.product_id')->selectRaw('v.product_id, min(cv.unit_amount) as preorder_price_from')->get()->keyBy('product_id');
+            $thumbs = DB::table('product_media')->whereIntegerInRaw('product_id', $ids)->where('active', true)->whereNotNull('published_key')
+                ->orderBy('position')->orderBy('id')->get(['product_id', 'published_key'])->unique('product_id')->keyBy('product_id');
+            foreach ($ids as $id) {
+                $summary[$id] = [
+                    'variant_count' => (int) ($variants[$id]->total ?? 0),
+                    'price_from' => isset($variants[$id]->price_from) ? (int) $variants[$id]->price_from : null,
+                    'preorder_price_from' => isset($preorders[$id]) ? (int) $preorders[$id]->preorder_price_from : null,
+                    'thumbnail_url' => isset($thumbs[$id]) ? Storage::disk('catalog')->url($thumbs[$id]->published_key) : null,
+                ];
+            }
+        }
+        if ($kind === Resource::Variant && $rows->isNotEmpty()) {
+            // Prefer media assigned to the variant; fall back to the product's first published image.
+            $variantThumbs = DB::table('product_media')->whereIntegerInRaw('variant_id', $rows->pluck('id')->all())
+                ->where('active', true)->whereNotNull('published_key')->orderBy('position')->orderBy('id')
+                ->get(['variant_id', 'published_key'])->unique('variant_id')->keyBy('variant_id');
+            $productThumbs = DB::table('product_media')->whereIntegerInRaw('product_id', $rows->pluck('product_id')->all())
+                ->where('active', true)->whereNotNull('published_key')->orderBy('position')->orderBy('id')
+                ->get(['product_id', 'published_key'])->unique('product_id')->keyBy('product_id');
+            foreach ($rows as $row) {
+                $key = $variantThumbs[$row->id]->published_key ?? $productThumbs[$row->product_id]->published_key ?? null;
+                $summary[$row->id] = ['thumbnail_url' => $key ? Storage::disk('catalog')->url($key) : null];
+            }
+        }
+
+        return $rows->map(function ($row) use ($kind, $links, $summary) {
             $data = Arr::only((array) $row, match ($kind) {
                 Resource::Product => ['id', 'name', 'slug', 'description', 'status', 'brand_id', 'tax_class_id', 'authenticity', 'seo_title', 'seo_description'],
                 Resource::Variant => ['id', 'name', 'product_id', 'sku', 'unit_id', 'rts_enabled', 'rts_price_amount', 'weight_g', 'length_mm', 'width_mm', 'height_mm', 'active'],
@@ -102,6 +152,14 @@ final class CatalogAdmin
             }
             if ($kind === Resource::ProductMedia) {
                 $data['file_id'] = $row->file_ref;
+                $data['file_status'] = $row->file_status;
+                $data['url'] = $row->published_key ? Storage::disk('catalog')->url($row->published_key) : null;
+            }
+            if ($kind === Resource::Variant) {
+                $data += ['product_name' => $row->product_name] + ($summary[$row->id] ?? ['thumbnail_url' => null]);
+            }
+            if ($kind === Resource::Product) {
+                $data += ['brand_name' => $row->brand_name] + $summary[$row->id];
             }
 
             return $data;

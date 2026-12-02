@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 
 final class ProductController
 {
-    private const ROW = 'array{id:int,name:string,slug:string,description:string,status:string,brand_id:int|null,tax_class_id:int|null,authenticity:string,seo_title:string|null,seo_description:string|null,category_ids:list<int>,collection_ids:list<int>,tag_ids:list<int>}';
+    private const ROW = 'array{id:int,name:string,slug:string,description:string,status:string,brand_id:int|null,tax_class_id:int|null,authenticity:string,seo_title:string|null,seo_description:string|null,category_ids:list<int>,collection_ids:list<int>,tag_ids:list<int>,brand_name:string|null,variant_count:int,price_from:int|null,preorder_price_from:int|null,thumbnail_url:string|null}';
 
     private const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 

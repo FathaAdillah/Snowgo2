@@ -18,19 +18,20 @@ use Illuminate\Support\Facades\DB;
 
 final class ReturnController
 {
-    private const ROW = 'array{number:string,order_number:string,shipment_number:string,status:string,reason_code:string,instructions:string|null,customer_tracking_number:string|null,resolution:string|null,outcome_note:string|null,refund_number:string|null,refund_status:string|null,replacement_number:string|null,items:list<array{shipment_item_id:string,qty:int,accepted_qty:int,disposition:string|null}>,evidence:list<array{id:string,status:string}>,resolved_at:string|null}';
+    private const ROW = 'array{number:string,order_number:string,customer_name:string|null,shipment_number:string,status:string,reason_code:string,reason_label:string|null,instructions:string|null,customer_tracking_number:string|null,resolution:string|null,outcome_note:string|null,refund_number:string|null,refund_status:string|null,replacement_number:string|null,items:list<array{shipment_item_id:string,qty:int,accepted_qty:int,disposition:string|null,name:string|null,variant:string|null,sku:string|null}>,evidence:list<array{id:string,status:string}>,resolved_at:string|null}';
 
     private const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 
     private function rows(Request $request): Builder
     {
         return DB::table('returns as c')->join('orders as o', 'o.id', '=', 'c.order_id')->join('shipments as s', 's.id', '=', 'c.shipment_id')->join('reason_codes as rc', 'rc.id', '=', 'c.reason_id')
+            ->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')
             ->when(! $request->routeIs('returns.staff.*'), fn ($q) => $q->where('o.user_id', $request->user()->id))
-            ->select('c.number', 'o.number as order_number', 's.number as shipment_number', 'c.status', 'rc.code as reason_code', 'c.instructions', 'c.customer_tracking_number', 'c.resolution', 'c.outcome_note', 'c.resolved_at')
+            ->select('c.number', 'o.number as order_number', 'cp.display_name as customer_name', 's.number as shipment_number', 'c.status', 'rc.code as reason_code', 'rc.label as reason_label', 'c.instructions', 'c.customer_tracking_number', 'c.resolution', 'c.outcome_note', 'c.resolved_at')
             ->selectRaw("(SELECT number FROM refunds WHERE return_id=c.id) AS refund_number, (SELECT status FROM refunds WHERE return_id=c.id) AS refund_status,
                 (SELECT number FROM shipments WHERE replacement_return_id=c.id ORDER BY id DESC LIMIT 1) AS replacement_number,
-                (SELECT json_agg(json_build_object('shipment_item_id',si.public_id,'qty',ri.qty,'accepted_qty',ri.accepted_qty,'disposition',ri.disposition) ORDER BY ri.id)
-                FROM return_items ri JOIN shipment_items si ON si.id=ri.shipment_item_id WHERE ri.return_id=c.id) AS items,
+                (SELECT json_agg(json_build_object('shipment_item_id',si.public_id,'qty',ri.qty,'accepted_qty',ri.accepted_qty,'disposition',ri.disposition,'name',i.product_snapshot,'variant',i.variant_snapshot,'sku',i.sku_snapshot) ORDER BY ri.id)
+                FROM return_items ri JOIN shipment_items si ON si.id=ri.shipment_item_id JOIN order_items i ON i.id=si.order_item_id WHERE ri.return_id=c.id) AS items,
                 (SELECT json_agg(json_build_object('id',f.public_id,'status',f.status) ORDER BY f.id) FROM stored_files f
                 WHERE f.owner_type='return' AND f.owner_id=c.id AND f.collection='return_evidence' AND f.status!='DELETED') AS evidence");
     }

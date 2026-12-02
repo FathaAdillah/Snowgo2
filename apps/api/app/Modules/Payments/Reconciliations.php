@@ -16,7 +16,13 @@ final class Reconciliations
     public static function rows(int $actor): Builder
     {
         return DB::table('payment_reconciliations as r')->join('payments as p', 'p.id', '=', 'r.payment_id')->join('reason_codes as c', 'c.id', '=', 'r.reason_id')
-            ->select('r.id', 'p.number as payment_number', 'r.amount', 'r.status', 'r.bank_tx_ref', 'r.provider', 'r.provider_ref', 'c.code as reason_code', 'r.refund_transfer_ref', 'r.review_note', 'r.decision_note')
+            ->join('orders as o', 'o.id', '=', 'r.order_id')->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')
+            ->leftJoin('stored_files as proof', 'proof.id', '=', 'r.proof_file_id')
+            ->select('r.id', 'p.number as payment_number', 'o.number as order_number', 'cp.display_name as customer_name', 'r.amount', 'r.status', 'r.bank_tx_ref', 'r.provider', 'r.provider_ref', 'c.code as reason_code', 'c.label as reason_label', 'r.refund_transfer_ref', 'proof.public_id as proof_file_id', 'r.review_note', 'r.decision_note', 'r.created_at')
+            ->selectRaw('p.amount as expected_amount, r.amount - p.amount as difference_amount')
+            ->selectRaw('(SELECT json_agg(i.number ORDER BY i.number) FROM payment_allocations a JOIN invoices i ON i.id=a.invoice_id WHERE a.payment_id=p.id) AS invoice_numbers')
+            ->selectRaw("(SELECT json_agg(json_build_object('from_status',h.from_status,'to_status',h.to_status,'occurred_at',h.occurred_at,'actor_name',COALESCE(u.staff_display_name,u.email)) ORDER BY h.id)
+                FROM status_histories h LEFT JOIN users u ON u.id=h.actor_id WHERE h.subject_type='payment_reconciliation' AND h.subject_id=r.id) AS history")
             ->selectRaw('r.handled_by = ? as opened_by_me,coalesce(r.reviewed_by = ?,false) as reviewed_by_me', [$actor, $actor]);
     }
 
