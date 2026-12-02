@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 
 final class ProductMediaController
 {
-    private const ROW = 'array{id:int,product_id:int,variant_id:int|null,file_id:string,alt:string,position:int,active:bool}';
+    private const ROW = 'array{id:int,product_id:int,variant_id:int|null,file_id:string,alt:string,position:int,active:bool,file_status:string,url:string|null}';
 
     private const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 

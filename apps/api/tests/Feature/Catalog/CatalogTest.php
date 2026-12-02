@@ -225,6 +225,15 @@ it('keeps staged images private, binds READY media to its actual owner, and reco
     $public->assertExists("published/catalog/$product/$productMedia");
     $this->getJson('/api/v1/products/kopi-pin')->assertOk()->assertJsonPath('data.cover_url', $public->url($key))
         ->assertJsonPath('data.media.0.sku', 'PIN-1')->assertJsonPath('data.media.0.alt', 'Pin merah')->assertJsonMissingPath('data.media.0.file_id');
+    // Staff lists carry display names and the published thumbnail, so screens need not show raw IDs.
+    $api('GET', "products/$product")->assertOk()->assertJsonPath('data.thumbnail_url', $public->url($key))
+        ->assertJsonPath('data.variant_count', 1)->assertJsonPath('data.brand_name', null);
+    $api('GET', "variants/$variant")->assertOk()->assertJsonPath('data.product_name', $this->item['name'])
+        ->assertJsonPath('data.thumbnail_url', $public->url($key));
+    $api('GET', "variants?product_id=$product")->assertOk()->assertJsonPath('data.0.thumbnail_url', $public->url($key));
+    $api('GET', 'variants?q=kopi')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.sku', 'PIN-1');
+    $api('GET', 'variants?q=tidak-ada')->assertOk()->assertJsonPath('meta.total', 0);
+    $api('GET', "product-media/$id")->assertOk()->assertJsonPath('data.url', $public->url($key))->assertJsonPath('data.file_status', 'READY');
     $api('PATCH', "products/$product", ['status' => 'ARCHIVED'])->assertOk();
     $this->getJson('/api/v1/products/kopi-pin')->assertNotFound();
     $runConsumers();
@@ -241,4 +250,22 @@ it('serves only published products in storefront search and sitemap', function (
     $this->getJson('/api/v1/search?q=pin&category=pins&method=RTS')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'kopi-pin');
     $this->getJson('/api/v1/search?q=draft')->assertOk()->assertJsonCount(0, 'data');
     $this->getJson('/api/v1/sitemap/products')->assertOk()->assertJsonPath('data', ['kopi-pin']);
+});
+
+it('shows the live preorder campaign price on the staff product list', function () {
+    $this->actor->assignRole('product_manager');
+    $api = $this->api;
+    $product = ($this->create)('products', $this->item);
+    $variant = ($this->create)('variants', ['product_id' => $product] + $this->variant);
+    DB::table('product_variants')->where('id', $variant)->update(['rts_enabled' => false, 'rts_price_amount' => null]);
+    $campaign = DB::table('preorder_campaigns')->insertGetId(['number' => 'PO-1', 'slug' => 'po-1', 'name' => 'PO', 'status' => 'OPEN',
+        'starts_at' => now()->subDay(), 'ends_at' => now()->addDay(), 'ready_eta_from' => today(), 'ready_eta_to' => today(),
+        'ship_eta_from' => today(), 'ship_eta_to' => today(), 'origin' => 'KR', 'transport_mode' => 'AIR',
+        'payment_scheme' => 'FULL_OR_DEPOSIT', 'terms' => 'T']);
+    DB::table('preorder_campaign_variants')->insert(['campaign_id' => $campaign, 'variant_id' => $variant, 'quota' => 5, 'max_qty' => 5,
+        'unit_amount' => 21000, 'min_qty' => 1]);
+    $row = $api('GET', 'products')->assertOk()->json('data.0');
+    expect($row['price_from'])->toBeNull()->and($row['preorder_price_from'])->toBe(21000);
+    DB::table('preorder_campaigns')->where('id', $campaign)->update(['status' => 'CANCELLED']);
+    $api('GET', 'products')->assertOk()->assertJsonPath('data.0.preorder_price_from', null);
 });
