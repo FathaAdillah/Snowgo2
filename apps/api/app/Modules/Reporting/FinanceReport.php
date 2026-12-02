@@ -15,7 +15,7 @@ final class FinanceReport
         $base = DB::table('payment_allocations as a')->join('payments as p', 'p.id', '=', 'a.payment_id')
             ->join('invoices as i', 'i.id', '=', 'a.invoice_id')->join('orders as o', 'o.id', '=', 'i.order_id')
             ->whereNotNull('a.applied_at')->when($method, fn ($q) => $q->where('o.selling_method', $method))
-            ->select('a.id as allocation_id', 'o.selling_method', 'o.number as order_number', 'i.number as invoice_number', 'p.number as payment_number');
+            ->select('a.id as allocation_id', 'o.user_id as customer_id', 'o.selling_method', 'o.number as order_number', 'i.number as invoice_number', 'p.number as payment_number');
         $paid = (clone $base)->where('a.applied_at', '>=', $from)->where('a.applied_at', '<', $until)
             ->selectRaw("'CAPTURE' as kind, null::varchar as refund_number, a.applied_at as posted_at, a.amount, 0::bigint as transfer_id");
         $refund = $base->join('refund_transactions as rt', 'rt.payment_allocation_id', '=', 'a.id')

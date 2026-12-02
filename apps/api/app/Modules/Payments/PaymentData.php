@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payments;
 
+use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Idempotency\IdempotentMutation;
 use App\Modules\Identity\Staff\StaffAccess;
 use App\Support\Http\ApiInput;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 final class PaymentData
 {
-    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,latest_reconciliation_status?:string|null,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string,provider_expires_at?:string|null';
+    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,order_numbers:list<string>,customer_name:string|null,created_at:string,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,latest_reconciliation_status?:string|null,history?:list<array{from_status:string|null,to_status:string,occurred_at:string,actor_name:string|null,reason_code:string|null}>,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string,provider_expires_at?:string|null';
 
     public const ONE = 'array{success:bool,message:string,data:array{'.self::FIELDS.'},meta:array{request_id:string}}';
 
@@ -25,8 +26,11 @@ final class PaymentData
 
     public static function rows(?int $owner): Builder
     {
-        return DB::table('payments as p')->leftJoin('reason_codes as r', 'r.id', '=', 'p.rejection_reason_id')->select('p.*', 'r.code as reason_code')
+        return DB::table('payments as p')->leftJoin('reason_codes as r', 'r.id', '=', 'p.rejection_reason_id')
+            ->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'p.user_id')
+            ->select('p.*', 'r.code as reason_code', 'cp.display_name as customer_name')
             ->selectRaw('(SELECT json_agg(i.number ORDER BY i.number) FROM payment_allocations a JOIN invoices i ON i.id=a.invoice_id WHERE a.payment_id=p.id) AS invoice_numbers')
+            ->selectRaw('(SELECT json_agg(o.number ORDER BY o.number) FROM payment_allocations a JOIN invoices i ON i.id=a.invoice_id JOIN orders o ON o.id=i.order_id WHERE a.payment_id=p.id) AS order_numbers')
             ->selectRaw('(SELECT json_agg(f.public_id ORDER BY pf.id) FROM payment_proofs pf JOIN stored_files f ON f.id=pf.file_id WHERE pf.payment_id=p.id) AS proof_ids')
             ->when($owner !== null, fn ($q) => $q->where('p.user_id', $owner));
     }
@@ -37,8 +41,9 @@ final class PaymentData
         $data = ['number' => $p->number, 'status' => $p->status, 'amount' => $p->amount, 'currency' => $p->currency,
             'provider' => $p->provider, 'channel' => $p->channel === null ? null : mb_strtoupper($p->channel), 'external_ref' => $p->external_ref, 'reason_code' => $p->reason_code,
             'claimed_by_me' => $p->claim_by === $actor, 'invoice_numbers' => json_decode($p->invoice_numbers, true, flags: JSON_THROW_ON_ERROR),
+            'order_numbers' => json_decode($p->order_numbers ?? '[]', true, flags: JSON_THROW_ON_ERROR), 'customer_name' => $p->customer_name,
             'proof_ids' => $proof ? json_decode($p->proof_ids ?? '[]', true, flags: JSON_THROW_ON_ERROR) : []];
-        foreach (['expires_at', 'submitted_at', 'verified_at', 'claim_until'] as $field) {
+        foreach (['created_at', 'expires_at', 'submitted_at', 'verified_at', 'claim_until'] as $field) {
             $data[$field] = $p->$field ? Carbon::parse($p->$field)->toISOString() : null;
         }
 
@@ -54,6 +59,17 @@ final class PaymentData
         $data = self::present($p, $actor->id, ! $staff, ! $staff || $actor->can('payments.proof.view'));
         if ($staff && $p->provider === 'KOMERCE' && $actor->can('payments.reconciliation.view')) {
             $data['latest_reconciliation_status'] = DB::table('payment_reconciliations')->where('payment_id', $p->id)->orderByDesc('id')->value('status');
+        }
+        if ($staff) {
+            $data['history'] = DB::table('status_histories as h')
+                ->leftJoin('users as u', 'u.id', '=', 'h.actor_id')
+                ->leftJoin('reason_codes as rc', 'rc.id', '=', 'h.reason_id')
+                ->where(['h.subject_type' => Subject::Payment->value, 'h.subject_id' => $p->id])
+                ->orderBy('h.id')
+                ->get(['h.from_status', 'h.to_status', 'h.occurred_at', DB::raw('COALESCE(u.staff_display_name, u.email) as actor_name'), 'rc.code as reason_code'])
+                ->map(fn ($row) => ['from_status' => $row->from_status, 'to_status' => $row->to_status,
+                    'occurred_at' => Carbon::parse($row->occurred_at)->toISOString(), 'actor_name' => $row->actor_name,
+                    'reason_code' => $row->reason_code])->all();
         }
 
         return ApiResponse::success($data)->header('Cache-Control', 'private, no-store');

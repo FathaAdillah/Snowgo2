@@ -25,12 +25,18 @@ final class PaymentController
     #[Response(200, 'Payments', type: PaymentData::PAGE)]
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->validate([...ApiInput::PAGE, 'order' => 'sometimes|required|string|max:40', 'status' => 'sometimes|required|string|in:UNPAID,WAITING_CONFIRMATION,UNDER_REVIEW,EXPIRED,CANCELLED,REJECTED,PAID,PARTIALLY_REFUNDED,REFUNDED',
+        $filters = $request->validate([...ApiInput::PAGE, 'order' => 'sometimes|required|string|max:40', 'q' => 'sometimes|required|string|max:120', 'customer_id' => 'sometimes|required|integer|min:1', 'status' => 'sometimes|required|string|in:UNPAID,WAITING_CONFIRMATION,UNDER_REVIEW,EXPIRED,CANCELLED,REJECTED,PAID,PARTIALLY_REFUNDED,REFUNDED',
             'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d']);
         ApiInput::fields($request, $filters);
         $actor = $request->user();
         $staff = $request->routeIs('payments.staff.*');
         $query = PaymentData::rows($staff ? null : $actor->id)->when($filters['order'] ?? null, fn ($q, $s) => $q->whereIn('p.id', DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')->join('orders as o', 'o.id', '=', 'i.order_id')->where('o.number', $s)->select('a.payment_id')))
+            ->when($filters['q'] ?? null, function ($q, $s) {
+                $term = '%'.addcslashes($s, '\\%_').'%';
+                $q->where(fn ($q) => $q->whereLike('p.number', $term)->orWhereLike('cp.display_name', $term)
+                    ->orWhereExists(fn ($exists) => $exists->select(DB::raw(1))->from('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')->join('orders as o', 'o.id', '=', 'i.order_id')->whereColumn('a.payment_id', 'p.id')->whereLike('o.number', $term)));
+            })
+            ->when($filters['customer_id'] ?? null, fn ($q, $id) => $q->where('p.user_id', $id))
             ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('p.status', $s))->orderByDesc('p.id');
         if ($from = $request->date('from', tz: 'Asia/Jakarta')) {
             $query->where('p.created_at', '>=', $from->startOfDay()->toISOString());

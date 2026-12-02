@@ -1095,6 +1095,36 @@ it('returns an unlimited proof hold to a fresh reservation window after rejectio
         ->and(DB::table('stock_expiry_work')->value('due_at'))->toStartWith('9999');
 });
 
+it('filters staff payments by customer and search terms', function () {
+    $number = ($this->open)();
+    $staff = ($this->finance)();
+    $url = '/api/v1/admin/payments';
+
+    $this->getJson($url.'?customer_id='.$this->buyer->id)->assertOk()
+        ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.number', $number)->assertJsonPath('data.0.customer_name', 'Buyer');
+    $this->getJson($url.'?customer_id='.$staff->id)->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson($url.'?q='.urlencode($number))->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson($url.'?q=Buyer')->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson($url.'?q=tidak-ada')->assertOk()->assertJsonPath('meta.total', 0);
+});
+
+it('reports paid net purchases and active orders on the customer support summary', function () {
+    $number = ($this->open)();
+    ($this->write)("payments/$number/proofs", ['file_id' => ($this->file)($number)])->assertOk();
+    $staff = ($this->finance)();
+    ($this->write)("admin/payments/$number/review-claims", ['action' => 'CLAIM'])->assertOk();
+    ($this->write)("admin/payments/$number/decisions", [
+        'decision' => 'APPROVE',
+        'bank_tx_ref' => 'TRX-1',
+        'received_amount' => $this->invoice->total_amount,
+    ])->assertOk()->assertJsonPath('data.status', 'PAID');
+
+    $staff->givePermissionTo('customers.customer.view');
+    $this->getJson('/api/v1/admin/customers/'.$this->buyer->id)->assertOk()
+        ->assertJsonPath('data.paid_total_amount', $this->invoice->total_amount)
+        ->assertJsonPath('data.active_order_count', 1);
+});
+
 it('hides latest Komerce reconciliation status from staff without reconciliation access', function () {
     config(['services.komerce.payment_key' => 'fake-payment-key']);
     Cache::forget('komerce.payment.methods');

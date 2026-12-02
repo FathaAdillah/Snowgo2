@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { statusMeta } from '~/utils/status'
+import type { paths } from '@snowego/api-types'
+import type { RemoteChoice } from '~/utils/labels'
 
 const props = defineProps<{ mode: 'refund' | 'return' }>()
 const emit = defineEmits<{ saved: [], close: [] }>()
@@ -11,6 +13,34 @@ const reason = ref('')
 const note = ref('')
 const cancelOrder = ref(false)
 const lines = ref([{ id: '', qty: 1, amount: 0 }])
+type Order = paths['/admin/orders']['get']['responses'][200]['content']['application/json']['data'][number]
+type Parcel = paths['/admin/shipments/{number}']['get']['responses'][200]['content']['application/json']['data']
+const { can } = useAdminAuth()
+const picked = ref<Order>()
+const parcel = ref<Parcel>()
+const parcelError = ref(false)
+const orderChoice = (row: Order) => ({ value: row.number, label: row.number, description: row.customer_name ?? undefined, row })
+function pickOrder(choice?: RemoteChoice | RemoteChoice[]) {
+  picked.value = (choice as ReturnType<typeof orderChoice> | undefined)?.row
+  order.value = picked.value?.number ?? ''
+  shipment.value = ''
+  lines.value = [{ id: '', qty: 1, amount: 0 }]
+}
+watch(shipment, async (number, _, cleanup) => {
+  parcel.value = undefined
+  parcelError.value = false
+  lines.value = [{ id: '', qty: 1, amount: 0 }]
+  if (!number || !can('shipping.shipment.view')) return
+  let current = true
+  cleanup(() => {
+    current = false
+  })
+  try {
+    const result = await $fetch<{ data: Parcel }>(`${inventoryApi}/shipments/${encodeURIComponent(number)}`, inventoryFetch)
+    if (current) parcel.value = result.data
+  } catch { if (current) parcelError.value = true }
+})
+const choices = computed(() => (props.mode === 'return' ? parcel.value?.items : picked.value?.items)?.flatMap(i => i.id ? [{ label: i.name ?? 'Barang pesanan', value: i.id }] : []) ?? [])
 const needsItems = computed(() => props.mode === 'return' || kind.value === 'ITEM')
 const { action, ask, finish } = useCaseAction(`/api/v1/admin/${props.mode}s`, async () => {
   emit('saved')
@@ -27,13 +57,25 @@ function create() {
 </script>
 
 <template>
-  <UCard>
+  <div>
     <form
-      class="flex flex-wrap items-end gap-3"
+      class="grid gap-4 sm:grid-cols-2 [&_input]:w-full"
       @submit.prevent="create"
     >
-      <UFormField label="Nomor pesanan">
+      <UFormField
+        label="Pesanan pelanggan"
+        class="sm:col-span-2"
+      >
+        <RemoteSelect
+          v-if="can('orders.order.view')"
+          resource="orders"
+          :choice="orderChoice"
+          :model-value="picked ? orderChoice(picked) : undefined"
+          placeholder="Cari nomor pesanan atau nama pelanggan"
+          @update:model-value="pickOrder"
+        />
         <UInput
+          v-else
           v-model="order"
           required
         />
@@ -42,7 +84,15 @@ function create() {
         v-if="mode === 'return'"
         label="Nomor paket terkirim"
       >
+        <USelect
+          v-if="picked && can('shipping.shipment.view')"
+          v-model="shipment"
+          :items="picked.shipment_numbers"
+          placeholder="Pilih paket"
+          class="w-full"
+        />
         <UInput
+          v-else
           v-model="shipment"
           required
         />
@@ -70,16 +120,19 @@ function create() {
           label="Batalkan pesanan setelah transfer"
         />
       </template>
-      <UFormField label="Kode alasan">
-        <UInput
+      <UFormField label="Alasan pengajuan">
+        <ReasonSelect
           v-model="reason"
-          maxlength="48"
-          required
+          :domain="mode === 'return' ? 'returns' : 'refunds'"
         />
       </UFormField>
-      <UFormField label="Catatan">
-        <UInput
+      <UFormField
+        label="Catatan (opsional)"
+        class="sm:col-span-2"
+      >
+        <UTextarea
           v-model="note"
+          class="w-full"
           maxlength="1000"
         />
       </UFormField>
@@ -87,10 +140,21 @@ function create() {
         <div
           v-for="(line, index) in lines"
           :key="index"
-          class="flex flex-wrap items-end gap-2"
+          class="grid gap-3 rounded-lg border border-default p-3 sm:col-span-2 sm:grid-cols-2"
         >
-          <UFormField :label="mode === 'refund' ? 'ID item pesanan' : 'ID item paket'">
+          <UFormField
+            label="Barang"
+            class="sm:col-span-2"
+          >
+            <USelect
+              v-if="mode === 'return' ? can('shipping.shipment.view') : can('orders.order.view')"
+              v-model="line.id"
+              :items="choices"
+              :placeholder="parcelError ? 'Gagal memuat barang paket' : 'Pilih barang'"
+              class="w-full"
+            />
             <UInput
+              v-else
               v-model="line.id"
               required
             />
@@ -129,7 +193,8 @@ function create() {
       </template>
       <UButton
         type="submit"
-        label="Ajukan"
+        label="Tinjau pengajuan"
+        :disabled="!order || !reason || (mode === 'return' && !shipment) || (needsItems && lines.some(l => !l.id))"
       />
       <UButton
         variant="outline"
@@ -143,5 +208,5 @@ function create() {
       @saved="finish"
       @cancel="action = undefined"
     />
-  </UCard>
+  </div>
 </template>

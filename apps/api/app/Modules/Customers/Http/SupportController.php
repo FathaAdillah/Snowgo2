@@ -8,6 +8,7 @@ use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
 use App\Modules\Orders\OrderDirectory;
+use App\Modules\Reporting\FinanceReport;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiResponse;
 use Dedoc\Scramble\Attributes\Response;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 
 final class SupportController
 {
-    private const ROW = 'array{id:int,email:string,display_name:string,active:bool,created_at:string,address_count:int,order_count:int}';
+    private const ROW = 'array{id:int,email:string,display_name:string,active:bool,created_at:string,address_count:int,order_count:int,active_order_count:int,paid_total_amount:int,phone?:string|null}';
 
     private function customers(): Builder
     {
@@ -28,20 +29,23 @@ final class SupportController
             ->join('customer_profiles as p', 'p.user_id', '=', 'u.id');
     }
 
-    private function summary(): Builder
+    private function summary(bool $pii = false): Builder
     {
         return $this->customers()->select('u.id', 'u.email', 'p.display_name', 'u.created_at')
+            ->when($pii, fn ($q) => $q->addSelect('p.phone'))
             ->selectRaw('u.disabled_at IS NULL AS active')
             ->selectSub(OrderDirectory::scope(null)->selectRaw('count(*)')->whereColumn('o.user_id', 'u.id'), 'order_count')
+            ->selectSub(OrderDirectory::scope(null)->selectRaw('count(*)')->whereColumn('o.user_id', 'u.id')->whereIn('o.status', ['PENDING_PAYMENT', 'CONFIRMED']), 'active_order_count')
+            ->selectSub(DB::query()->fromSub(FinanceReport::ledger('1970-01-01', '2999-01-01', null), 'ledger')->selectRaw('coalesce(sum(amount),0)')->whereColumn('ledger.customer_id', 'u.id'), 'paid_total_amount')
             ->selectSub(DB::table('addresses as a')->selectRaw('count(*)')->whereColumn('a.user_id', 'u.id')->whereNull('a.deleted_at'), 'address_count');
     }
 
     #[Response(200, 'Customer directory', type: 'array{success:bool,message:string,data:list<'.self::ROW.'>,meta:'.CustomerResponse::META.'}')]
     public function index(Request $request): JsonResponse
     {
-        $filters = $request->validate([...ApiInput::PAGE, 'q' => 'sometimes|required|string|max:120']);
+        $filters = $request->validate([...ApiInput::PAGE, 'q' => 'sometimes|required|string|max:120', 'active' => 'sometimes|required|string|in:0,1,true,false']);
         ApiInput::fields($request, $filters);
-        $query = $this->summary()->orderByDesc('u.id');
+        $query = $this->summary()->when(isset($filters['active']), fn ($q) => $request->boolean('active') ? $q->whereNull('u.disabled_at') : $q->whereNotNull('u.disabled_at'))->orderByDesc('u.id');
         if (isset($filters['q'])) {
             $term = '%'.addcslashes($filters['q'], '\\%_').'%';
             $query->where(fn ($q) => $q->whereLike('u.email', $term)->orWhereLike('p.display_name', $term));
@@ -56,7 +60,10 @@ final class SupportController
     {
         ApiInput::fields($request, []);
 
-        return CustomerResponse::ok($this->summary()->where('u.id', $id)->first() ?? abort(404));
+        $customer = $this->summary($request->user()->can('customers.customer.pii_view'))->where('u.id', $id)->first() ?? abort(404);
+        $customer->paid_total_amount = (int) $customer->paid_total_amount;
+
+        return CustomerResponse::ok($customer);
     }
 
     private function accessed(string $event, int $id, int $staff): void

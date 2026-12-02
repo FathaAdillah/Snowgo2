@@ -45,9 +45,11 @@ final class CaseResponses
     public static function page(Request $request, Builder $rows, Closure $present): JsonResponse
     {
         $d = $request->validate([...ApiInput::PAGE, 'status' => 'sometimes|required|string|max:24', 'order' => 'sometimes|required|string|max:40',
+            'customer_id' => 'sometimes|required|integer|min:1',
             'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d']);
         ApiInput::fields($request, $d);
         $rows->when($d['status'] ?? null, fn ($q, $v) => $q->where('c.status', $v))
+            ->when($d['customer_id'] ?? null, fn ($q, $v) => $q->where('o.user_id', $v))
             ->when($d['order'] ?? null, fn ($q, $v) => $q->where('o.number', $v));
         if ($from = $request->date('from', tz: 'Asia/Jakarta')) {
             $rows->where('c.created_at', '>=', $from->startOfDay()->toISOString());
