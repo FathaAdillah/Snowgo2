@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends { id: number | string }">
-import { computed } from 'vue'
+import { computed, useSlots } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
 import StatusBadge from './StatusBadge.vue'
 
@@ -9,8 +9,10 @@ const props = defineProps<{
   columns: TableColumn<T>[]
   status: string
   meta?: { page: number, total: number, per_page: number }
+  /** Show the "Atur ulang" button; bind the list's dirty state so it appears only when filters differ from defaults. */
+  resettable?: boolean
 }>()
-const emit = defineEmits<{ retry: [], page: [page: number] }>()
+const emit = defineEmits<{ retry: [], page: [page: number], reset: [] }>()
 const statusKeys = new Set([
   'status', 'payment_status', 'fulfillment_status', 'to_status', 'stage', 'kind', 'method',
   'resolution', 'payment_scheme', 'active', 'type', 'packing_status', 'pdf_status', 'order_status'
@@ -21,6 +23,15 @@ function columnKey(column: TableColumn<T>): string | undefined {
   return typeof key === 'string' ? key : undefined
 }
 const statusColumns = computed(() => props.columns.map(columnKey).filter((key): key is string => !!key && statusKeys.has(key)))
+const slots = useSlots()
+const cellSlots = computed(() => Object.keys(slots)
+  .filter(name => name.endsWith('-cell') && name !== 'actions-cell' && !statusColumns.value.includes(name.slice(0, -5))))
+const headerSlots = computed(() => Object.keys(slots).filter(name => name.endsWith('-header')))
+const range = computed(() => {
+  if (!props.meta || props.meta.total <= 0) return undefined
+  const from = (props.meta.page - 1) * props.meta.per_page + 1
+  return { from, to: Math.min(props.meta.total, from + props.rows.length - 1), total: props.meta.total }
+})
 
 function statusValue(row: T, key: string): string | boolean | null | undefined {
   const value = (row as unknown as Record<string, unknown>)[key]
@@ -35,6 +46,14 @@ function statusValue(row: T, key: string): string | boolean | null | undefined {
       class="mb-3 flex flex-wrap gap-2 border-b border-default pb-4"
     >
       <slot name="filters" />
+      <UButton
+        v-if="resettable"
+        label="Atur ulang"
+        icon="i-lucide-rotate-ccw"
+        variant="outline"
+        color="neutral"
+        @click="emit('reset')"
+      />
     </div>
     <UAlert
       v-if="status === 'error'"
@@ -68,6 +87,27 @@ function statusValue(row: T, key: string): string | boolean | null | undefined {
         </div>
       </template>
       <template
+        v-for="name in headerSlots"
+        :key="name"
+        #[name]="header"
+      >
+        <slot
+          :name="name"
+          v-bind="header"
+        />
+      </template>
+      <template
+        v-for="name in cellSlots"
+        :key="name"
+        #[name]="cell"
+      >
+        <slot
+          :name="name"
+          v-bind="cell"
+          :item="cell.row.original"
+        />
+      </template>
+      <template
         v-for="key in statusColumns"
         :key="key"
         #[`${key}-cell`]="{ row }"
@@ -92,8 +132,15 @@ function statusValue(row: T, key: string): string | boolean | null | undefined {
     </UTable>
     <div
       v-if="status === 'success' && (meta?.total || $slots.cursor)"
-      class="mt-4 flex flex-wrap items-center justify-end gap-3"
+      class="mt-4 flex flex-wrap items-center justify-between gap-3"
     >
+      <p
+        v-if="range"
+        class="text-sm text-muted"
+      >
+        Menampilkan {{ range.from }}–{{ range.to }} dari {{ range.total }} data
+      </p>
+      <span v-else />
       <UPagination
         v-if="meta && meta.total > 0"
         :page="meta.page"

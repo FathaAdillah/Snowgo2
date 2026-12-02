@@ -16,7 +16,7 @@ const meta = computed(() => statusMeta(props.value))
     variant="subtle"
     :size="size"
     class="rounded-full"
-    :title="value == null ? '' : String(value)"
+    :title="meta.label"
   >
     {{ meta.label }}
   </UBadge>
