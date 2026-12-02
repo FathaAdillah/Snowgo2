@@ -270,42 +270,9 @@ async function checkout(event: MouseEvent) {
                 Konfirmasi pesanan
               </button>
             </template>
-
-            <style scoped>
-              .stack, :deep(label:has(select)) {
-              grid-template-columns: minmax(0, 1fr);
-              }
-
-              :deep(select) {
-              width: 100%;
-              min-width: 0;
-              }
-            </style>
           </template>
-
-          <style scoped>
-            .stack, :deep(label:has(select)) {
-            grid-template-columns: minmax(0, 1fr);
-            }
-
-            :deep(select) {
-            width: 100%;
-            min-width: 0;
-            }
-          </style>
         </div>
       </template>
-
-      <style scoped>
-        .stack, :deep(label:has(select)) {
-        grid-template-columns: minmax(0, 1fr);
-        }
-
-        :deep(select) {
-        width: 100%;
-        min-width: 0;
-        }
-      </style>
     </StoreResult>
     <NuxtLink to="/shop">Lanjut belanja →</NuxtLink>
   </section>

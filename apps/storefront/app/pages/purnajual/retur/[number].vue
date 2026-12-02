@@ -64,7 +64,7 @@ async function dispatch() {
             collection="return_evidence"
             accept="image/jpeg,image/png,image/webp"
             @uploaded="refresh()"
-            @ready="refresh()"
+            @ready="id => id && refresh()"
           />
         </div>
         <form
