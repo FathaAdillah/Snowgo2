@@ -12,6 +12,7 @@ export const inventoryFetch = { cache: 'no-store' as const, lazy: true, deep: fa
 export const movementLabels = stockMovementLabels
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })
 export function inventoryTime(value: string) {
+  if (value.startsWith('9999')) return 'Tanpa batas'
   const iso = value.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00').replace(/(\.\d{3})\d+/, '$1')
   return `${dateFormatter.format(new Date(iso))} WIB`
 }

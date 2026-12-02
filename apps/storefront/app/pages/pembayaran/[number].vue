@@ -67,7 +67,7 @@ async function cancel() {
       <template v-if="payment">
         <div class="panel stack">
           <h2>{{ payment.number }}</h2>
-          <p>{{ payment.status }} · Batas waktu {{ paymentDeadline }}</p>
+          <p>{{ payment.status }} · Batas waktu {{ paymentDeadline?.startsWith('9999') ? 'tanpa batas' : paymentDeadline }}</p>
           <strong>{{ rupiah(payment.amount) }}</strong>
           <div v-if="payment.provider === 'KOMERCE'" class="stack">
             <p>Metode: {{ payment.channel?.toUpperCase() || 'QRIS' }} · Referensi: {{ payment.external_ref }}</p>

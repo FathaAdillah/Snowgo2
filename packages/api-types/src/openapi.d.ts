@@ -9001,6 +9001,7 @@ export interface operations {
                             created_at: string;
                             currency: string;
                             discount_amount?: number;
+                            dispatch_due_at?: string | null;
                             fulfillment_status: string;
                             history: {
                                 dimension: string;
@@ -9122,6 +9123,7 @@ export interface operations {
                             created_at: string;
                             currency: string;
                             discount_amount?: number;
+                            dispatch_due_at?: string | null;
                             fulfillment_status: string;
                             history: {
                                 dimension: string;
@@ -9266,6 +9268,7 @@ export interface operations {
                             created_at: string;
                             currency: string;
                             discount_amount?: number;
+                            dispatch_due_at?: string | null;
                             fulfillment_status: string;
                             history: {
                                 dimension: string;
@@ -22159,6 +22162,7 @@ export interface operations {
                         data: {
                             created_at: string;
                             currency: string;
+                            dispatch_due_at?: string | null;
                             fulfillment_status: string;
                             /** @enum {string} */
                             method: "READY_TO_SHIP" | "PREORDER" | "REQUEST_ORDER";
@@ -22275,6 +22279,7 @@ export interface operations {
                             created_at: string;
                             currency: string;
                             discount_amount?: number;
+                            dispatch_due_at?: string | null;
                             fulfillment_status: string;
                             history: {
                                 dimension: string;
@@ -22388,6 +22393,7 @@ export interface operations {
                         data: {
                             created_at: string;
                             currency: string;
+                            dispatch_due_at?: string | null;
                             fulfillment_status: string;
                             /** @enum {string} */
                             method: "READY_TO_SHIP" | "PREORDER" | "REQUEST_ORDER";
@@ -22583,6 +22589,7 @@ export interface operations {
                         data: {
                             created_at: string;
                             currency: string;
+                            dispatch_due_at?: string | null;
                             fulfillment_status: string;
                             /** @enum {string} */
                             method: "READY_TO_SHIP" | "PREORDER" | "REQUEST_ORDER";

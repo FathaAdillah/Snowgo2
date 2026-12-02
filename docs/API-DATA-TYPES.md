@@ -12,7 +12,7 @@ Referensi [daftar endpoint dan auth](05-API-CONTRACT.md), [schema](04-DATABASE-S
 | ulid, ref, refs, codes | ULID 26 karakter Crockford; ref adalah nomor entitas bisnis, refs/codes array 1..50 unique; jumlah maksimum mengikuti kebijakan domain |
 | date, datetime, bool, term | ISO date, RFC3339 dengan timezone, boolean JSON, FULL atau DEPOSIT |
 | RawProviderEvent | Raw request bytes sesuai adapter, maksimum 256 KiB, vendor signature headers dan field event id, reference, timestamp, state dan amount bila payment |
-| SettingValue | Sesuai key; inventory.reservation_ttl_minutes 5..180, payment.verification_hold_hours 1..48, returns.window_hours 1..168, orders.auto_complete_hours 48..720, feature flags boolean |
+| SettingValue | Sesuai key; inventory.reservation_ttl_minutes 5..180, payment.verification_hold_hours 1..48, payment.verification_unlimited 0..1 (1 = tanpa batas), payment.late_review_days 0..365 (0 = tanpa batas), orders.dispatch_sla_hours 1..720, returns.window_hours 1..168, orders.auto_complete_hours 48..720, feature flags boolean |
 | IntegrationInput | Per domain/provider, base URL dari allowlist; enabled boolean terpisah, mode sandbox/live dan secret_ref opaque; larang host/URL sewenang-wenang |
 
 ## Request composites

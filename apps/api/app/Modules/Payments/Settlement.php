@@ -2,6 +2,7 @@
 
 namespace App\Modules\Payments;
 
+use App\Modules\Administration\OperationalSettings;
 use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
@@ -20,7 +21,7 @@ final class Settlement
             ->where(['i.order_id' => $order, 'i.status' => 'ISSUED'])
             ->where(fn ($query) => $query->whereIn('p.status', [...PaymentFlow::LIVE, 'EXPIRED'])
                 ->orWhere(fn ($cancelled) => $cancelled->where(['p.status' => 'CANCELLED', 'p.provider' => 'KOMERCE'])->whereNotNull('p.external_ref')))
-            ->whereRaw("p.expires_at + interval '7 days' > clock_timestamp()")->exists();
+            ->get(['p.expires_at'])->contains(fn ($p) => ! OperationalSettings::lateReviewClosed($p->expires_at));
     }
 
     public static function closeWindows(): void
@@ -76,7 +77,7 @@ final class Settlement
                 ? ($recovery->payment_id !== $p->id || $recovery->provider !== 'KOMERCE' || $recovery->provider_ref !== $reference
                     || $recovery->amount !== $amount || $recovery->status !== 'APPROVED' || $recovery->reviewed_by === $actor
                     || ! in_array($p->status, ['EXPIRED', 'CANCELLED'], true)
-                    || DB::scalar("SELECT ?::timestamptz + interval '7 days' <= clock_timestamp()", [$p->expires_at]))
+                    || OperationalSettings::lateReviewClosed($p->expires_at))
                 : $p->status !== 'UNPAID')))) {
             throw self::conflict();
         }
@@ -88,7 +89,7 @@ final class Settlement
                 throw PaymentFlow::invalid();
             }
         } elseif ($recovery->payment_id !== $p->id || $recovery->status !== 'APPROVED' || $recovery->reviewed_by === $actor || $p->status !== 'EXPIRED'
-            || DB::scalar("SELECT ?::timestamptz + interval '7 days' <= clock_timestamp()", [$p->expires_at])) {
+            || OperationalSettings::lateReviewClosed($p->expires_at)) {
             throw self::conflict();
         }
         $rows = DB::table('payment_allocations as a')->join('invoices as i', 'i.id', '=', 'a.invoice_id')->where('a.payment_id', $p->id)

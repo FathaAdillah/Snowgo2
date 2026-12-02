@@ -160,6 +160,7 @@ it('expires a converted request order but preserves its invoice through the late
     $this->assertDatabaseHas('orders', ['number' => $conversion['order_number'], 'status' => 'EXPIRED']);
     $this->assertDatabaseHas('invoices', $invoice + ['status' => 'ISSUED']);
 
+    DB::table('settings')->where('key', 'payment.late_review_days')->update(['value' => 7]);
     DB::table('payments')->where('number', $payment)->update(['expires_at' => now()->subDays(8)]);
     Settlement::closeWindows();
     Settlement::closeWindows();
