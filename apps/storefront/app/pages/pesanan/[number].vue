@@ -3,6 +3,7 @@ definePageMeta({ middleware: 'customer', key: route => route.path })
 const base = '/orders/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/orders/{number}'>>('/api/v1' + base, { server: false, query: { include: 'totals' } })
 const o = computed(() => data.value?.data)
+const extraCharges = computed(() => (o.value?.charge_consents ?? []).filter(c => c.status === 'ACCEPTED').reduce((sum, c) => sum + c.amount, 0))
 const { busy, problem, run } = useCustomerAction()
 const reason = ref('')
 async function act(path: string, body: Record<string, unknown>, question: string) {
@@ -38,6 +39,7 @@ async function act(path: string, body: Record<string, unknown>, question: string
             :amounts="o"
             total-label="Total pesanan"
           />
+          <small v-if="extraCharges">Belum termasuk biaya tambahan yang disetujui {{ rupiah(extraCharges) }}, ditagih pada invoice terpisah.</small>
           <p v-if="o.address">
             {{ o.address.recipient }} · {{ o.address.line1 }} · {{ o.address.regions.district.name }} {{ o.address.postal_code }}
           </p>
