@@ -1075,6 +1075,20 @@ it('keeps submitted proofs reviewable without a deadline by default', function (
     expect(DB::table('payments')->value('expires_at'))->toStartWith('9999-12-31');
 });
 
+it('returns an unlimited proof hold to a fresh reservation window after rejection', function () {
+    DB::table('reason_codes')->updateOrInsert(['domain' => 'payments', 'code' => 'AMOUNT_MISMATCH'], ['label' => 'Nominal tidak sesuai', 'active' => true]);
+    $number = ($this->open)();
+    ($this->write)("payments/$number/proofs", ['file_id' => ($this->file)($number)])->assertOk();
+    expect(DB::table('stock_expiry_work')->value('due_at'))->toStartWith('9999');
+    ($this->finance)();
+    ($this->write)("admin/payments/$number/review-claims", ['action' => 'CLAIM'])->assertOk();
+    ($this->write)("admin/payments/$number/decisions", ['decision' => 'REJECT', 'reason_code' => 'AMOUNT_MISMATCH'])->assertOk();
+    $limit = now()->addMinutes(61)->timestamp;
+    expect(strtotime(DB::table('stock_expiry_work')->value('due_at')))->toBeLessThan($limit)
+        ->and(strtotime(DB::table('payment_hold_extensions')->value('expires_at')))->toBeLessThan($limit)
+        ->and(strtotime(DB::table('stock_reservations')->max('expires_at')))->toBeLessThan($limit);
+});
+
 it('hides latest Komerce reconciliation status from staff without reconciliation access', function () {
     config(['services.komerce.payment_key' => 'fake-payment-key']);
     Cache::forget('komerce.payment.methods');
