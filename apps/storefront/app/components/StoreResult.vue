@@ -1,11 +1,18 @@
 <script setup lang="ts">
-defineProps<{ status: string, empty?: boolean, emptyLabel?: string }>()
+import { ref, watch } from 'vue'
+
+const props = defineProps<{ status: string, empty?: boolean, emptyLabel?: string }>()
 defineEmits<{ retry: [] }>()
+// Background refreshes keep loaded content (and in-progress uploads) mounted.
+const loaded = ref(false)
+watch(() => props.status, (value) => {
+  if (value === 'success') loaded.value = true
+}, { immediate: true })
 </script>
 
 <template>
   <p
-    v-if="status === 'pending' || status === 'idle'"
+    v-if="!loaded && (status === 'pending' || status === 'idle')"
     role="status"
   >
     Memuat…
