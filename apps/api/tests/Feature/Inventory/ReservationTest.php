@@ -208,10 +208,13 @@ it('requires the reservation read grant for list and detail, without exposing mu
     $this->getJson($base)->assertForbidden();
     $this->getJson("$base/$id")->assertForbidden();
     $this->actor->assignRole('order_staff');
-    $this->getJson("$base?order=ORD-1&status=ACTIVE&per_page=1")->assertOk()->assertJsonPath('data.0.sku', 'ALB')->assertJsonPath('meta.total', 1);
+    $this->getJson("$base?order=ORD-1&status=ACTIVE&per_page=1")->assertOk()->assertJsonPath('data.0.sku', 'ALB')->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.warehouse_name', 'JKT')->assertJsonPath('data.0.product_name', 'Album')->assertJsonPath('data.0.variant_name', 'Album');
     $this->getJson("$base?status=COMMITTED")->assertOk()->assertJsonPath('meta.total', 0);
     $this->getJson("$base?expires_before=2000-01-01")->assertOk()->assertJsonPath('meta.total', 0);
-    $this->getJson("$base/$id")->assertOk()->assertJsonPath('data.qty', 5)->assertJsonMissingPath('data.lease_token');
+    $event = $this->getJson("$base/$id")->assertOk()->assertJsonPath('data.qty', 5)->assertJsonMissingPath('data.lease_token')
+        ->assertJsonPath('data.events.0.type', 'RESERVATION')->assertJsonPath('data.events.0.reserved_delta', 5)->json('data.events.0');
+    expect($event['occurred_at'])->toContain('T')->toEndWith('Z');
     $this->getJson("$base/99999")->assertNotFound();
     $this->getJson("$base?status=NOT_A_STATUS")->assertUnprocessable();
     $this->postJson($base)->assertMethodNotAllowed();

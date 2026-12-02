@@ -11,10 +11,32 @@ use Dedoc\Scramble\Attributes\IgnoreResponse;
 use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class StockController
 {
+    #[Response(200, 'Goods physically held for procurement orders (not sellable RTS)', type: 'array{success:bool,message:string,data:list<array{id:string,order_number:string,name:string|null,sku:string|null,warehouse_name:string,received_qty:int,shipped_qty:int,on_hand:int}>,meta:'.Data::META.'}')]
+    public function procurement(Request $request): JsonResponse
+    {
+        $d = $request->validate([...ApiInput::PAGE, 'q' => 'sometimes|required|string|max:120']);
+        ApiInput::fields($request, $d);
+        $received = DB::table('procurement_receipt_lines as r')->join('procurement_batch_items as bi', 'bi.id', '=', 'r.batch_item_id')
+            ->where('r.received_qty', '>', 0)->groupBy('bi.order_item_id')->select('bi.order_item_id')
+            ->selectRaw('min(r.warehouse_id) as warehouse_id, sum(r.received_qty)::int as received_qty');
+        $rows = DB::table('order_items as i')->joinSub($received, 'r', 'r.order_item_id', '=', 'i.id')
+            ->join('orders as o', 'o.id', '=', 'i.order_id')->leftJoin('warehouses as w', 'w.id', '=', 'r.warehouse_id')
+            ->whereColumn('r.received_qty', '>', 'i.shipped_qty')
+            ->select('i.public_id as id', 'o.number as order_number', 'i.product_snapshot as name', 'i.sku_snapshot as sku', 'r.received_qty', 'i.shipped_qty')
+            ->selectRaw("coalesce(w.name, 'Belum tercatat') as warehouse_name, r.received_qty - i.shipped_qty as on_hand");
+        if (isset($d['q'])) {
+            $term = '%'.addcslashes($d['q'], '\\%_').'%';
+            $rows->where(fn ($q) => $q->whereLike('o.number', $term)->orWhereLike('i.sku_snapshot', $term)->orWhereLike('i.product_snapshot', $term));
+        }
+
+        return Data::page($rows, 'i.id', $request);
+    }
+
     private const LEVEL = 'array{success:bool,message:string,data:'.Data::LEVEL.',meta:array{request_id:string}}';
 
     private const ADJUSTMENT = 'array{success:bool,message:string,data:'.Data::ADJUSTMENT.',meta:array{request_id:string}}';
@@ -23,7 +45,7 @@ final class StockController
     public function levels(Request $request): JsonResponse
     {
         $data = $request->validate([...ApiInput::PAGE, 'warehouse' => 'sometimes|required|string|max:32|'.Data::CODE,
-            'sku' => 'sometimes|required|string|max:80|'.Data::CODE, 'low_stock' => Data::BOOL_FILTER]);
+            'sku' => 'sometimes|required|string|max:80|'.Data::CODE, 'q' => 'sometimes|required|string|max:120', 'low_stock' => Data::BOOL_FILTER]);
         ApiInput::fields($request, $data);
         $q = Data::levels();
         if (isset($data['warehouse'])) {
@@ -32,11 +54,14 @@ final class StockController
         if (isset($data['sku'])) {
             $q->where('v.sku', $data['sku']);
         }
+        if (isset($data['q'])) {
+            Data::searchProducts($q, $data['q']);
+        }
         if (isset($data['low_stock'])) {
             $q->whereColumn('l.available', $request->boolean('low_stock') ? '<=' : '>', 'l.reorder_point');
         }
 
-        return Data::page($q, 'l.id', $request);
+        return Data::page($q, 'l.id', $request, Data::withThumbnail(...));
     }
 
     #[Response(200, 'Stock level', type: self::LEVEL)]
@@ -45,13 +70,13 @@ final class StockController
     {
         ApiInput::fields($request, []);
 
-        return Data::detail(Data::levels(), 'l.id', $id);
+        return Data::detail(Data::levels(), 'l.id', $id, map: Data::withThumbnail(...));
     }
 
     #[Response(200, 'Movement ledger', type: 'array{success:bool,message:string,data:list<'.Data::MOVEMENT.'>,meta:array{request_id:string,next_cursor:string|null}}')]
     public function movements(Request $request): JsonResponse
     {
-        $data = $request->validate(['per_page' => ApiInput::PAGE['per_page'], 'cursor' => 'sometimes|required|string|max:128',
+        $data = $request->validate(['per_page' => ApiInput::PAGE['per_page'], 'cursor' => 'sometimes|required|string|max:128', 'q' => 'sometimes|required|string|max:120',
             'level_id' => 'sometimes|required|'.Data::ID, 'type' => 'sometimes|required|string|in:INITIAL,PURCHASE,ADJUSTMENT_IN,ADJUSTMENT_OUT,RESERVATION,RESERVATION_RELEASE,COMMIT,COMMIT_RELEASE,SALE,RETURN,REPLACEMENT', ...Data::DATES]);
         ApiInput::fields($request, $data);
         $q = Data::movements();
@@ -59,6 +84,9 @@ final class StockController
             if (isset($data[$field])) {
                 $q->where("m.$field", $data[$field]);
             }
+        }
+        if (isset($data['q'])) {
+            Data::searchProducts($q, $data['q']);
         }
         Data::dates($q, 'm.occurred_at', $request);
         if (isset($data['cursor'])) {

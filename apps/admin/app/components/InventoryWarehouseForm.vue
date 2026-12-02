@@ -27,74 +27,60 @@ function submit() {
 </script>
 
 <template>
-  <UCard>
-    <template #header>
-      <h2 class="font-semibold">
-        {{ warehouse ? `Edit gudang ${warehouse.code}` : 'Tambah gudang aktif' }}
-      </h2>
-    </template>
-    <form
-      class="grid gap-4 sm:grid-cols-2"
-      @submit.prevent="submit"
-    >
-      <UFormField label="Kode gudang">
-        <UInput
-          v-model.trim="form.code"
-          required
-          pattern="[A-Za-z0-9_.\-]+"
-          maxlength="32"
-          class="w-full"
-        />
-      </UFormField>
-      <UFormField label="Nama gudang">
-        <UInput
-          v-model.trim="form.name"
-          required
-          maxlength="120"
-          class="w-full"
-        />
-      </UFormField>
-      <UFormField
-        label="Kode kecamatan"
-        hint="Contoh: 11.01.01"
-      >
-        <UInput
-          v-model.trim="form.district_code"
-          required
-          maxlength="48"
-          class="w-full"
-        />
-      </UFormField>
-      <UFormField label="Alamat">
-        <UInput
-          v-model.trim="form.address"
-          required
-          maxlength="255"
-          class="w-full"
-        />
-      </UFormField>
-      <UCheckbox
-        v-if="warehouse?.active && !warehouse.is_default"
-        v-model="promote"
-        label="Jadikan gudang utama"
+  <AdminFormModal
+    :open="true"
+    :title="warehouse ? `Edit gudang ${warehouse.code}` : 'Tambah gudang aktif'"
+    :description="warehouse ? warehouse.name : 'Gudang baru langsung aktif dan bisa menerima stok.'"
+    @update:open="!$event && emit('cancel')"
+    @submit="submit"
+  >
+    <UFormField label="Kode gudang">
+      <UInput
+        v-model.trim="form.code"
+        required
+        pattern="[A-Za-z0-9_.\-]+"
+        maxlength="32"
+        class="w-full"
       />
-      <div class="flex justify-end gap-2 sm:col-span-2">
-        <UButton
-          label="Batal"
-          variant="outline"
-          @click="emit('cancel')"
-        />
-        <UButton
-          label="Simpan"
-          type="submit"
-        />
-      </div>
-    </form>
+    </UFormField>
+    <UFormField label="Nama gudang">
+      <UInput
+        v-model.trim="form.name"
+        required
+        maxlength="120"
+        class="w-full"
+      />
+    </UFormField>
+    <UFormField
+      label="Kode kecamatan"
+      hint="Contoh: 11.01.01"
+    >
+      <UInput
+        v-model.trim="form.district_code"
+        required
+        maxlength="48"
+        class="w-full"
+      />
+    </UFormField>
+    <UFormField label="Alamat">
+      <UInput
+        v-model.trim="form.address"
+        required
+        maxlength="255"
+        class="w-full"
+      />
+    </UFormField>
+    <UCheckbox
+      v-if="warehouse?.active && !warehouse.is_default"
+      v-model="promote"
+      label="Jadikan gudang utama"
+      class="sm:col-span-2"
+    />
     <ConfirmAdminAction
       v-if="action"
       :action="action"
       @cancel="action = undefined"
       @saved="emit('saved')"
     />
-  </UCard>
+  </AdminFormModal>
 </template>
