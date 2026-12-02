@@ -38,6 +38,8 @@ it('runs the guarded staging rehearsal once and populates the live reporting que
         ->and($report['shipment_failures'])->toBe(1)
         ->and($report['low_stock_count'])->toBeGreaterThan(0)
         ->and(DB::table('procurement_batches')->where('status', 'CLOSED')->count())->toBe(2)
+        ->and(DB::table('procurement_vendor_shipments as vs')->join('procurement_batches as b', 'b.id', '=', 'vs.batch_id')
+            ->join('suppliers as s', 's.id', '=', 'b.supplier_id')->where('s.code', 'TRIAL-AURORA-KR')->count())->toBe(2)
         ->and(DB::table('preorder_campaigns')->where('slug', 'trial-preorder-selesai')->value('status'))->toBe('COMPLETED')
         ->and(DB::table('preorder_campaigns')->where('slug', 'trial-preorder')->value('status'))->toBe('OPEN')
         ->and(DB::table('preorder_allocations')->value('status'))->toBe('FULFILLED')
