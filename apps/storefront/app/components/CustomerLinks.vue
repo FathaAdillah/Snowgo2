@@ -1,9 +1,12 @@
 <template>
   <nav
     aria-label="Akun pelanggan"
-    class="filters"
+    class="account-nav"
   >
-    <NuxtLink to="/akun">Profil</NuxtLink>
+    <span class="eyebrow">Ruang pelanggan</span>
+    <NuxtLink to="/akun">Ringkasan</NuxtLink>
+    <NuxtLink to="/invoice">Tagihan</NuxtLink>
+    <NuxtLink to="/akun/profil">Profil</NuxtLink>
     <NuxtLink to="/akun/alamat">Alamat</NuxtLink>
     <NuxtLink to="/akun/notifikasi">Notifikasi</NuxtLink>
     <NuxtLink to="/favorit">Favorit</NuxtLink>

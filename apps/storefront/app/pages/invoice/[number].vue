@@ -32,7 +32,8 @@ watch([vaMethods, qrisMethod], ([banks, qris]) => {
 
 <template>
   <section class="stack">
-    <h1>Invoice</h1>
+    <NuxtLink to="/invoice">← Semua tagihan</NuxtLink>
+    <h1>Detail tagihan</h1>
     <StoreResult
       :status="status"
       @retry="refresh()"
@@ -41,7 +42,7 @@ watch([vaMethods, qrisMethod], ([banks, qris]) => {
         <div class="panel stack">
           <h2>{{ i.number }}</h2>
           <NuxtLink :to="'/pesanan/' + i.order_number">{{ i.order_number }}</NuxtLink>
-          <p>{{ i.status }} · {{ i.purpose }} · Jatuh tempo {{ i.due_at }}</p>
+          <p>{{ invoiceState[i.status] }} · {{ invoicePurpose[i.purpose] }} · Jatuh tempo {{ customerDate(i.due_at) }}</p>
           <div
             v-for="(line, index) in i.items"
             :key="index"
@@ -64,11 +65,6 @@ watch([vaMethods, qrisMethod], ([banks, qris]) => {
             </button>
           </p>
         </div>
-        <UAlert
-          v-if="providerModes && !manualPayment"
-          color="info"
-          title="Pembayaran online (VA/QRIS) sedang disiapkan. Hubungi toko."
-        />
         <form
           v-if="i.status === 'ISSUED' && manualPayment"
           class="panel stack"

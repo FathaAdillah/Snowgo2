@@ -3,6 +3,13 @@ import type { paths } from '@snowego/api-types'
 type Json200<Operation> = Operation extends { responses: { 200: { content: { 'application/json': infer Result } } } } ? Result : never
 export type StoreRead<P extends keyof paths> = Json200<paths[P]['get']>
 export type ProductCard = StoreRead<'/products'>['data'][number]
+export const invoicePurpose = { FULL_PAYMENT: 'Pembayaran penuh', DEPOSIT: 'Uang muka', BALANCE: 'Pelunasan', ADDITIONAL_CHARGE: 'Biaya tambahan' }
+export const invoiceState = { ISSUED: 'Perlu dibayar', PAID: 'Lunas', VOID: 'Dibatalkan' }
+export function customerDate(value: string | null) {
+  if (!value) return 'Belum ditetapkan'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'Belum ditetapkan' : new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }).format(date)
+}
 export const rupiah = (amount: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount)
 
 export function useStoreSeo(title: () => string, description: () => string, canonicalPath: () => string) {
