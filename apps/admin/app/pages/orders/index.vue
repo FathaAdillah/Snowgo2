@@ -9,7 +9,11 @@ const statuses = [{ label: 'Semua status', value: 'all' }, ...['PENDING_PAYMENT'
 const filter = ref('all')
 const { params, changePage } = useInventoryPaging(() => ({ status: filter.value === 'all' ? undefined : filter.value }))
 const { data, status, refresh } = useFetch<Page>('/api/v1/admin/orders', { ...inventoryFetch, query: params })
-const columns = [{ accessorKey: 'number', header: 'Nomor' }, { accessorKey: 'method', header: 'Cara beli' }, { accessorKey: 'payment_status', header: 'Pembayaran' }, { accessorKey: 'fulfillment_status', header: 'Pengiriman' }, { accessorKey: 'status', header: 'Status' }, { id: 'actions', header: 'Aksi' }]
+function dispatchDue(value?: string | null) {
+  if (!value) return '—'
+  return Date.parse(value) < Date.now() ? `Lewat SLA · ${inventoryTime(value)}` : inventoryTime(value)
+}
+const columns = [{ accessorKey: 'number', header: 'Nomor' }, { accessorKey: 'method', header: 'Cara beli' }, { accessorKey: 'payment_status', header: 'Pembayaran' }, { accessorKey: 'fulfillment_status', header: 'Pengiriman' }, { accessorKey: 'dispatch_due_at', header: 'Batas kirim', cell: ({ row }: { row: { original: Page['data'][number] } }) => dispatchDue(row.original.dispatch_due_at) }, { accessorKey: 'status', header: 'Status' }, { id: 'actions', header: 'Aksi' }]
 </script>
 
 <template>

@@ -194,7 +194,7 @@ final class PaymentFlow
             return;
         }
         $submitted = now();
-        $newDue = $submitted->copy()->addHours(OperationalSettings::value('payment.verification_hold_hours'))->toISOString();
+        $newDue = OperationalSettings::verificationDeadline($submitted);
         $deadline = $newDue;
         foreach ($orders as $order) {
             if (RefundOrderCancellation::processing($order->id)

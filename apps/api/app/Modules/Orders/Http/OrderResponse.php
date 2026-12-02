@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 
 final class OrderResponse
 {
-    private const FIELDS = "number:string,method:'READY_TO_SHIP'|'PREORDER'|'REQUEST_ORDER',term:'FULL'|'DEPOSIT',status:'PENDING_PAYMENT'|'CONFIRMED'|'EXPIRED'|'CANCELLED'|'COMPLETED',payment_status:string,fulfillment_status:string,total_amount:int,currency:string,created_at:string,payment_due_at:string";
+    private const FIELDS = "number:string,method:'READY_TO_SHIP'|'PREORDER'|'REQUEST_ORDER',term:'FULL'|'DEPOSIT',status:'PENDING_PAYMENT'|'CONFIRMED'|'EXPIRED'|'CANCELLED'|'COMPLETED',payment_status:string,fulfillment_status:string,total_amount:int,currency:string,created_at:string,payment_due_at:string,dispatch_due_at?:string|null";
 
     private const SUMMARY = 'array{'.self::FIELDS.'}';
 

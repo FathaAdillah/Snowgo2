@@ -2,6 +2,7 @@
 
 namespace App\Modules\Orders;
 
+use App\Modules\Administration\OperationalSettings;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,12 @@ final class OrderDirectory
     public static function summaries(?int $owner): Builder
     {
         return self::scope($owner)->select('o.number', 'o.selling_method as method', 'o.term', 'o.status', 'o.payment_status', 'o.fulfillment_status',
-            'o.total_amount', 'o.currency', 'o.created_at', 'o.payment_due_at');
+            'o.total_amount', 'o.currency', 'o.created_at', 'o.payment_due_at')
+            ->when($owner === null, fn ($q) => $q->selectRaw(<<<'SQL'
+                CASE WHEN o.status='CONFIRMED' AND o.payment_status='PAID'
+                    AND o.fulfillment_status IN ('UNFULFILLED','READY_TO_PACK','PACKING','PACKED','READY_FOR_DISPATCH')
+                THEN (SELECT max(i.paid_at) FROM invoices i WHERE i.order_id=o.id AND i.status='PAID') + make_interval(hours => ?) END AS dispatch_due_at
+                SQL, [OperationalSettings::value('orders.dispatch_sla_hours')]));
     }
 
     public static function details(?int $owner, bool $address, bool $totals = false): Builder
@@ -54,6 +60,9 @@ final class OrderDirectory
         $data = (array) $row;
         foreach (['created_at', 'payment_due_at'] as $field) {
             $data[$field] = Carbon::parse($data[$field])->toISOString();
+        }
+        if (array_key_exists('dispatch_due_at', $data)) {
+            $data['dispatch_due_at'] = $data['dispatch_due_at'] === null ? null : Carbon::parse($data['dispatch_due_at'])->toISOString();
         }
         if (! array_key_exists('items', $data)) {
             return $data;

@@ -20,7 +20,7 @@ const { action, ask, finish } = useCaseAction(base, async () => {
   edit.value = undefined
   await refresh()
 })
-const labels: Record<string, string> = { 'inventory.reservation_ttl_minutes': 'Durasi reservasi RTS (menit)', 'payment.verification_hold_hours': 'Durasi pemeriksaan pembayaran (jam)', 'returns.window_hours': 'Jendela pengajuan retur (jam)', 'orders.auto_complete_hours': 'Penundaan pesanan selesai (jam)' }
+const labels: Record<string, string> = { 'inventory.reservation_ttl_minutes': 'Durasi reservasi RTS (menit)', 'payment.verification_hold_hours': 'Durasi pemeriksaan pembayaran (jam, 0 = tanpa batas)', 'payment.late_review_days': 'Batas review pembayaran terlambat (hari, 0 = tanpa batas)', 'orders.dispatch_sla_hours': 'SLA kirim setelah lunas (jam)', 'returns.window_hours': 'Jendela pengajuan retur (jam)', 'orders.auto_complete_hours': 'Penundaan pesanan selesai (jam)' }
 const columns = [{ accessorKey: 'label', header: 'Pengaturan' }, { accessorKey: 'value', header: 'Nilai' }, { accessorKey: 'minimum', header: 'Minimum' }, { accessorKey: 'maximum', header: 'Maksimum' }, { id: 'actions', header: 'Aksi' }]
 function chooseMode(area: 'payment' | 'shipping', option: ModeOption) {
   const current = providerModes.value?.data[area]

@@ -629,6 +629,7 @@ it('returns a conflict when a gateway reconciliation is applied after seven days
         '*api/v1/user/payment/status/*' => Http::response(komerceFixture('documented-status-paid.json')),
     ]);
     [$number, $reference] = createKomerceIntent($this);
+    DB::table('settings')->where('key', 'payment.late_review_days')->update(['value' => 7]);
     DB::table('payments')->where('number', $number)->update(['expires_at' => now()->subDays(8)]);
     expect(PaymentFlow::expireDue())->toBe(1);
     app(KomercePaymentLifecycle::class)->confirm($reference);
@@ -1065,6 +1066,12 @@ it('uses the review timeout without shortening the original order and stock dead
     expect(strtotime(DB::table('payment_hold_extensions')->value('expires_at')))->toBe(strtotime($original))
         ->and(strtotime(DB::table('stock_expiry_work')->value('due_at')))->toBe(strtotime($original))
         ->and(strtotime(DB::table('payments')->value('expires_at')))->toBeLessThan(strtotime($original));
+});
+
+it('keeps submitted proofs reviewable without a deadline by default', function () {
+    $number = ($this->open)();
+    ($this->write)("payments/$number/proofs", ['file_id' => ($this->file)($number)])->assertOk();
+    expect(DB::table('payments')->value('expires_at'))->toStartWith('9999-12-31');
 });
 
 it('hides latest Komerce reconciliation status from staff without reconciliation access', function () {

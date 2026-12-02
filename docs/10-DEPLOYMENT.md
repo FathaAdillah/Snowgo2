@@ -153,10 +153,14 @@ Jangan salin isi container MinIO yang berjalan sebagai backup produksi: periksa 
 
 | Pemilik keputusan | Bukti yang harus diarsipkan sebelum go-live | Status |
 |---|---|---|
-| PO & Finance | Rekening dan mata uang, pajak/invoice, reservasi/SLA verifikasi dan pembayaran terlambat, DP/kurs/biaya impor, retur/refund ([Q-01–Q-04](01-BRD.md#asumsi-dan-pertanyaan-terbuka)). Cocokkan satu siklus simulasi dengan laporan. | Menunggu |
-| Gudang | Lokasi asal, tarif dan SLA dispatch, packing/tracking serta pemeriksaan retur dari satu gudang. | Menunggu |
-| Platform | Uji kapasitas staging, alarm yang diterima PIC, restore dari salinan off-host, RPO/RTO, retensi dan pemilik insiden. | Menunggu |
-| PO | Persetujuan bisnis untuk go-live. Sebelum cutover, lengkapi bukti per gate, revisi image yang akan dirilis dan PIC rollback. | Disetujui Fatharoni, 1 Desember 2026; revisi rilis dan PIC rollback belum ditetapkan |
+| PO & Finance | [Q-01–Q-04](01-BRD.md#asumsi-dan-pertanyaan-terbuka): IDR saja, reservasi 60 menit, verifikasi dan review terlambat tanpa batas, biaya impor/EMS per item sebelum kirim, retur 48 jam, semua refund lewat review. Siklus Ready Stock, Preorder, Request Order dan retur/refund lulus trial ([PR #98](https://github.com/FathaAdillah/Snowgo2/pull/98)). | Diputuskan Fatharoni, 2 Desember 2026 |
+| Gudang | Lokasi asal di Inventori → Gudang; SLA dispatch `orders.dispatch_sla_hours` di Pengaturan Toko, pesanan lewat SLA ditandai di daftar pesanan admin. | Diputuskan Fatharoni, 2 Desember 2026 |
+| Platform | Backup harian PostgreSQL di Dokploy dan restore drill lulus (lihat di bawah). p95 checkout 4/10 run diterima PO sebagai risiko; ukur ulang di VPS pada minggu pertama. Pengingat cukup di panel Dokploy, tanpa alarm ke PIC. | Diterima Fatharoni, 2 Desember 2026; salinan masih satu host |
+| PO | Persetujuan bisnis untuk go-live. Revisi rilis = SHA commit `master` yang dipasang sebagai tag image `ghcr.io/fathaadillah/snowgo2/*`; rollback = deploy ulang tag sebelumnya. Produksi saat ini menjalankan `1ac9019`. PIC rilis dan rollback: Fatharoni. | Disetujui Fatharoni, 1–2 Desember 2026 |
+
+**Backup Dokploy (2 Desember 2026).** Compose `Ecommerce/app` punya backup `postgres` → database `snowego`, jadwal `0 19 * * *` (02.00 WIB bila host UTC), simpan 14 file terakhir, tujuan `snowgo-minio-backups` (bucket `snowgo-backups` di MinIO `MinIO/minio`, dijangkau Dokploy lewat alias `snowgo-backup-s3` di `dokploy-network`). Backup manual pertama 117 KiB; restore lewat Dokploy ke database sementara `snowgo_restore_drill` selesai dalam 35 detik dengan 112 tabel, 7 pesanan dan 5 user, sama dengan sumber, lalu database sementara dihapus. RPO 24 jam. Status dan riwayat backup dilihat di tab Backups Dokploy.
+
+**Risiko yang masih terbuka:** MinIO berada di VPS yang sama, jadi backup ini melindungi dari kerusakan data atau salah hapus, tetapi tidak dari hilangnya VPS. Tambahkan destination S3 di luar host bila tersedia. Object privat (bukti bayar/retur) belum ikut backup Dokploy.
 
 [Arsitektur](03-TECH-STACK-ARCHITECTURE.md) · [Testing](09-TESTING-STRATEGY.md) · [Task tracker](11-TASK-PROGRESS-TRACKER.md)
 

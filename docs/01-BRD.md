@@ -77,11 +77,11 @@ Dependensi operasi mencakup rekening usaha, kebijakan publik, operator verifikas
 
 | Kelompok | ID | Asumsi yang dipakai untuk desain | Keputusan yang dibutuhkan |
 |---|---|---|---|
-| Critical | Q-01 | **Dikonfirmasi PO (30 November 2026): satu badan usaha, tanpa multi-company atau cabang.** IDR dan pelunasan sebelum RTS dikirim masih asumsi. | Konfirmasi mata uang, aturan pembayaran, rekening, kewajiban pajak dan definisi invoice usaha |
-| Critical | Q-02 | ASSUMPTION reserve 60 menit, bukti valid memperpanjang sampai maksimum 24 jam dari submit | Setujui SLA finance dan perlakuan transfer kedaluwarsa, termasuk late-payment review window 7 hari yang diusulkan |
-| Critical | Q-03 | ASSUMPTION biaya impor/EMS disetujui pelanggan, dihitung per item, dan ditagih sebelum shipment | Tentukan rumus dan pemilik persetujuan biaya, aturan DP/minimum dan kurs |
-| Critical | Q-04 | ASSUMPTION return 48 jam dari delivered, pembatalan setelah dana masuk melalui review | Tetapkan kondisi full/partial refund, potongan pihak ketiga dan pengecualian konsumen |
-| Important | Q-05 | **Dikonfirmasi PO (30 November 2026): satu gudang operasional untuk saat ini.** Transfer antar-gudang bukan alur operasional MVP. | Tentukan lokasi asal pengiriman, SLA dispatch dan tarif domestik awal |
+| Critical | Q-01 | **Dikonfirmasi PO (30 November 2026): satu badan usaha, tanpa multi-company atau cabang.** **Dikonfirmasi PO (2 Desember 2026): semua nominal IDR, tanpa setting mata uang.** Pelunasan sebelum RTS dikirim. | Rekening usaha diisi di admin |
+| Critical | Q-02 | **Dikonfirmasi PO (2 Desember 2026):** reservasi RTS 60 menit (bisa diatur). Bukti yang sudah diunggah menunggu verifikasi tanpa batas waktu, dan review pembayaran terlambat tanpa batas hari. Keduanya bisa dibatasi lagi di Pengaturan Toko. | — |
+| Critical | Q-03 | **Dikonfirmasi PO (2 Desember 2026):** biaya impor/EMS disetujui pelanggan, dihitung per item, dan ditagih sebelum shipment. DP dan kurs mengikuti setting kampanye. | — |
+| Critical | Q-04 | **Dikonfirmasi PO (2 Desember 2026):** retur 48 jam setelah diterima; semua refund lewat review. | — |
+| Important | Q-05 | **Dikonfirmasi PO (30 November 2026): satu gudang operasional untuk saat ini.** Transfer antar-gudang bukan alur operasional MVP. Lokasi asal diatur di Inventori → Gudang; SLA dispatch (default 48 jam sejak lunas) diatur di Pengaturan Toko. | — |
 | Important | Q-06 | ASSUMPTION multi-kurir manual; Biteship hanya kandidat integrasi tracking jika akses dan biaya disetujui | Pilih provider dan cek cakupan layanan |
 | Important | Q-07 | ASSUMPTION staff punya email terpisah dan pengaitan Google ke akun lama memerlukan bukti akses akun lama | Setujui prosedur recovery dan onboarding staff |
 | Important | Q-08 | ASSUMPTION Dokploy atau host Docker kompatibel, backup ke lokasi terpisah | Tentukan host, alamat email, incident owner dan target retensi |

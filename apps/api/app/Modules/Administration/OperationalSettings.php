@@ -2,6 +2,7 @@
 
 namespace App\Modules\Administration;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class OperationalSettings
@@ -9,5 +10,23 @@ final class OperationalSettings
     public static function value(string $key): int
     {
         return (int) DB::table('settings')->where('key', $key)->soleValue('value');
+    }
+
+    /** A zero verification hold keeps submitted proofs reviewable without a deadline. */
+    public const UNLIMITED_UNTIL = '9999-12-31T23:59:59Z';
+
+    public static function verificationDeadline(Carbon $from): string
+    {
+        $hours = self::value('payment.verification_hold_hours');
+
+        return $hours === 0 ? self::UNLIMITED_UNTIL : $from->copy()->addHours($hours)->toISOString();
+    }
+
+    /** Days after expiry in which a late payment may still be recovered; zero means no limit. */
+    public static function lateReviewClosed(string $expiresAt): bool
+    {
+        $days = self::value('payment.late_review_days');
+
+        return $days > 0 && DB::scalar('SELECT ?::timestamptz + make_interval(days => ?) <= clock_timestamp()', [$expiresAt, $days]);
     }
 }

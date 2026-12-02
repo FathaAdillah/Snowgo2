@@ -122,7 +122,7 @@ final class StockReservations
             if ($current->proof_id !== null) {
                 return;
             }
-            $deadline = DB::scalar('SELECT greatest(?::timestamptz, coalesce(?::timestamptz, clock_timestamp()+make_interval(hours=>?)))', [$current->due_at, $deadline, OperationalSettings::value('payment.verification_hold_hours')]);
+            $deadline = DB::scalar('SELECT greatest(?::timestamptz, coalesce(?::timestamptz, ?::timestamptz))', [$current->due_at, $deadline, OperationalSettings::verificationDeadline(now())]);
             $work->update(['proof_id' => $proofId, 'due_at' => $deadline, 'lease_token' => null, 'lease_until' => null]);
             foreach ($this->holds($orderId) as $hold) {
                 if ($hold->status !== 'ACTIVE') {

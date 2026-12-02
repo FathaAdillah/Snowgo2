@@ -23111,6 +23111,12 @@
                                                     },
                                                     "payment_due_at": {
                                                         "type": "string"
+                                                    },
+                                                    "dispatch_due_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     }
                                                 },
                                                 "required": [
@@ -23302,6 +23308,12 @@
                                                 },
                                                 "payment_due_at": {
                                                     "type": "string"
+                                                },
+                                                "dispatch_due_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "refundable_amount": {
                                                     "type": "integer"
@@ -23866,6 +23878,12 @@
                                                 },
                                                 "payment_due_at": {
                                                     "type": "string"
+                                                },
+                                                "dispatch_due_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -24212,6 +24230,12 @@
                                                 },
                                                 "payment_due_at": {
                                                     "type": "string"
+                                                },
+                                                "dispatch_due_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -51928,6 +51952,12 @@
                                                     "payment_due_at": {
                                                         "type": "string"
                                                     },
+                                                    "dispatch_due_at": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "refundable_amount": {
                                                         "type": "integer"
                                                     },
@@ -52393,6 +52423,12 @@
                                                 },
                                                 "payment_due_at": {
                                                     "type": "string"
+                                                },
+                                                "dispatch_due_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "refundable_amount": {
                                                     "type": "integer"
@@ -52926,6 +52962,12 @@
                                                 },
                                                 "payment_due_at": {
                                                     "type": "string"
+                                                },
+                                                "dispatch_due_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "refundable_amount": {
                                                     "type": "integer"
