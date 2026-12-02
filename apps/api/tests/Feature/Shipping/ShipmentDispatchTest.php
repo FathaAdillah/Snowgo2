@@ -11,6 +11,7 @@ use App\Modules\Payments\BankAccounts;
 use App\Modules\Shipping\FakeTrackingProvider;
 use App\Modules\Shipping\Packages;
 use App\Modules\Shipping\PollTracking;
+use App\Modules\Shipping\Tracking;
 use App\Support\Http\ApiProblem;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Console\Scheduling\Schedule;
@@ -633,8 +634,8 @@ it('maps Komerce delivery history statuses and deduplicates webhook retries', fu
         DB::table('order_items')->where('id', $item->order_item_id)->update(['shipped_qty' => DB::raw('qty-cancelled_qty')]);
     }
     $orderNo = DB::table('shipments')->where('id', $shipment->id)->value('provider_order_no');
-    expect(fn () => app(\App\Modules\Shipping\Tracking::class)->append($shipment->number, 'manual:override', 'DELIVERED', now(), null))
-        ->toThrow(\App\Support\Http\ApiProblem::class);
+    expect(fn () => app(Tracking::class)->append($shipment->number, 'manual:override', 'DELIVERED', now(), null))
+        ->toThrow(ApiProblem::class);
     Http::fake(['*history-airway-bill*' => Http::response(['meta' => ['status' => 'success'], 'data' => ['history' => [[
         'status' => $raw,
         'date' => now()->subMinute()->toISOString(),

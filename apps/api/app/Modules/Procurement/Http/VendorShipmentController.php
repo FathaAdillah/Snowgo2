@@ -13,6 +13,7 @@ use App\Support\Http\ApiProblem;
 use App\Support\Http\ApiResponse;
 use Dedoc\Scramble\Attributes\HeaderParameter;
 use Dedoc\Scramble\Attributes\Response;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ final class VendorShipmentController
         return ApiResponse::success($files)->header('Cache-Control', 'private, no-store');
     }
 
-    private function select()
+    private function select(): Builder
     {
         return DB::table('procurement_vendor_shipments as s')->join('procurement_batches as b', 'b.id', '=', 's.batch_id')
             ->leftJoin('suppliers as v', 'v.id', '=', 'b.supplier_id')
@@ -42,8 +43,8 @@ final class VendorShipmentController
                 's.status', 's.shipped_on', 's.eta_date', 's.note', 's.version', 's.batch_id');
     }
 
-    /** @param object $row */
-    private function data($row): array
+    /** @return array<string, mixed> */
+    private function data(object $row): array
     {
         return collect((array) $row)->except('batch_id')->all();
     }

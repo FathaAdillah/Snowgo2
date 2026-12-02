@@ -22,7 +22,7 @@ final class BatchReceipts
             throw BatchLifecycle::invalid();
         }
         if (! in_array($b->stage, ['AT_DESTINATION_WAREHOUSE', 'IMPORT_FEE_ASSESSMENT'], true)
-            && collect($data['items'])->contains(fn ($row) => $row['received_qty'] > 0)) {
+            && array_sum(array_column($data['items'], 'received_qty')) > 0) {
             throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Catat kedatangan di gudang tujuan Indonesia sebelum mengonfirmasi jumlah diterima.');
         }
         $reason = $data['reason_code'] ?? null;

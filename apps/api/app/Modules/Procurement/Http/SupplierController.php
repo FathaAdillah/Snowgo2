@@ -3,8 +3,8 @@
 namespace App\Modules\Procurement\Http;
 
 use App\Modules\Foundation\Audit\Journal;
-use App\Modules\Foundation\Idempotency\IdempotentMutation;
 use App\Modules\Foundation\Audit\Subject;
+use App\Modules\Foundation\Idempotency\IdempotentMutation;
 use App\Modules\Foundation\Outbox\Outbox;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiProblem;
@@ -90,7 +90,7 @@ final class SupplierController
                 $d['code'] = strtoupper($d['code']);
             }
             if (isset($d['country_code'])) {
-                $d['country_code'] = $d['country_code'] === null ? null : strtoupper($d['country_code']);
+                $d['country_code'] = strtoupper($d['country_code']);
             }
             $d['updated_at'] = now();
             try {

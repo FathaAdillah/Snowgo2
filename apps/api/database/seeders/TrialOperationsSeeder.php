@@ -33,6 +33,7 @@ final class TrialOperationsSeeder extends Seeder
                 DB::select("select pg_advisory_xact_lock(hashtextextended('trial-operations-v1', 0))");
                 if (DB::table('audit_logs')->where('action', 'TrialOperationsSeeded')->exists()) {
                     $this->vendorParcels();
+
                     return;
                 }
                 DB::statement('LOCK TABLE orders IN SHARE ROW EXCLUSIVE MODE');

@@ -6,8 +6,8 @@ use App\Modules\Orders\StockOwner;
 use App\Support\Http\ApiResponse;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -90,7 +90,7 @@ final class InventoryData
                 'v.sku', 'v.name as variant_name', 'p.name as product_name', 'w.name as warehouse_name');
     }
 
-    /** Released reservation history: ledger rows generated against one hold. */
+    /** @return array<int, object> Ledger rows generated against one hold. */
     public static function reservationEvents(int $id): array
     {
         return DB::table('inventory_movements')->where('reservation_id', $id)->orderBy('id')

@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration
 {
@@ -43,7 +44,7 @@ return new class extends Migration
                         WHERE gp.name='procurement.batch.manage') rp
                 WHERE p.name='procurement.supplier.manage' ON CONFLICT DO NOTHING;
             SQL);
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     /**
@@ -59,6 +60,6 @@ return new class extends Migration
             ALTER TABLE procurement_batches DROP COLUMN supplier_id;
             DROP TABLE suppliers;
             SQL);
-        app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 };
