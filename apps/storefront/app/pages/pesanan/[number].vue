@@ -3,6 +3,8 @@ definePageMeta({ middleware: 'customer', key: route => route.path })
 const base = '/orders/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/orders/{number}'>>('/api/v1' + base, { server: false, query: { include: 'totals' } })
 const o = computed(() => data.value?.data)
+// Accepted consents may later be voided or reissued, so the invoices remain the source of truth for amounts.
+const hasExtraCharges = computed(() => (o.value?.charge_consents ?? []).some(c => c.status === 'ACCEPTED'))
 const { busy, problem, run } = useCustomerAction()
 const reason = ref('')
 async function act(path: string, body: Record<string, unknown>, question: string) {
@@ -38,6 +40,7 @@ async function act(path: string, body: Record<string, unknown>, question: string
             :amounts="o"
             total-label="Total pesanan"
           />
+          <small v-if="hasExtraCharges">Total ini belum termasuk biaya tambahan yang disetujui; biaya tersebut ditagih lewat invoice terpisah di bawah.</small>
           <p v-if="o.address">
             {{ o.address.recipient }} · {{ o.address.line1 }} · {{ o.address.regions.district.name }} {{ o.address.postal_code }}
           </p>
