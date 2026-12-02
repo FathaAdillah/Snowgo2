@@ -633,6 +633,8 @@ it('maps Komerce delivery history statuses and deduplicates webhook retries', fu
         DB::table('order_items')->where('id', $item->order_item_id)->update(['shipped_qty' => DB::raw('qty-cancelled_qty')]);
     }
     $orderNo = DB::table('shipments')->where('id', $shipment->id)->value('provider_order_no');
+    expect(fn () => app(\App\Modules\Shipping\Tracking::class)->append($shipment->number, 'manual:override', 'DELIVERED', now(), null))
+        ->toThrow(\App\Support\Http\ApiProblem::class);
     Http::fake(['*history-airway-bill*' => Http::response(['meta' => ['status' => 'success'], 'data' => ['history' => [[
         'status' => $raw,
         'date' => now()->subMinute()->toISOString(),
@@ -870,6 +872,8 @@ it('limits claims to delivered shipment units, restocks once and waits for a del
     $secondNumber = ($this->write)('returns', $claim)->assertCreated()->json('data.number');
     ($this->write)('returns', $claim)->assertConflict()->assertJsonPath('code', 'QUANTITY_CONFLICT');
     ($this->staffSession)();
+    $this->getJson('/api/v1/admin/returns?customer_id='.$this->buyer->id)->assertOk()->assertJsonPath('meta.total', 2);
+    $this->getJson('/api/v1/admin/returns?customer_id='.$this->staff->id)->assertOk()->assertJsonPath('meta.total', 0);
     ($this->write)("admin/returns/$number/reviews", ['decision' => 'START'])->assertOk();
     ($this->write)("admin/returns/$number/reviews", ['decision' => 'REJECT', 'reason_code' => 'DAMAGED'])->assertOk();
     ($this->login)($this->buyer);
@@ -935,4 +939,23 @@ it('limits claims to delivered shipment units, restocks once and waits for a del
     expect(DB::table('order_items')->sole()->delivered_qty)->toBe(2)
         ->and(DB::table('inventory_movements')->where('type', 'REPLACEMENT')->sum('on_hand_delta'))->toEqual(-2)
         ->and(DB::table('order_transition_holds')->exists())->toBeFalse();
+});
+
+it('lists packages with customer names and creation timestamps for staff', function () {
+    ($this->login)($this->buyer);
+    app(CustomerCart::class)->set($this->buyer->id, $this->rts);
+    [$body] = ($this->finalQuote)($this->body);
+    ($this->confirm)($body)->assertCreated();
+    $o = DB::table('orders')->sole();
+    ($this->staffSession)();
+    DB::transaction(function () use ($o) {
+        app(StockReservations::class)->commit($o->id, 1);
+        DB::table('orders')->where('id', $o->id)->update(['status' => 'CONFIRMED', 'payment_status' => 'PAID']);
+        DB::table('invoices')->update(['status' => 'PAID']);
+    });
+    $number = ($this->write)('admin/shipments', ($this->plan)(), 'one')->assertOk()->json('data.number');
+    $row = $this->getJson('/api/v1/admin/shipments')->assertOk()->json('data.0');
+    expect($row['number'])->toBe($number)->and($row['customer_name'])->toBe('Buyer')
+        ->and($row['created_at'])->toContain('T')->toEndWith('Z')
+        ->and($row['order_number'])->toBe($o->number);
 });

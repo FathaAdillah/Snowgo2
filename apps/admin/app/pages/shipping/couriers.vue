@@ -2,7 +2,6 @@
 import type { InventoryAction } from '~/composables/useInventory'
 
 definePageMeta({ permission: 'shipping.courier.view' })
-const fields = { code: 'Kode', name: 'Nama' }
 const { can, user } = useAdminAuth()
 const groups = computed(() => [
   ...['manage', 'create', 'update'].every(action => can(`shipping.courier.${action}`)) ? [{ label: 'Kurir', value: 'couriers' }] : [],
@@ -27,22 +26,30 @@ async function saved() {
 </script>
 
 <template>
-  <section v-if="user?.modes.shipping === 'rajaongkir'">
-    <UAlert
-      color="info"
-      title="Menu ini tidak dipakai pada mode RajaOngkir"
-    />
-  </section>
-  <section
+  <UAlert
+    v-if="user?.modes.shipping === 'rajaongkir'"
+    color="info"
+    title="Menu ini tidak dipakai pada mode RajaOngkir"
+  />
+  <AdminPage
     v-else
-    class="space-y-4"
+    title="Kurir"
+    description="Daftar kurir yang bisa dipakai untuk mengirim paket. Data disalin dari penyedia tarif; ubah hanya bila penyedia menambah atau menonaktifkan kurir."
   >
     <UCard v-if="can('shipping.provider.sync') && groups.length">
+      <template #header>
+        <h2 class="font-semibold">
+          Sinkronisasi dari API.co.id
+        </h2>
+      </template>
+      <p class="mb-3 text-sm text-muted">
+        Menarik daftar master terbaru (kurir atau wilayah) dari penyedia API.co.id tanpa mengubah ID dan status aktif data lokal.
+      </p>
       <form
         class="flex flex-wrap items-end gap-3"
         @submit.prevent="sync"
       >
-        <UFormField label="Master API.co.id">
+        <UFormField label="Daftar master">
           <USelect
             v-model="group"
             :items="groups"
@@ -52,6 +59,7 @@ async function saved() {
         <UFormField
           v-if="needsParent"
           :label="group === 'cities' ? 'Kode provinsi provider' : 'Kode kota/kabupaten provider'"
+          hint="Kode wilayah di sistem API.co.id, bukan kode wilayah lokal."
         >
           <UInput
             v-model="parent"
@@ -76,7 +84,7 @@ async function saved() {
       resource="couriers"
       grant="shipping.courier"
       title="Kurir"
-      :fields="fields"
+      :fields="{ code: 'Kode', name: 'Nama' }"
     />
-  </section>
+  </AdminPage>
 </template>

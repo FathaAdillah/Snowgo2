@@ -212,3 +212,11 @@ it('suppresses rate traffic for all routes until reset_at and can resume afterwa
     expect(CourierApi::get('v2/rates'))->toBe([]);
     Http::assertSentCount(2);
 });
+
+it('returns readable courier, service and region names on shipping master lists', function () {
+    courierStaff($this);
+    $this->getJson('/api/v1/admin/courier-services')->assertOk()->assertJsonPath('data.0.courier_name', 'Local Courier');
+    $rate = $this->getJson('/api/v1/admin/shipping-rates')->assertOk()->json('data.0');
+    expect($rate['service_name'])->toBe('Regular')->and($rate['courier_name'])->toBe('Local Courier')
+        ->and($rate['origin_name'])->toBe('DISTRICT')->and($rate['destination_name'])->toBe('DISTRICT');
+});

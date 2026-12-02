@@ -170,3 +170,17 @@ it('handles an Excel UTF-8 BOM before a quoted CSV header', function () {
     expect(RegionBatch::csv($disk->readStream('excel.csv'))->import(null))->toBe(1);
     $this->assertDatabaseHas('regions', ['code' => 'ID']);
 });
+
+it('filters regions by hierarchy level and parent code for browsing', function () {
+    $this->staff->givePermissionTo('geography.region.view');
+    $parent = null;
+    foreach (['COUNTRY' => 'ID', 'PROVINCE' => '11', 'CITY' => '11.01', 'DISTRICT' => '11.01.01'] as $kind => $code) {
+        $parent = DB::table('regions')->insertGetId(['kind' => $kind, 'code' => $code, 'name' => $kind.' '.$code, 'parent_id' => $parent]);
+    }
+    $api = $this->api;
+    $api('GET', 'regions?kind=PROVINCE')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.code', '11');
+    $api('GET', 'regions?parent=11')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.code', '11.01');
+    $api('GET', 'regions?parent=11.01&kind=CITY')->assertOk()->assertJsonPath('meta.total', 0);
+    $api('GET', 'regions?kind=VILLAGE')->assertUnprocessable();
+    $api('GET', 'regions?bogus=1')->assertUnprocessable();
+});

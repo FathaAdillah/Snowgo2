@@ -20,7 +20,8 @@ final class RegionController
     #[Response(200, 'Paginated reference data', type: 'array{success:bool,message:string,data:list<'.self::ROW.'>,meta:array{request_id:string,page:int,last_page:int,per_page:int,total:int}}')]
     public function index(Request $request, References $refs): JsonResponse
     {
-        return $refs->page($request, Master::Region, $request->validate(References::ADMIN_FILTERS));
+        return $refs->page($request, Master::Region, $request->validate([...References::ADMIN_FILTERS,
+            'kind' => 'sometimes|required|string|'.References::REGION_KINDS, 'parent' => 'sometimes|required|string|max:48']));
     }
 
     #[Response(200, 'Reference detail', type: self::ONE)]
