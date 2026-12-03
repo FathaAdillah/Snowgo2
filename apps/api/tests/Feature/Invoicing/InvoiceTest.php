@@ -52,9 +52,15 @@ beforeEach(function () {
 
 it('keeps invoice reads and private downloads scoped to the verified owner', function () {
     $this->getJson('/api/v1/invoices?order='.$this->order)->assertOk()->assertJsonPath('meta.total', 1);
+    $this->getJson('/api/v1/invoices?group=payment&summary=1')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('meta.summary.issued', 1)
+        ->assertJsonFragment(['type' => 'DOMESTIC_SHIPPING']);
+    $this->getJson('/api/v1/invoices?group=shipping')->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson('/api/v1/invoices?group=tax&summary=1')->assertOk()->assertJsonPath('meta.total', 0)->assertJsonPath('meta.summary.total', 1);
+    $this->getJson('/api/v1/invoices?group=payment&status=PAID&summary=1')->assertOk()->assertJsonPath('meta.total', 0)->assertJsonPath('meta.summary.paid', 0);
     $this->getJson($this->url)->assertOk()->assertJsonPath('data.items.0.description', 'Album 한정판')->assertJsonPath('data.pdf_ready', false);
     $this->getJson($this->url.'/pdf')->assertConflict()->assertJsonPath('code', 'FILE_NOT_READY');
     ($this->login)(User::factory()->create());
+    $this->getJson('/api/v1/invoices?summary=1')->assertOk()->assertJsonPath('meta.summary.total', 0);
     $this->getJson('/api/v1/invoices')->assertOk()->assertJsonPath('meta.total', 0);
     $this->getJson($this->url)->assertNotFound();
     $this->getJson($this->url.'/pdf')->assertNotFound();

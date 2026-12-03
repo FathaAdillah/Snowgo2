@@ -19,22 +19,40 @@ final class InvoiceController
     {
         $owner = $this->owner($request);
         $data = $request->validate([...ApiInput::PAGE, 'order' => 'sometimes|required|string|max:40', 'status' => 'sometimes|required|string|in:ISSUED,VOID,PAID',
-            'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d']);
+            'from' => 'sometimes|required|date_format:Y-m-d', 'to' => 'sometimes|required|date_format:Y-m-d',
+            'group' => 'sometimes|required|string|in:payment,tax,shipping', 'summary' => 'sometimes|required|string|in:1']);
         ApiInput::fields($request, $data);
         if (isset($data['from'],$data['to']) && $data['to'] < $data['from']) {
             throw ValidationException::withMessages(['to' => 'Must not precede from.']);
         }
-        $rows = InvoiceDirectory::rows($owner)->when($data['order'] ?? null, fn ($q, $s) => $q->where('o.number', $s))
-            ->when($data['status'] ?? null, fn ($q, $s) => $q->where('i.status', $s));
+        $rows = InvoiceDirectory::rows($owner)->when($data['order'] ?? null, fn ($q, $s) => $q->where('o.number', $s));
         if ($from = $request->date('from', tz: 'Asia/Jakarta')) {
             $rows->where('i.issued_at', '>=', $from->startOfDay()->toIso8601String());
         }
         if ($to = $request->date('to', tz: 'Asia/Jakarta')) {
             $rows->where('i.issued_at', '<', $to->startOfDay()->addDay()->toIso8601String());
         }
-        $p = $rows->orderByDesc('i.id')->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
+        $meta = [];
+        if (isset($data['summary'])) {
+            $counts = (clone $rows)->select('i.status')->selectRaw('count(*) as n')->groupBy('i.status')->pluck('n', 'i.status');
+            $meta['summary'] = ['total' => (int) $counts->sum(), 'issued' => (int) $counts->get('ISSUED', 0), 'paid' => (int) $counts->get('PAID', 0)];
+        }
+        $types = match ($data['group'] ?? null) {
+            'payment' => ['PRODUCT'],
+            'tax' => ['IMPORT_TAX', 'INTERNATIONAL_SHIPPING'],
+            'shipping' => ['DOMESTIC_SHIPPING'],
+            default => [],
+        };
+        if ($types !== []) {
+            $rows->whereExists(fn ($q) => $q->selectRaw('1')->from('invoice_items as item')->whereColumn('item.invoice_id', 'i.id')->whereIn('item.line_type', $types));
+        }
+        if (($data['group'] ?? null) === 'shipping') {
+            $rows->whereIn('o.selling_method', ['PREORDER', 'REQUEST_ORDER'])->where('i.purpose', 'ADDITIONAL_CHARGE');
+        }
+        $p = $rows->when($data['status'] ?? null, fn ($q, $s) => $q->where('i.status', $s))->orderByDesc('i.id')
+            ->paginate((int) ($data['per_page'] ?? 20), page: (int) ($data['page'] ?? 1));
 
-        return ApiResponse::success(array_map(InvoiceDirectory::data(...), $p->items()), meta: ['page' => $p->currentPage(), 'per_page' => $p->perPage(), 'total' => $p->total(), 'last_page' => $p->lastPage()])->header('Cache-Control', 'private, no-store');
+        return ApiResponse::success(array_map(InvoiceDirectory::data(...), $p->items()), meta: $meta + ['page' => $p->currentPage(), 'per_page' => $p->perPage(), 'total' => $p->total(), 'last_page' => $p->lastPage()])->header('Cache-Control', 'private, no-store');
     }
 
     #[Response(200, 'Invoice snapshot', type: InvoiceDirectory::ONE)]

@@ -33,7 +33,11 @@ watch([vaMethods, qrisMethod], ([banks, qris]) => {
 <template>
   <section class="stack">
     <NuxtLink to="/invoice">← Semua tagihan</NuxtLink>
-    <h1>Detail tagihan</h1>
+    <StoreHeading
+      section="Pusat pembayaran"
+      title="Detail tagihan"
+      description="Periksa rincian biaya dan batas pembayaran pesananmu."
+    />
     <StoreResult
       :status="status"
       @retry="refresh()"
@@ -42,7 +46,7 @@ watch([vaMethods, qrisMethod], ([banks, qris]) => {
         <div class="panel stack">
           <h2>{{ i.number }}</h2>
           <NuxtLink :to="'/pesanan/' + i.order_number">{{ i.order_number }}</NuxtLink>
-          <p>{{ invoiceState[i.status] }} · {{ invoicePurpose[i.purpose] }} · Jatuh tempo {{ customerDate(i.due_at) }}</p>
+          <p>{{ invoiceState[i.status] }} · {{ customerInvoiceTitle(i) }} · Jatuh tempo {{ customerDate(i.due_at) }}</p>
           <div
             v-for="(line, index) in i.items"
             :key="index"
@@ -60,7 +64,7 @@ watch([vaMethods, qrisMethod], ([banks, qris]) => {
             label="Unduh PDF privat"
           />
           <p v-else>
-            PDF {{ i.pdf_status }}. <button @click="refresh()">
+            PDF <OrderStatusBadge :value="i.pdf_status" />. <button @click="refresh()">
               Periksa lagi
             </button>
           </p>
@@ -111,14 +115,30 @@ watch([vaMethods, qrisMethod], ([banks, qris]) => {
           >
             <label>Metode pembayaran
               <select v-model="paymentType">
-                <option value="va" :disabled="!vaMethods.length">Virtual Account</option>
-                <option value="qris" :disabled="!qrisMethod">QRIS</option>
+                <option
+                  value="va"
+                  :disabled="!vaMethods.length"
+                >Virtual Account</option>
+                <option
+                  value="qris"
+                  :disabled="!qrisMethod"
+                >QRIS</option>
               </select>
             </label>
             <label v-if="paymentType === 'va'">Bank
-              <select v-model="channel" required>
-                <option value="" disabled>Pilih bank</option>
-                <option v-for="method in vaMethods" :key="method.bank_code" :value="method.bank_code">
+              <select
+                v-model="channel"
+                required
+              >
+                <option
+                  value=""
+                  disabled
+                >Pilih bank</option>
+                <option
+                  v-for="method in vaMethods"
+                  :key="method.bank_code"
+                  :value="method.bank_code"
+                >
                   {{ method.display_name }}
                 </option>
               </select>
