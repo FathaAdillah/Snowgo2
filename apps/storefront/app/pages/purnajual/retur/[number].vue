@@ -9,12 +9,18 @@ async function dispatch() {
   await customerWrite(base + '/dispatches', 'POST', { tracking_number: tracking.value })
   await refresh()
 }
+const { data: reasons } = await useFetch<StoreRead<'/customer-reasons'>>('/api/v1/customer-reasons', { server: false, query: { domain: 'returns' } })
+const reasonLabel = computed(() => reasons.value?.data.find(item => item.code === r.value?.reason_code)?.label)
 </script>
 
 <template>
   <section class="stack">
     <NuxtLink to="/purnajual">← Refund & Retur</NuxtLink>
-    <h1>Detail retur</h1>
+    <StoreHeading
+      section="Bantuan pesanan"
+      title="Detail retur"
+      description="Periksa status dan petunjuk pengembalian barang."
+    />
     <StoreResult
       :status="status"
       @retry="refresh()"
@@ -22,7 +28,7 @@ async function dispatch() {
       <template v-if="r">
         <div class="panel stack">
           <h2>{{ r.number }}</h2>
-          <p>{{ r.status }} · {{ r.reason_code }}</p>
+          <p><OrderStatusBadge :value="r.status" /> <span v-if="reasonLabel"> · {{ reasonLabel }}</span></p>
           <NuxtLink :to="'/pengiriman/' + r.shipment_number">Paket {{ r.shipment_number }}</NuxtLink>
           <p v-if="r.instructions">
             Instruksi toko · {{ r.instructions }}
@@ -31,7 +37,7 @@ async function dispatch() {
             Resi retur · {{ r.customer_tracking_number }}
           </p>
           <p v-if="r.resolution">
-            {{ r.resolution }} · {{ r.outcome_note }}
+            <OrderStatusBadge :value="r.resolution" /> · {{ r.outcome_note }}
           </p>
           <NuxtLink
             v-if="r.refund_number"
@@ -51,7 +57,7 @@ async function dispatch() {
             v-for="f in r.evidence"
             :key="f.id"
           >
-            {{ f.status }} <PrivateDownload
+            <OrderStatusBadge :value="f.status" /> <PrivateDownload
               v-if="f.status === 'READY'"
               :path="'/files/' + f.id + '/download'"
               label="Unduh bukti"

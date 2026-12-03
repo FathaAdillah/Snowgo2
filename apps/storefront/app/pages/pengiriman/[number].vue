@@ -18,7 +18,11 @@ async function claim() {
 
 <template>
   <section class="stack">
-    <h1>Pelacakan paket</h1>
+    <StoreHeading
+      section="Pengiriman"
+      title="Pelacakan paket"
+      description="Ikuti perjalanan paket setelah barang diserahkan ke kurir."
+    />
     <StoreResult
       :status="status"
       @retry="refresh()"
@@ -27,7 +31,7 @@ async function claim() {
         <section class="panel stack">
           <h2>{{ s.number }}</h2>
           <NuxtLink :to="'/pesanan/' + s.order_number">{{ s.order_number }}</NuxtLink>
-          <p>{{ s.carrier_label || (s.provider === 'KOMERCE' ? 'Komerce' : 'Kurir belum tersedia') }} · {{ s.service_code }} · {{ s.status }}</p>
+          <p>{{ s.carrier_label || (s.provider === 'KOMERCE' ? 'Komerce' : 'Kurir belum tersedia') }} · {{ s.service_code }} · <OrderStatusBadge :value="s.status" /></p>
           <p>Resi/AWB {{ s.tracking_number || 'belum tersedia' }}</p>
           <p
             v-for="item in s.items"
@@ -45,7 +49,7 @@ async function claim() {
             v-for="(e, i) in s.tracking"
             :key="i"
           >
-            {{ e.occurred_at }} · {{ e.status }}
+            {{ e.occurred_at }} · <OrderStatusBadge :value="e.status" />
           </p>
         </section>
         <details

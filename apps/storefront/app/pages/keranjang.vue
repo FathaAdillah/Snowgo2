@@ -118,7 +118,11 @@ async function checkout(event: MouseEvent) {
 
 <template>
   <section class="stack checkout-page">
-    <h1>Keranjang</h1>
+    <StoreHeading
+      section="Belanja / Checkout"
+      title="Keranjang"
+      description="Periksa varian, jumlah, dan pembayaran sebelum mengonfirmasi pesanan."
+    />
     <p
       ref="errorSummary"
       :class="{ 'sr-only': !problem }"
@@ -163,7 +167,7 @@ async function checkout(event: MouseEvent) {
         >
           <div>
             <h3>{{ item.sku }}</h3>
-            <small>{{ item.campaign_slug || 'Siap kirim' }} · {{ item.term === 'DEPOSIT' ? 'DP' : 'Penuh' }}</small>
+            <small>{{ item.campaign_slug ? 'Preorder' : 'Siap kirim' }} · {{ item.term === 'DEPOSIT' ? 'DP' : 'Penuh' }}</small>
             <p>{{ rupiah(item.display_unit_amount) }}</p>
             <p v-if="item.availability !== 'AVAILABLE'">
               {{ item.availability === 'PRICE_CHANGED' ? 'Harga berubah. Periksa harga di pratinjau checkout.' : 'Penawaran tidak tersedia.' }}
@@ -230,7 +234,7 @@ async function checkout(event: MouseEvent) {
                 v-for="o in shippingOptions"
                 :key="o.id"
                 :value="o.id"
-              >{{ o.carrier_label }} · {{ o.service_code }} · {{ rupiah(o.amount) }} · {{ o.estimated_days_from }}–{{ o.estimated_days_to }} hari · {{ o.source === 'MANUAL' ? 'Tarif toko' : 'Tarif kurir' }}</option>
+              >{{ o.carrier_label }} · {{ o.service_code }} · {{ rupiah(o.amount) }} · {{ o.estimated_days_from }}–{{ o.estimated_days_to }} hari · RajaOngkir</option>
             </select>
             </label>
             <small
@@ -243,8 +247,14 @@ async function checkout(event: MouseEvent) {
               class="list-row"
             >
               <div>
-                <h3>{{ g.campaign_slug || 'Siap kirim' }}</h3>
-                <small>Barang {{ rupiah(g.subtotal_amount) }} · Diskon {{ rupiah(g.discount_amount) }} · Pajak {{ rupiah(g.tax_amount) }} · Ongkir {{ rupiah(g.shipping_amount) }}</small>
+                <h3>{{ g.campaign_slug ? 'Preorder' : 'Siap kirim' }}</h3>
+                <small>Barang {{ rupiah(g.subtotal_amount) }} · Diskon {{ rupiah(g.discount_amount) }} · Pajak {{ rupiah(g.tax_amount) }}</small>
+                <p v-if="g.method === 'READY_TO_SHIP'">
+                  Ongkir {{ rupiah(g.shipping_amount) }} sudah termasuk dalam tagihan ini.
+                </p>
+                <p v-else>
+                  Ongkir lokal preorder ditagihkan terpisah setelah kamu menyetujui biaya pengiriman.
+                </p>
               </div>
               <div>
                 {{ rupiah(g.total_amount) }}<small>Bayar sekarang {{ rupiah(g.due_now_amount) }}</small>

@@ -29,7 +29,10 @@ useSeoMeta({ title: 'Akun · Snowe GO', robots: 'noindex' })
 
 <template>
   <section class="panel narrow stack">
-    <h1>{{ title }}</h1>
+    <StoreHeading
+      section="Ruang pelanggan"
+      :title="title"
+    />
     <form @submit.prevent="submit">
       <label v-if="tab === 'register'">Nama<input
         v-model="name"
@@ -52,9 +55,12 @@ useSeoMeta({ title: 'Akun · Snowe GO', robots: 'noindex' })
         :autocomplete="tab === 'login' ? 'current-password' : 'new-password'"
       >
       </label>
-      <button :disabled="busy">
+      <BaseButton
+        type="submit"
+        :loading="busy"
+      >
         {{ tab === 'reset' ? 'Kirim tautan' : title }}
-      </button>
+      </BaseButton>
     </form>
     <p
       v-if="problem"

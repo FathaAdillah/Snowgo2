@@ -2,7 +2,7 @@
 const { data: products, status, error, refresh } = await useFetch<StoreRead<'/products'>>('/api/v1/products', { query: { per_page: 8 } })
 const { data: categories } = await useFetch<StoreRead<'/categories'>>('/api/v1/categories', { query: { per_page: 100 } })
 const { data: content } = await useFetch<StoreRead<'/content'>>('/api/v1/content')
-const banner = computed(() => content.value?.data.find(e => e.type === 'BANNER' && e.media_url))
+const banners = computed(() => content.value?.data.filter(e => e.type === 'BANNER' && e.media_url) ?? [])
 const featured = computed(() => content.value?.data.filter(e => e.type === 'FEATURED') ?? [])
 const services = [
   { icon: 'truck', title: 'Pengiriman Cepat', detail: 'Dari luar negeri ke Indonesia' },
@@ -17,18 +17,7 @@ useStoreSeo(() => 'Snowe GO · Siap Kirim, Preorder & Request Order', () => 'Bel
     <h1 class="sr-only">
       Snowe GO
     </h1>
-    <NuxtLink
-      class="hero"
-      :to="banner ? '/konten/' + banner.slug : '/shop'"
-    >
-      <img
-        :src="banner?.media_url || '/brand/snow-hero.jpeg'"
-        :alt="banner?.title || 'Selamat datang di Snowe GO. Belanja sekarang.'"
-        fetchpriority="high"
-        width="1280"
-        height="720"
-      >
-    </NuxtLink>
+    <BannerCarousel :banners="banners" />
     <div class="service-strip">
       <div
         v-for="s in services"
@@ -37,13 +26,13 @@ useStoreSeo(() => 'Snowe GO · Siap Kirim, Preorder & Request Order', () => 'Bel
         <SnowIcon :name="s.icon" />
         <span>
           <strong>{{ s.title }}</strong>
-          <small>{{ s.detail }} ♡</small>
+          <small>{{ s.detail }}</small>
         </span>
       </div>
     </div>
     <section v-if="categories?.data.length">
       <div class="section-title">
-        <h2>Belanja Berdasarkan Kategori ♡</h2>
+        <h2>Belanja berdasarkan kategori</h2>
         <NuxtLink to="/shop">Lihat semua →</NuxtLink>
       </div>
       <div class="category-tiles">
@@ -71,7 +60,7 @@ useStoreSeo(() => 'Snowe GO · Siap Kirim, Preorder & Request Order', () => 'Bel
     </section>
     <section>
       <div class="section-title">
-        <h2>Produk Terbaru</h2>
+        <div><span class="eyebrow">Koleksi aktif</span><h2>Produk Terbaru</h2></div>
         <NuxtLink to="/shop">Lihat semua →</NuxtLink>
       </div>
       <p

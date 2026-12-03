@@ -31,10 +31,13 @@ async function act(path: string, body: Record<string, unknown>, question: string
       @retry="refresh()"
     >
       <template v-if="o">
-        <h1>Detail pesanan</h1>
+        <StoreHeading
+          section="Pesanan saya"
+          title="Detail pesanan"
+        />
         <div class="panel stack">
           <h2>{{ o.number }}</h2>
-          <p>{{ o.method }} · {{ o.status }} · {{ o.payment_status }} · {{ o.fulfillment_status }}</p>
+          <p><OrderStatusBadge :value="o.method" /> · <OrderStatusBadge :value="o.status" /> · <OrderStatusBadge :value="o.payment_status" /> · <OrderStatusBadge :value="o.fulfillment_status" /></p>
           <div
             v-for="(i, n) in o.items"
             :key="i.id ?? n"
@@ -84,14 +87,14 @@ async function act(path: string, body: Record<string, unknown>, question: string
             class="stack"
           >
             <p><strong>{{ s.name }}</strong></p>
-            <ol>
+            <ol class="order-timeline">
               <li
                 v-for="m in s.milestones"
                 :key="m.key"
                 :class="{ subtle: !m.reached_at }"
               >
                 <span aria-hidden="true">{{ m.reached_at ? '✓' : '○' }}</span>
-                {{ milestoneLabels[m.key] ?? m.key }}
+                {{ milestoneLabels[m.key] ?? 'Pembaruan pengadaan' }}
                 <time
                   v-if="m.reached_at"
                   :datetime="m.reached_at"
@@ -107,7 +110,7 @@ async function act(path: string, body: Record<string, unknown>, question: string
           class="panel stack"
         >
           <h2>Biaya tambahan · {{ rupiah(c.amount) }}</h2>
-          <p>{{ c.status }} · {{ c.expires_at }}</p>
+          <p><OrderStatusBadge :value="c.status" /> · {{ c.expires_at }}</p>
           <p
             v-for="(l, i) in c.lines"
             :key="i"
@@ -139,7 +142,7 @@ async function act(path: string, body: Record<string, unknown>, question: string
             v-for="(h, i) in o.history"
             :key="i"
           >
-            {{ h.occurred_at }} · {{ h.to_status }}
+            {{ h.occurred_at }} · <OrderStatusBadge :value="h.to_status" />
           </p>
         </div>
         <details

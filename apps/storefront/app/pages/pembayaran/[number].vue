@@ -59,7 +59,11 @@ async function cancel() {
 
 <template>
   <section class="stack">
-    <h1>Pembayaran transfer</h1>
+    <StoreHeading
+      section="Pusat pembayaran"
+      title="Instruksi pembayaran"
+      description="Gunakan metode dan nominal yang tercantum pada transaksi ini."
+    />
     <StoreResult
       :status="viewStatus"
       @retry="refresh()"
@@ -67,9 +71,12 @@ async function cancel() {
       <template v-if="payment">
         <div class="panel stack">
           <h2>{{ payment.number }}</h2>
-          <p>{{ payment.status }} · Batas waktu {{ paymentDeadline?.startsWith('9999') ? 'tanpa batas' : paymentDeadline }}</p>
+          <p><OrderStatusBadge :value="payment.status" /> · Batas waktu {{ paymentDeadline?.startsWith('9999') ? 'tanpa batas' : paymentDeadline }}</p>
           <strong>{{ rupiah(payment.amount) }}</strong>
-          <div v-if="payment.provider === 'KOMERCE'" class="stack">
+          <div
+            v-if="payment.provider === 'KOMERCE'"
+            class="stack"
+          >
             <p>Metode: {{ payment.channel?.toUpperCase() || 'QRIS' }} · Referensi: {{ payment.external_ref }}</p>
             <div v-if="payment.account_number">
               <h3>Nomor Virtual Account</h3>
@@ -111,8 +118,7 @@ async function cancel() {
           v-if="gatewayInstructionsUnavailable"
           class="panel"
         >
-          <UAlert
-            color="info"
+          <BaseAlert
             title="Pembayaran online (VA/QRIS) sedang disiapkan. Hubungi toko."
           />
         </section>

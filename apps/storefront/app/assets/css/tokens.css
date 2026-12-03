@@ -1,0 +1,51 @@
+@font-face {
+  font-family: Quicksand;
+  src: url('/brand/quicksand.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+}
+:root {
+  --primary: #36a9e8;
+  --primary-hover: #2196d3;
+  --ice: #eaf6fc;
+  --header: #c7eafb;
+  --accent: #fa719f;
+  --blush: #fcebf2;
+  --wash: #f4f9fc;
+  --sheet: #fff;
+  --ink: #164d70;
+  --muted-brand: #7295ac;
+  --edge: #d4e7f4;
+  --success: #25845b;
+  --mint: #ddf5e7;
+  --warning: #d99a25;
+  --danger: #dc5c78;
+  --purple: #8055ae;
+  /* Contrast-safe foregrounds for small text and white button labels. */
+  --action: #176b98;
+  --action-hover: #105678;
+  --pink: #a52b61;
+  --muted: #506e80;
+  --danger-ink: #922640;
+  --warning-ink: #795411;
+  --success-ink: #196244;
+  --sand: #fff5da;
+  --lilac: #f4edfb;
+  --neutral: #edf1f3;
+  --control-border: #8aaabc;
+  --sky: var(--primary);
+  --line: var(--edge);
+  --veil: rgb(22 77 112 / .42);
+  --shadow: 0 8px 24px -15px rgb(22 77 112 / .28);
+  --curve: 20px;
+  --radius-sm: 8px;
+  --radius-input: 12px;
+  --radius-dialog: 24px;
+  --pill: 999px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+  --display: Fredoka, sans-serif;
+  --body: Quicksand, sans-serif;
+  --duration: 180ms;
+  --container: 1344px;
+}

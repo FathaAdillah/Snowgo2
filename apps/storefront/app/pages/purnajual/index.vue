@@ -8,7 +8,11 @@ const returns = await useFetch<StoreRead<'/returns'>>('/api/v1/returns', { serve
 
 <template>
   <section class="stack">
-    <h1>Refund & Retur</h1>
+    <StoreHeading
+      section="Bantuan pesanan"
+      title="Refund &amp; retur"
+      description="Pantau pengembalian dana dan pengembalian barangmu."
+    />
     <CustomerLinks />
     <h2>Refund</h2>
     <StoreResult
@@ -22,7 +26,7 @@ const returns = await useFetch<StoreRead<'/returns'>>('/api/v1/returns', { serve
         :key="r.number"
         class="list-row"
         :to="'/purnajual/refund/' + r.number"
-      >{{ r.number }} · {{ rupiah(r.requested_amount) }} <span class="badge">{{ r.status }}</span>
+      >{{ r.number }} · {{ rupiah(r.requested_amount) }} <OrderStatusBadge :value="r.status" />
       </NuxtLink>
     </StoreResult>
     <nav class="actions">
@@ -51,7 +55,7 @@ const returns = await useFetch<StoreRead<'/returns'>>('/api/v1/returns', { serve
         :key="r.number"
         class="list-row"
         :to="'/purnajual/retur/' + r.number"
-      >{{ r.number }} · {{ r.shipment_number }} <span class="badge">{{ r.status }}</span>
+      >{{ r.number }} · {{ r.shipment_number }} <OrderStatusBadge :value="r.status" />
       </NuxtLink>
     </StoreResult>
     <nav class="actions">

@@ -6,7 +6,11 @@ const { data, status, refresh } = await useFetch<StoreRead<'/orders'>>('/api/v1/
 
 <template>
   <section class="stack">
-    <h1>Pesanan saya</h1>
+    <StoreHeading
+      section="Ruang pelanggan"
+      title="Pesanan saya"
+      description="Pilih pesanan untuk melihat rincian barang, tagihan, dan perjalanan paket."
+    />
     <CustomerLinks />
     <StoreResult
       :status="status"
@@ -22,24 +26,16 @@ const { data, status, refresh } = await useFetch<StoreRead<'/orders'>>('/api/v1/
       >
         <div>
           <h3>{{ o.number }}</h3>
-          <small>{{ o.method }} · {{ o.status }} · {{ o.created_at }}</small>
+          <small><OrderStatusBadge :value="o.method" /> · <OrderStatusBadge :value="o.status" /> · {{ o.created_at }}</small>
         </div>
         <strong>{{ rupiah(o.total_amount) }}</strong>
       </NuxtLink>
     </StoreResult>
-    <div class="actions">
-      <button
-        v-if="page > 1"
-        @click="page--"
-      >
-        Sebelumnya
-      </button>
-      <button
-        v-if="data && page < data.meta.last_page"
-        @click="page++"
-      >
-        Berikutnya
-      </button>
-    </div>
+    <BasePagination
+      v-if="data"
+      :page="page"
+      :last="data.meta.last_page"
+      @change="page = $event"
+    />
   </section>
 </template>

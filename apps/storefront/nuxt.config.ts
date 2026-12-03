@@ -17,7 +17,7 @@ export default defineNuxtConfig({
     }
   },
 
-  css: ['~/assets/css/main.css'],
+  css: ['~/assets/css/tokens.css', '~/assets/css/main.css', '~/assets/css/atelier.css', '~/assets/css/system.css'],
 
   runtimeConfig: {
     // Private Laravel upstream (Nginx/PHP-FPM); override with NUXT_API_INTERNAL_ORIGIN.
@@ -26,6 +26,7 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    '/drops': { redirect: '/shop?method=PO' },
     ...Object.fromEntries(['/akun', '/akun/**', '/favorit', '/keranjang', '/pesanan', '/pesanan/**', '/invoice/**', '/pembayaran/**', '/pengiriman/**', '/purnajual', '/purnajual/**', '/request-order', '/request-order/**', '/masuk', '/verify-email', '/reset-password', '/auth/**'].map(path => [path, { ssr: false, headers: { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex', 'referrer-policy': 'strict-origin' } }])),
     '/**': { headers: { 'x-frame-options': 'DENY', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin' } }
   },

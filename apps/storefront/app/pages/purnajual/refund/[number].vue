@@ -3,12 +3,18 @@ definePageMeta({ middleware: 'customer', key: route => route.path })
 const path = '/api/v1/refunds/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/refunds/{number}'>>(path, { server: false })
 const r = computed(() => data.value?.data)
+const { data: reasons } = await useFetch<StoreRead<'/customer-reasons'>>('/api/v1/customer-reasons', { server: false, query: { domain: 'refunds' } })
+const reasonLabel = computed(() => reasons.value?.data.find(item => item.code === r.value?.reason_code)?.label)
 </script>
 
 <template>
   <section class="stack">
     <NuxtLink to="/purnajual">← Refund & Retur</NuxtLink>
-    <h1>Detail refund</h1>
+    <StoreHeading
+      section="Bantuan pesanan"
+      title="Detail refund"
+      description="Lihat perkembangan pengembalian dana."
+    />
     <StoreResult
       :status="status"
       @retry="refresh()"
@@ -16,7 +22,7 @@ const r = computed(() => data.value?.data)
       <template v-if="r">
         <section class="panel stack">
           <h2>{{ r.number }}</h2>
-          <p>{{ r.status }} · {{ r.reason_code }}</p>
+          <p><OrderStatusBadge :value="r.status" /> <span v-if="reasonLabel"> · {{ reasonLabel }}</span></p>
           <p>Diajukan {{ rupiah(r.requested_amount) }}</p>
           <p v-if="r.approved_amount != null">
             Disetujui {{ rupiah(r.approved_amount) }}
@@ -32,7 +38,7 @@ const r = computed(() => data.value?.data)
             v-for="f in r.evidence"
             :key="f.id"
           >
-            <span>{{ f.status }}</span>
+            <span><OrderStatusBadge :value="f.status" /></span>
             <PrivateDownload
               v-if="f.status === 'READY'"
               :path="'/files/' + f.id + '/download'"

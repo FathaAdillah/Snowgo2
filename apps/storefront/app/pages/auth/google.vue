@@ -53,10 +53,11 @@ async function confirm() {
 </script>
 
 <template>
-  <section class="max-w-md space-y-4">
-    <h1 class="text-2xl font-semibold">
-      Akun Google
-    </h1>
+  <section class="panel narrow stack">
+    <StoreHeading
+      section="Keamanan akun"
+      title="Akun Google"
+    />
     <p
       v-if="busy"
       role="status"
@@ -90,12 +91,12 @@ async function confirm() {
           class="block w-full rounded border p-2"
         >
       </label>
-      <button
+      <BaseButton
         type="submit"
-        class="rounded bg-slate-900 px-4 py-2 text-white"
+        :loading="busy"
       >
         Tautkan akun
-      </button>
+      </BaseButton>
     </form>
     <p v-else-if="currentEmail">
       Anda masuk sebagai {{ currentEmail }}.

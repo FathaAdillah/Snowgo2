@@ -23,7 +23,10 @@ async function submit() {
 
 <template>
   <section class="panel narrow stack">
-    <h1>{{ reset ? 'Atur ulang password' : 'Verifikasi email' }}</h1>
+    <StoreHeading
+      section="Keamanan akun"
+      :title="reset ? 'Atur ulang password' : 'Verifikasi email'"
+    />
     <form
       v-if="!done && (token || reset)"
       @submit.prevent="submit"

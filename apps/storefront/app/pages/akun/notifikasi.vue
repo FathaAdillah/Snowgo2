@@ -40,7 +40,11 @@ async function markRead(id: string, event: MouseEvent) {
 
 <template>
   <section class="stack">
-    <h1>Notifikasi</h1>
+    <StoreHeading
+      section="Akun saya"
+      title="Notifikasi"
+      description="Baca kabar terbaru tentang pesanan dan pembayaranmu."
+    />
     <CustomerLinks />
     <div class="filters">
       <button

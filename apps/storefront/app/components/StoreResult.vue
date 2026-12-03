@@ -11,28 +11,29 @@ watch(() => props.status, (value) => {
 </script>
 
 <template>
-  <p
+  <BaseSkeleton
     v-if="!loaded && (status === 'pending' || status === 'idle')"
-    role="status"
-  >
-    Memuat…
-  </p>
-  <p
+  />
+  <BaseAlert
     v-else-if="status === 'error'"
-    role="alert"
+    title="Data belum dapat dimuat."
+    error
   >
-    Data belum dapat dimuat. <button
+    <BaseButton
+      tone="secondary"
       type="button"
       @click="$emit('retry')"
     >
       Coba lagi
-    </button>
-  </p>
+    </BaseButton>
+  </BaseAlert>
   <slot
     v-else-if="empty"
     name="empty"
   >
-    <p>{{ emptyLabel }}</p>
+    <p class="state-note">
+      {{ emptyLabel }}
+    </p>
   </slot>
   <slot v-else />
 </template>

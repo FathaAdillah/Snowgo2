@@ -24,16 +24,19 @@ useSeoMeta({ robots: () => Object.keys(filters.value).some(k => k !== 'page') ? 
 
 <template>
   <section class="shop-section">
-    <h1>Shop</h1>
+    <StoreHeading
+      section="Katalog Snowe GO"
+      title="Shop"
+      description="Pilih barang siap kirim atau ikuti preorder. Buka produk untuk membandingkan harga tiap varian."
+    />
     <form
       class="filters"
       @submit.prevent="filter('q', q)"
     >
-      <label>Cari produk<input
+      <label>Cari produk<BaseSearchInput
         v-model="q"
-        type="search"
-        maxlength="120"
-      >
+        label="Cari produk di katalog"
+      />
       </label>
       <label>Kategori<select
         :value="filters.category || ''"

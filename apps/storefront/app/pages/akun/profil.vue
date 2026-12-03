@@ -21,7 +21,11 @@ async function logout() {
 
 <template>
   <section class="stack">
-    <h1>Profil saya</h1>
+    <StoreHeading
+      section="Akun saya"
+      title="Profil saya"
+      description="Perbarui nama, nomor telepon, dan preferensi kabar toko."
+    />
     <CustomerLinks />
     <div class="panel stack">
       <p

@@ -13,7 +13,11 @@ async function remove(slug: string) {
 
 <template>
   <section class="stack">
-    <h1>Favorit saya</h1>
+    <StoreHeading
+      section="Koleksi pribadi"
+      title="Favorit saya"
+      description="Kunjungi kembali barang yang kamu simpan."
+    />
     <CustomerLinks />
     <p
       v-if="error"
@@ -41,20 +45,12 @@ async function remove(slug: string) {
           Hapus dari favorit
         </button>
       </article>
-      <div class="actions">
-        <button
-          v-if="page > 1"
-          @click="page--"
-        >
-          Sebelumnya
-        </button>
-        <button
-          v-if="page < data.meta.last_page"
-          @click="page++"
-        >
-          Berikutnya
-        </button>
-      </div>
+      <BasePagination
+        v-if="data"
+        :page="page"
+        :last="data.meta.last_page"
+        @change="page = $event"
+      />
     </template>
     <p
       v-if="problem"

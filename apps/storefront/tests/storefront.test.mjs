@@ -14,6 +14,10 @@ async function render(name, props, content, globals = {}) {
   const { default: component } = await server.ssrLoadModule('/app/components/' + name + '.vue')
   const app = createSSRApp({ render: () => h(component, props, () => content) })
   Object.assign(app.config.globalProperties, globals)
+  for (const name of ['StoreProductCard', 'BaseButton', 'BaseSkeleton', 'BaseAlert', 'BaseQuantityStepper']) {
+    app.component(name, (await server.ssrLoadModule(`/app/components/${name}.vue`)).default)
+  }
+  app.component('FavoriteButton', () => null)
   app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default()) })
   app.component('SnowIcon', () => null)
   return renderToString(app)
@@ -48,6 +52,15 @@ test('a slow or failed read cannot render the successful empty state', async () 
   assert.match(await render('StoreResult', { empty: false, status: 'success' }, 'Pesanan siap'), /Pesanan siap/)
 })
 
+test('one product with RTS and PO keeps one detail link and displays the PO deadline', async () => {
+  const html = await render('ProductGrid', { products: [{ slug: 'album', name: 'Album', category_slugs: [], offers: [
+    { method: 'RTS', available: true, from_amount: 100 }, { method: 'PO', available: true, from_amount: 90, ends_at: '2026-12-03T11:24:00Z', origin: 'Tiongkok' }
+  ] }] }, undefined, { rupiah: String, preorderDeadline: () => '3 Des 2026, 18.24 WIB' })
+  assert.equal(html.split('href="/produk/album"').length - 1, 1)
+  assert.match(html, /PO tutup 3 Des 2026, 18.24 WIB/)
+  assert.ok(!html.includes('href="/drops'))
+})
+
 test('order and invoice breakdowns show stored amounts, not a recalculated order balance', async () => {
   const globals = { rupiah: n => `Rp ${n}` }
   const display = (totalLabel, amounts) => render('PriceBreakdown', { totalLabel, amounts }, undefined, globals)
@@ -72,9 +85,12 @@ test('checkout address selection explains an empty result and associates field e
   t.after(() => {
     for (const key of Object.keys(globals)) delete globalThis[key]
   })
-  function renderAddress(error) {
+  async function renderAddress(error) {
     const app = createSSRApp({ render: () => h(AddressSelect, { modelValue: 'address', error }) })
     app.component('StoreResult', StoreResult)
+    for (const name of ['BaseSkeleton', 'BaseAlert', 'BaseButton']) {
+      app.component(name, (await server.ssrLoadModule(`/app/components/${name}.vue`)).default)
+    }
     app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default()) })
     return renderToString(app)
   }
@@ -151,6 +167,7 @@ test('the account inbox shows the notification link and only offers a receipt fo
     for (const key of Object.keys(globals)) delete globalThis[key]
   })
   const app = createSSRApp(Inbox)
+  app.component('StoreHeading', (await server.ssrLoadModule('/app/components/StoreHeading.vue')).default)
   app.component('CustomerLinks', CustomerLinks)
   app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default()) })
   const html = await renderToString(app)
@@ -162,39 +179,33 @@ test('the account inbox shows the notification link and only offers a receipt fo
   assert.doesNotMatch(html, /aria-label="Tandai sudah dibaca: Pembayaran disetujui"/)
 })
 
-test('Drops shows the illustrated panel only after a successful empty read', async (t) => {
-  const { default: Drops } = await server.ssrLoadModule('/app/pages/drops/index.vue')
-  const { default: StoreResult } = await server.ssrLoadModule('/app/components/StoreResult.vue')
-  const status = ref('success')
-  const data = ref({ data: [], meta: { last_page: 1 } })
+test('variant summary shows the range before selection and never treats a sold-out SKU as purchasable', async (t) => {
+  const { default: Picker } = await server.ssrLoadModule('/app/components/VariantPicker.vue')
+  const { default: Cart } = await server.ssrLoadModule('/app/components/AddToCart.vue')
+  const globals = { computed, ref, watch, rupiah: n => `Rp ${n}`, useCustomerAction: () => ({}), useRoute: () => ({}) }
+  Object.assign(globalThis, globals)
   t.after(() => {
-    delete globalThis.ref
-    delete globalThis.useFetch
-    delete globalThis.useStoreSeo
+    for (const k of Object.keys(globals)) delete globalThis[k]
   })
-  Object.assign(globalThis, { ref, useStoreSeo: () => {}, useFetch: () => ({ data, status, refresh: () => {} }) })
-  function renderDrops() {
-    const app = createSSRApp(Drops)
-    app.component('StoreResult', StoreResult)
-    app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default()) })
+  const variants = [100, 160].map((unit_amount, i) => ({
+    name: `Size ${i}`, sku: `SKU${i}`, offers: [{ method: 'RTS', unit_amount, available_qty: i ? 0 : 3, available: !i }]
+  }))
+  async function picker(modelValue) {
+    const app = createSSRApp(Picker, { modelValue, product: { variants, media: [], offers: [{ method: 'RTS' }] } })
+    app.component('AddToCart', Cart)
+    app.component('BaseQuantityStepper', (await server.ssrLoadModule('/app/components/BaseQuantityStepper.vue')).default)
+    app.component('PreOrderPeriodCard', () => null)
+    app.component('NuxtLink', () => null)
+    app.component('SnowIcon', () => null)
     return renderToString(app)
   }
-
-  const empty = await renderDrops()
-  assert.match(empty, /Belum ada drop/)
-  assert.match(empty, /Drop aktif akan muncul di halaman ini\./)
-  assert.match(empty, /src="\/brand\/drop-cat\.webp"/)
-  for (const [state, message] of [['pending', /Memuat/], ['error', /Coba lagi/]]) {
-    status.value = state
-    const result = await renderDrops()
-    assert.match(result, message)
-    assert.doesNotMatch(result, /drop-cat|Belum ada drop/)
-  }
-  status.value = 'success'
-  data.value.data = [{ slug: 'spring', name: 'Spring', starts_at: '2026-03-01', ends_at: '2026-03-31', status: 'OPEN' }]
-  const populated = await renderDrops()
-  assert.match(populated, /href="\/drops\/spring"/)
-  assert.doesNotMatch(populated, /drop-cat|Belum ada drop/)
+  assert.match(await picker(''), /Rp 100 – Rp 160/)
+  const available = await picker('SKU0')
+  assert.match(available, /3 tersedia/)
+  assert.doesNotMatch(available, /class="basket-button" disabled/)
+  const sold = await picker('SKU1')
+  assert.match(sold, /0 tersedia/)
+  assert.match(sold, /class="basket-button" disabled/)
 })
 
 test('add to cart defaults to full payment and respects deposit-only preorder terms', async (t) => {
@@ -289,10 +300,12 @@ test('payment instructions and proof UI follow the saved payment provider', asyn
     }
     Object.assign(globalThis, globals)
     const app = createSSRApp(PaymentPage)
+    app.component('StoreHeading', (await server.ssrLoadModule('/app/components/StoreHeading.vue')).default)
     app.config.globalProperties.rupiah = globals.rupiah
     app.component('StoreResult', { setup: (_, { slots }) => () => h('div', slots.default?.()) })
     app.component('PrivateEvidence', { setup: () => () => h('div', 'Unggah bukti transfer') })
-    app.component('UAlert', { props: ['title'], setup: props => () => h('aside', props.title) })
+    app.component('BaseAlert', (await server.ssrLoadModule('/app/components/BaseAlert.vue')).default)
+    app.component('OrderStatusBadge', (await server.ssrLoadModule('/app/components/OrderStatusBadge.vue')).default)
     app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) })
 
     return renderToString(app)

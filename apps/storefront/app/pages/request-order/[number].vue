@@ -42,9 +42,12 @@ async function cancel() {
       @retry="refresh()"
     >
       <template v-if="r">
-        <h1>{{ r.title }}</h1>
+        <StoreHeading
+          section="Request Order / Permintaan pribadi"
+          :title="r.title"
+        />
         <div class="panel stack">
-          <p>{{ r.number }} · {{ r.status }}</p>
+          <p>{{ r.number }} · <OrderStatusBadge :value="r.status" /></p>
           <p>{{ r.description }}</p>
           <p
             v-for="i in r.items"
@@ -59,7 +62,7 @@ async function cancel() {
           class="panel stack"
         >
           <h2>Penawaran {{ q.number }}</h2>
-          <p>{{ q.status }} · Berlaku sampai {{ q.valid_until }}</p>
+          <p><OrderStatusBadge :value="q.status" /> · Berlaku sampai {{ q.valid_until }}</p>
           <div
             v-for="i in q.items"
             :key="i.request_item_id"
@@ -73,6 +76,7 @@ async function cancel() {
           <p v-if="q.shipping_estimate_amount != null">
             Estimasi ongkir {{ rupiah(q.shipping_estimate_amount) }}
           </p>
+          <p>Ongkir lokal tidak termasuk dalam harga barang atau DP. Tagihannya terbit terpisah setelah kamu menyetujui biaya pengiriman.</p>
           <p class="prose-copy">
             {{ q.terms }}
           </p>
@@ -133,7 +137,7 @@ async function cancel() {
             v-for="f in r.files"
             :key="f.id"
           >
-            {{ f.mime }} · {{ f.status }} <PrivateDownload
+            {{ f.mime }} · <OrderStatusBadge :value="f.status" /> <PrivateDownload
               v-if="f.status === 'READY'"
               :path="'/files/' + f.id + '/download'"
               label="Unduh lampiran"
