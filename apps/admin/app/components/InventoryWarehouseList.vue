@@ -13,10 +13,13 @@ const { data, status, refresh } = useFetch<InventoryList<'/admin/warehouses'>>(`
 defineExpose({ refresh })
 const action = ref<InventoryAction>()
 const canEdit = computed(() => can('inventory.warehouse.update'))
+const canMap = computed(() => can('geography.region.view') && can('shipping.region.map'))
+const mapping = ref<Warehouse>()
 const columns = computed<TableColumn<Warehouse>[]>(() => [
   { accessorKey: 'code', header: 'Kode' }, { accessorKey: 'name', header: 'Nama' },
-  { accessorKey: 'district_code', header: 'Kecamatan' }, { accessorKey: 'address', header: 'Alamat' }, { id: 'status', header: 'Status' },
-  ...(canEdit.value ? [{ id: 'actions', header: 'Aksi' }] : [])
+  { accessorKey: 'district_name', header: 'Kecamatan' }, { accessorKey: 'address', header: 'Alamat' },
+  { id: 'sender', header: 'Kontak pengirim' }, { id: 'destination', header: 'Wilayah kirim' }, { id: 'status', header: 'Status' },
+  ...(canEdit.value || canMap.value ? [{ id: 'actions', header: 'Aksi' }] : [])
 ])
 function changeStatus(w: Warehouse) {
   if (!canEdit.value || (w.active && !can('inventory.warehouse.archive'))) return
@@ -57,26 +60,52 @@ async function saved() {
     <template #status="{ item }">
       <StatusBadge :value="item.is_default ? 'DEFAULT' : item.active ? true : 'ARCHIVED'" />
     </template>
+    <template #sender-cell="{ item }">
+      <p>{{ item.sender_phone || 'Telepon belum diisi' }}</p>
+      <p class="text-sm text-muted">
+        {{ item.sender_email || 'Email belum diisi' }}
+      </p>
+    </template>
+    <template #destination-cell="{ item }">
+      <span :class="item.komerce_destination_label ? '' : 'text-warning'">
+        {{ item.komerce_destination_label || 'Belum dipetakan' }}
+      </span>
+    </template>
     <template #actions="{ item }">
       <div
-        v-if="canEdit"
+        v-if="canEdit || canMap"
         class="flex gap-2"
       >
         <AdminRowAction
+          v-if="canEdit"
           :label="`Edit gudang ${item.code}`"
           icon="i-lucide-pencil"
           @click="emit('edit', item)"
         />
         <AdminRowAction
-          v-if="!item.active || can('inventory.warehouse.archive')"
+          v-if="canEdit && (!item.active || can('inventory.warehouse.archive'))"
           :color="item.active ? 'error' : 'neutral'"
           :label="`${item.active ? 'Arsipkan' : 'Aktifkan'} gudang ${item.code}`"
           :icon="item.active ? 'i-lucide-archive' : 'i-lucide-archive-restore'"
           @click="changeStatus(item)"
         />
+        <UButton
+          v-if="canMap"
+          label="Petakan wilayah kirim"
+          icon="i-lucide-map-pin"
+          variant="outline"
+          color="neutral"
+          @click="mapping = item"
+        />
       </div>
     </template>
   </InventoryListTable>
+  <KomerceRegionMapDialog
+    v-if="mapping"
+    :region="{ id: mapping.district_id, code: mapping.district_code, name: mapping.district_name, komerce_destination_label: mapping.komerce_destination_label }"
+    @cancel="mapping = undefined"
+    @saved="mapping = undefined; refresh()"
+  />
   <ConfirmAdminAction
     v-if="action"
     :action="action"

@@ -8,6 +8,7 @@ use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
 use App\Modules\Inventory\StockReservations;
 use App\Modules\Invoicing\OrderInvoices;
+use App\Modules\Orders\OrderSupply;
 use App\Modules\Preorders\AllocationLifecycle;
 use App\Support\Http\ApiProblem;
 use Illuminate\Support\Facades\Crypt;
@@ -147,6 +148,9 @@ final class Settlement
         PaymentFlow::change($p, 'PAID', $gateway ? 'PaymentGatewayCaptured' : ($recovery ? 'PaymentRecovered' : 'PaymentApproved'), $actorId,
             ['received_amount' => $amount, 'bank_tx_ref' => $gateway ? null : $reference, 'reconciliation_id' => $recovery?->id, 'verified_at' => now(), 'verified_by' => $actorId, 'claim_by' => null, 'claim_until' => null]);
         PaymentFlow::clearHolds($p);
+        foreach ($orders as $order) {
+            OrderSupply::refreshPackingReadiness($order->id, $actorId);
+        }
     }
 
     public static function captureGateway(string $number, string $reference, int $amount): void

@@ -33,5 +33,5 @@ Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdenti
     Route::get('settings/{key}', [OperationalController::class, 'show'])->middleware('can:admin.setting.view')->name('admin.settings.show');
     Route::put('settings/{key}', [OperationalController::class, 'update'])->middleware(['can:admin.setting.view', 'can:admin.setting.manage'])->name('admin.settings.update');
     Route::get('provider-modes', [ProviderModesController::class, 'index'])->middleware('can:admin.setting.view')->name('admin.provider-modes.index');
-    Route::put('provider-modes/{area}', [ProviderModesController::class, 'update'])->middleware(['can:admin.setting.view', 'can:admin.setting.manage'])->name('admin.provider-modes.update');
+    Route::put('provider-modes/{area}', [ProviderModesController::class, 'update'])->whereIn('area', ['payment'])->middleware(['can:admin.setting.view', 'can:admin.setting.manage'])->name('admin.provider-modes.update');
 });

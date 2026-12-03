@@ -253,6 +253,7 @@ async function saved() {
         @click="planning = true"
       />
     </template>
+    <ShippingBalanceCard v-if="!trackingView" />
     <UCard v-if="!trackingView && can('shipping.pickup.create') && pickupSelection.length">
       <h2 class="mb-3 font-semibold">
         Pickup Komerce · {{ pickupSelection.length }} paket
@@ -440,7 +441,7 @@ async function saved() {
                 block
                 :variant="chosenRate === rate ? 'soft' : 'outline'"
                 :color="chosenRate === rate ? 'primary' : 'neutral'"
-                :label="`${rate.carrier_label} · ${rate.service_code} · ${formatRupiah(rate.amount)} (${rate.source === 'KOMERCE' ? 'Komerce' : rate.source === 'MANUAL' ? 'Manual' : 'API.co.id'})`"
+                :label="`${rate.carrier_label} · ${rate.service_code} · ${formatRupiah(rate.amount)} (RajaOngkir)`"
                 @click="chosenRate = rate"
               />
             </div>
@@ -526,11 +527,13 @@ async function saved() {
               <UButton
                 v-if="selected.provider === 'KOMERCE' && can('shipping.awb.create') && ['NONE', 'FAILED'].includes(selected.provider_order_state)"
                 label="Buat AWB Komerce"
+                :disabled="selected.packing_status !== 'READY_FOR_DISPATCH'"
                 @click="ask(`shipments/${selected.number}/komerce-orders`, {}, `Buat AWB ${selected.number}`)"
               />
               <UButton
                 v-if="selected.provider === 'KOMERCE' && selected.provider_order_state === 'UNCERTAIN' && can('shipping.awb.create')"
                 label="Coba ulang setelah pemeriksaan"
+                :disabled="selected.packing_status !== 'READY_FOR_DISPATCH'"
                 @click="retryUncertainOrder"
               />
               <UButton
@@ -551,6 +554,23 @@ async function saved() {
                 @click="showQuote(selected)"
               />
             </div>
+            <p
+              v-if="selected.provider === 'KOMERCE' && !selected.provider_order_no && selected.packing_status !== 'READY_FOR_DISPATCH'"
+              class="text-sm text-muted"
+            >
+              Selesaikan packing, lalu tandai Siap dikirim untuk membuat AWB.
+            </p>
+            <p
+              v-if="selected.provider === 'KOMERCE' && !selected.provider_order_no && selected.packing_status === 'READY_FOR_DISPATCH'"
+              class="text-sm text-muted"
+            >
+              AWB memerlukan tarif provider yang valid, pemetaan wilayah asal dan tujuan, serta telepon dan email pengirim di master gudang.
+              <NuxtLink
+                v-if="can('inventory.warehouse.view')"
+                to="/inventory/warehouses"
+                class="text-primary underline"
+              >Periksa gudang pengirim</NuxtLink>.
+            </p>
             <p
               v-if="quote"
               class="text-sm text-muted"

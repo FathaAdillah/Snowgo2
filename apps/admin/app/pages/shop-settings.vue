@@ -20,7 +20,7 @@ const tabs = computed(() => [
   ...(can('geography.tax.view') ? [{ label: 'Konfigurasi Pajak', value: 'pajak', icon: 'i-lucide-receipt-percent', slot: 'pajak' as const }] : [])
 ])
 const tab = useRouteTab(() => tabs.value.map(item => item.value))
-const modeAreas = ['payment', 'shipping'] as const
+const modeAreas = ['payment'] as const
 const modeAction = ref<{ url: string, method: 'PUT', body: Record<string, unknown>, label: string }>()
 const { action, ask, finish } = useCaseAction(base, async () => {
   edit.value = undefined
@@ -28,7 +28,7 @@ const { action, ask, finish } = useCaseAction(base, async () => {
 })
 const labels: Record<string, string> = { 'inventory.reservation_ttl_minutes': 'Durasi reservasi RTS (menit)', 'payment.verification_unlimited': 'Pemeriksaan pembayaran tanpa batas (1 = ya, 0 = pakai durasi)', 'payment.verification_hold_hours': 'Durasi pemeriksaan pembayaran (jam)', 'payment.late_review_days': 'Batas review pembayaran terlambat (hari, 0 = tanpa batas)', 'orders.dispatch_sla_hours': 'SLA kirim setelah lunas (jam)', 'returns.window_hours': 'Jendela pengajuan retur (jam)', 'orders.auto_complete_hours': 'Penundaan pesanan selesai (jam)' }
 const columns = [{ accessorKey: 'label', header: 'Pengaturan' }, { accessorKey: 'value', header: 'Nilai' }, { accessorKey: 'minimum', header: 'Minimum' }, { accessorKey: 'maximum', header: 'Maksimum' }, { id: 'actions', header: 'Aksi' }]
-function chooseMode(area: 'payment' | 'shipping', option: ModeOption) {
+function chooseMode(area: 'payment', option: ModeOption) {
   const current = providerModes.value?.data[area]
   if (!can('admin.setting.manage') || !current || !option.ready || current.value === option.value) return
   modeAction.value = {
@@ -38,7 +38,7 @@ function chooseMode(area: 'payment' | 'shipping', option: ModeOption) {
     label: `Ubah mode ${area === 'payment' ? 'pembayaran' : 'pengiriman'} menjadi ${option.label}?`
   }
 }
-function activeModeLabel(area: 'payment' | 'shipping') {
+function activeModeLabel(area: 'payment') {
   const mode = providerModes.value?.data[area]
   return mode?.options.find(option => option.value === mode.value)?.label
 }
@@ -52,7 +52,7 @@ async function savedMode() {
 <template>
   <AdminPage
     title="Pengaturan Toko"
-    description="Konfigurasi operasional toko: mode provider pembayaran/pengiriman, batas waktu, satuan produk, dan kelas pajak."
+    description="Konfigurasi operasional toko: metode pembayaran dan kesiapan RajaOngkir, batas waktu, satuan produk, dan kelas pajak."
   >
     <UTabs
       v-model="tab"
@@ -69,6 +69,27 @@ async function savedMode() {
               </h2>
             </template>
             <div class="grid gap-4 lg:grid-cols-2">
+              <section class="space-y-2">
+                <h3 class="font-medium">
+                  Pengiriman · RajaOngkir
+                </h3>
+                <p class="text-sm">
+                  Semua pengiriman baru menggunakan RajaOngkir. Tidak perlu memilih penyedia.
+                </p>
+                <p
+                  v-if="providerModes?.data.shipping.options[0]?.ready"
+                  class="text-sm"
+                >
+                  Konfigurasi pengiriman siap.
+                </p>
+                <p
+                  v-for="reason in providerModes?.data.shipping.options[0]?.reasons"
+                  :key="reason"
+                  class="text-sm text-muted"
+                >
+                  {{ reason }}
+                </p>
+              </section>
               <div
                 v-for="area in modeAreas"
                 :key="area"

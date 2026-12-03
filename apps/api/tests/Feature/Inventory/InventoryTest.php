@@ -79,6 +79,26 @@ it('archives empty warehouses without losing history and changes the single acti
     $api('PATCH', "warehouses/$w2", ['active' => false])->assertConflict();
 });
 
+it('stores validated warehouse sender contacts and exposes the matching delivery region', function () {
+    $this->actor->assignRole('inventory_staff');
+    $api = $this->api;
+    $w = ($this->open)();
+    $api('PATCH', "warehouses/$w", ['sender_phone' => 'not-a-phone', 'sender_email' => 'invalid'])->assertUnprocessable();
+    $api('PATCH', "warehouses/$w", ['sender_phone' => '+628123456789', 'sender_email' => 'warehouse@example.test'])
+        ->assertOk()->assertJsonPath('data.sender_phone', '+628123456789')->assertJsonPath('data.sender_email', 'warehouse@example.test');
+    $district = DB::table('warehouses')->where('id', $w)->value('district_id');
+    DB::table('komerce_destinations')->insert(['region_id' => $district, 'destination_id' => '1001', 'label' => 'Wilayah pengirim', 'mapped_by' => $this->actor->id]);
+    $api('GET', "warehouses/$w")->assertOk()->assertJsonPath('data.district_id', $district)
+        ->assertJsonPath('data.komerce_destination_label', 'Wilayah pengirim');
+    $api('PATCH', "warehouses/$w", ['sender_phone' => null, 'sender_email' => null])
+        ->assertOk()->assertJsonPath('data.sender_phone', null)->assertJsonPath('data.sender_email', null);
+    $api('PATCH', "warehouses/$w", ['latitude' => -91, 'longitude' => 112])->assertUnprocessable();
+    $api('PATCH', "warehouses/$w", ['latitude' => -7.3092114])->assertUnprocessable();
+    $api('PATCH', "warehouses/$w", ['latitude' => -7.3092114, 'longitude' => 112.6837008])
+        ->assertOk()->assertJsonPath('data.latitude', -7.3092114)->assertJsonPath('data.longitude', 112.6837008);
+    $this->assertDatabaseHas('audit_logs', ['action' => 'WarehouseChanged', 'subject_id' => $w]);
+});
+
 it('applies physical receipts and signed adjustments once, with atomic audit and immutable source records', function () {
     $this->actor->assignRole('inventory_staff');
     $api = $this->api;

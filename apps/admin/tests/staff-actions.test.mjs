@@ -27,10 +27,11 @@ test('provider modes hide only the corresponding navigation entries', () => {
     .flatMap(entry => entry.type === 'group' ? entry.children : [])
     .map(entry => entry.label)
   for (const label of ['Rekening Tujuan', 'Kurir', 'Layanan Kurir', 'Tarif Kirim']) assert.ok(!hidden.includes(label))
-  const visible = filterNavigationByModes(adminNavigation, { payment: 'manual', shipping: 'api_co_id' })
+  const visible = filterNavigationByModes(adminNavigation, { payment: 'manual', shipping: 'rajaongkir' })
     .flatMap(entry => entry.type === 'group' ? entry.children : [])
     .map(entry => entry.label)
-  for (const label of ['Rekening Tujuan', 'Kurir', 'Layanan Kurir', 'Tarif Kirim']) assert.ok(visible.includes(label))
+  assert.ok(visible.includes('Rekening Tujuan'))
+  for (const label of ['Kurir', 'Layanan Kurir', 'Tarif Kirim']) assert.ok(!visible.includes(label))
 })
 async function render(permissions, component = page, requests = [], buttons = {}, fixture = {}) {
   grants.clear()

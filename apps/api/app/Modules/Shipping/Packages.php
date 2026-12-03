@@ -116,7 +116,7 @@ final class Packages
                     : new ApiProblem(409, 'NO_SHIPPING_RATE', 'Select an unambiguous eligible service.');
             }
             $r = $matches->first();
-            $source = in_array($r->source, ['API_CO_ID', 'KOMERCE'], true)
+            $source = $r->source === 'KOMERCE'
                 ? ['provider_freight_id' => $r->id, 'provider' => $r->source]
                 : ['rate_id' => $r->id, 'provider' => 'MANUAL'];
             $amount = $r->amount;

@@ -16,6 +16,11 @@ final class WarehouseEditor
     {
         DB::select("SELECT pg_advisory_xact_lock(hashtextextended('inventory:warehouses',0))");
         $current = $id === null ? null : (DB::table('warehouses')->where('id', $id)->lockForUpdate()->first() ?? abort(404));
+        $latitude = array_key_exists('latitude', $input) ? $input['latitude'] : ($current->latitude ?? null);
+        $longitude = array_key_exists('longitude', $input) ? $input['longitude'] : ($current->longitude ?? null);
+        if (($latitude === null) !== ($longitude === null)) {
+            throw ValidationException::withMessages(['latitude' => 'Isi latitude dan longitude bersama, atau kosongkan keduanya.']);
+        }
         $active = (bool) ($input['active'] ?? $current?->active);
         if ($id !== null && ! $active && DB::table('inventory_levels')->where('warehouse_id', $id)->where('on_hand', '>', 0)->exists()) {
             throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'A warehouse with stock cannot be archived.');
@@ -25,6 +30,10 @@ final class WarehouseEditor
             $district = isset($input['district_code']) ? $district->where('code', $input['district_code']) : $district->where('id', $current?->district_id);
             $input['district_id'] = $district->sharedLock()->value('id') ?? throw ValidationException::withMessages(['district_code' => 'Select an active district.']);
             unset($input['district_code']);
+            if ($current && $input['district_id'] !== $current->district_id
+                && ! array_key_exists('latitude', $input) && ! array_key_exists('longitude', $input)) {
+                $input['latitude'] = $input['longitude'] = null;
+            }
         }
 
         $others = DB::table('warehouses')->where('active', true)->when($id !== null, fn ($q) => $q->where('id', '<>', $id));

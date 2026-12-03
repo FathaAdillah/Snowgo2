@@ -88,9 +88,6 @@ export const adminNavigation: NavEntry[] = [
     children: [
       { label: 'Paket & Dispatch', icon: 'i-lucide-package-check', to: '/shipping/packages', permission: 'shipping.shipment.view' },
       { label: 'Tracking', icon: 'i-lucide-map-pin', to: '/shipping/tracking', permission: 'shipping.shipment.view' },
-      { label: 'Kurir', icon: 'i-lucide-route', to: '/shipping/couriers', permission: 'shipping.courier.view', mode: { area: 'shipping', hideWhen: 'rajaongkir' } },
-      { label: 'Layanan Kurir', icon: 'i-lucide-route', to: '/shipping/courier-services', permission: 'shipping.service.view', mode: { area: 'shipping', hideWhen: 'rajaongkir' } },
-      { label: 'Tarif Kirim', icon: 'i-lucide-route', to: '/shipping/shipping-rates', permission: 'shipping.rate.view', mode: { area: 'shipping', hideWhen: 'rajaongkir' } },
       { label: 'Wilayah & Pemetaan', icon: 'i-lucide-map', to: '/shipping/regions', permission: 'geography.region.view' }
     ]
   },

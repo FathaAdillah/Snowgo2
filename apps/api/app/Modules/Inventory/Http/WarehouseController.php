@@ -53,6 +53,10 @@ final class WarehouseController
     {
         $data = $request->validate(['code' => 'required|string|max:32|'.Data::CODE, 'name' => 'required|string|max:120',
             'district_code' => 'required|string|max:48|'.Data::CODE, 'address' => 'required|string|max:255',
+            'sender_phone' => ['sometimes', 'nullable', 'string', 'max:32', 'regex:/^\\+?[0-9][0-9 ()-]{5,30}$/'],
+            'sender_email' => 'sometimes|nullable|email:rfc|max:254',
+            'latitude' => 'sometimes|nullable|numeric|between:-90,90',
+            'longitude' => 'sometimes|nullable|numeric|between:-180,180',
             'is_default' => 'required|boolean', 'active' => 'required|boolean']);
 
         return InventoryMutation::run($request, $data, 'inventory.warehouse.create',
@@ -70,6 +74,10 @@ final class WarehouseController
     {
         $data = $request->validate(['code' => 'sometimes|required|string|max:32|'.Data::CODE, 'name' => 'sometimes|required|string|max:120',
             'district_code' => 'sometimes|required|string|max:48|'.Data::CODE, 'address' => 'sometimes|required|string|max:255',
+            'sender_phone' => ['sometimes', 'nullable', 'string', 'max:32', 'regex:/^\\+?[0-9][0-9 ()-]{5,30}$/'],
+            'sender_email' => 'sometimes|nullable|email:rfc|max:254',
+            'latitude' => 'sometimes|nullable|numeric|between:-90,90',
+            'longitude' => 'sometimes|nullable|numeric|between:-180,180',
             'is_default' => 'sometimes|required|boolean', 'active' => 'sometimes|required|boolean']);
 
         return InventoryMutation::run($request, $data, 'inventory.warehouse.update',

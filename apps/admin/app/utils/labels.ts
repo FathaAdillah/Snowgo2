@@ -36,7 +36,7 @@ export const chargeTypeLabels: Record<string, string> = {
 export const authenticityLabels: Record<string, string> = { OFFICIAL: 'Resmi', UNOFFICIAL: 'Tidak resmi', UNKNOWN: 'Belum diketahui' }
 export const regionKindLabels: Record<string, string> = { COUNTRY: 'Negara', PROVINCE: 'Provinsi', CITY: 'Kota/Kabupaten', DISTRICT: 'Kecamatan' }
 export const historyDimensionLabels: Record<string, string> = { ORDER: 'Pesanan', PAYMENT: 'Pembayaran', FULFILLMENT: 'Pengiriman', order: 'Pesanan', payment: 'Pembayaran', fulfillment: 'Pengiriman' }
-export const providerLabels: Record<string, string> = { MANUAL: 'Transfer manual', KOMERCE: 'Komerce', API_CO_ID: 'API.co.id', manual: 'Transfer manual', komerce: 'Komerce', rajaongkir: 'RajaOngkir' }
+export const providerLabels: Record<string, string> = { MANUAL: 'Transfer manual', KOMERCE: 'Komerce', API_CO_ID: 'Penyedia terdahulu', manual: 'Transfer manual', komerce: 'Komerce', rajaongkir: 'RajaOngkir' }
 
 export function labelOf(map: Record<string, string>, value: string | null | undefined) {
   if (!value) return '—'

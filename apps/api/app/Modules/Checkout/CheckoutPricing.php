@@ -5,7 +5,7 @@ namespace App\Modules\Checkout;
 use App\Modules\Cart\CustomerCart;
 use App\Modules\Customers\Addresses\AddressSnapshot;
 use App\Modules\Shipping\DomesticQuotes;
-use App\Modules\Shipping\ProviderFreight;
+use App\Modules\Shipping\KomerceFreight;
 use App\Support\Http\ApiProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -17,7 +17,7 @@ final class CheckoutPricing
      * @return array<string,mixed> */
     public function preview(int $owner, array $data): array
     {
-        return ProviderFreight::withLookup(fn (bool $lookup) => DB::transaction(fn () => $this->createPreview($owner, $data, $lookup)));
+        return KomerceFreight::withLookup(fn (bool $lookup) => DB::transaction(fn () => $this->createPreview($owner, $data, $lookup)));
     }
 
     /** @param array<string,mixed> $data

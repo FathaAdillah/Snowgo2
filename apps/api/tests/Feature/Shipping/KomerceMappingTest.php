@@ -19,7 +19,7 @@ use Tests\Feature\Checkout\PreparesCheckout;
 uses(DatabaseTruncation::class, PreparesCheckout::class);
 
 beforeEach(function () {
-    $this->prepareCheckout();
+    $this->prepareCheckout(false);
     config(['services.komerce.delivery_key' => 'test-only']);
     config(['sanctum.stateful' => ['localhost', 'admin.localhost'], 'auth.admin_url' => 'http://admin.localhost']);
     $this->seed(PermissionSeeder::class);
@@ -36,7 +36,7 @@ beforeEach(function () {
 });
 
 it('proxies Komerce destinations and persists an audited idempotent region mapping', function () {
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 1]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 1]);
     Http::fake(['*destination/search*' => Http::response(['meta' => ['status' => 'success'], 'data' => [
         ['id' => 987654, 'label' => 'Kecamatan Contoh, Kota Contoh'],
     ]])]);
@@ -148,22 +148,20 @@ it('isolates Komerce and api.co.id freight rows in both query directions', funct
         ]);
     }
 
-    $apiRows = ProviderFreight::offers($this->district, $this->district, 501, false);
-    $komerceRows = KomerceFreight::offers($this->district, $this->district, 501, false);
-    expect($apiRows)->toHaveCount(1)->and($apiRows->first()->provider)->toBe('API_CO_ID')
-        ->and($komerceRows)->toHaveCount(1)->and($komerceRows->first()->provider)->toBe('KOMERCE');
+    $rows = KomerceFreight::offers($this->district, $this->district, 501, false);
+    expect($rows)->toHaveCount(1)->and($rows->first()->provider)->toBe('KOMERCE');
 });
 
 it('reports missing Komerce readiness and checks staff permissions', function () {
     config(['services.komerce.delivery_key' => null, 'services.komerce.shipper_phone' => null]);
     $this->getJson('/api/v1/admin/provider-modes')->assertOk()
-        ->assertJsonPath('data.shipping.options.1.ready', false)
-        ->assertJsonPath('data.shipping.options.1.reasons.0', 'KOMERCE_DELIVERY_KEY belum diisi')
-        ->assertJsonPath('data.shipping.options.1.reasons.1', 'KOMERCE_SHIPPER_PHONE belum diisi')
-        ->assertJsonPath('data.shipping.options.1.reasons.2', 'Wilayah gudang belum dipetakan ke Komerce');
+        ->assertJsonPath('data.shipping.options.0.ready', false)
+        ->assertJsonPath('data.shipping.options.0.reasons.0', 'KOMERCE_DELIVERY_KEY belum diisi')
+        ->assertJsonPath('data.shipping.options.0.reasons.2', 'KOMERCE_SHIPPER_PHONE belum diisi')
+        ->assertJsonPath('data.shipping.options.0.reasons.3', 'Wilayah gudang belum dipetakan ke Komerce');
 
     config(['services.komerce.delivery_key' => 'test-only']);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 1]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 1]);
     $this->staff->syncRoles([]);
     $this->postJson('/api/v1/admin/shipments/SHP-MISSING/komerce-orders', [], ['Idempotency-Key' => 'denied-awb'])
         ->assertForbidden();
@@ -178,5 +176,57 @@ it('deduplicates delivery webhook payloads before refreshing provider history', 
     $this->postJson('/api/v1/webhooks/komerce/delivery', ['order_no' => '', 'cnote' => 'x', 'status' => ''])->assertStatus(422);
 
     $this->assertDatabaseCount('provider_webhook_events', 1);
+    Http::assertNothingSent();
+});
+
+it('reads fresh shipping wallet balances with the delivery key and no shared caching', function () {
+    config(['services.komerce.env' => 'sandbox',
+        'services.komerce.delivery_base_url' => 'https://api-sandbox.collaborator.komerce.id',
+        'services.komerce.delivery_key' => 'delivery-test-only', 'services.komerce.payment_key' => 'payment-test-only']);
+    $wallet = ['balance' => 0, 'currency' => 'IDR', 'status' => 'active', 'updated_at' => '2026-12-03T00:00:00Z'];
+    Http::fake(['*wallet/balance' => Http::sequence()
+        ->push(['meta' => ['status' => 'success'], 'data' => $wallet])
+        ->push(['meta' => ['status' => 'success'], 'data' => ['balance' => 1500000] + $wallet])]);
+
+    $this->getJson('/api/v1/admin/shipping-balance')->assertOk()
+        ->assertJsonPath('data.balance', 0)->assertJsonPath('data.currency', 'IDR')->assertJsonPath('data.environment', 'sandbox')
+        ->assertJsonStructure(['data' => ['status', 'updated_at', 'checked_at']])
+        ->assertHeader('Cache-Control', 'no-store, private');
+    $this->getJson('/api/v1/admin/shipping-balance')->assertOk()->assertJsonPath('data.balance', 1500000);
+    Http::assertSentCount(2);
+    Http::assertSent(fn ($request) => $request->method() === 'GET'
+        && $request->url() === 'https://api-sandbox.collaborator.komerce.id/user/api/v1/wallet/balance'
+        && $request->hasHeader('x-api-key', 'delivery-test-only'));
+});
+
+it('rejects malformed or unavailable shipping wallet data instead of returning a zero balance', function () {
+    $wallet = ['balance' => 10000, 'currency' => 'IDR', 'status' => 'active', 'updated_at' => '2026-12-03T00:00:00Z'];
+    $responses = Http::sequence();
+    foreach ([['balance' => null], ['balance' => -1], ['currency' => 'USD'], ['updated_at' => 'invalid-date']] as $invalid) {
+        $responses->push(['meta' => ['status' => 'success'], 'data' => $invalid + $wallet]);
+    }
+    $responses->push(['meta' => ['status' => 'error'], 'data' => $wallet])
+        ->push(['message' => 'private provider detail'], 401)
+        ->push([], 429, ['Retry-After' => '30']);
+    Http::fake(['*wallet/balance' => $responses]);
+    for ($i = 0; $i < 5; $i++) {
+        $this->getJson('/api/v1/admin/shipping-balance')->assertStatus(502)->assertJsonPath('code', 'PROVIDER_RESPONSE_INVALID')->assertJsonMissingPath('data.balance');
+    }
+    $this->getJson('/api/v1/admin/shipping-balance')->assertStatus(503)
+        ->assertJsonPath('code', 'PROVIDER_UNAVAILABLE')->assertDontSee('private provider detail');
+    $this->getJson('/api/v1/admin/shipping-balance')->assertStatus(429)->assertHeader('Retry-After', '30');
+    Http::assertSentCount(7);
+});
+
+it('protects shipping wallet access and reports a missing delivery key without calling the provider', function () {
+    Http::fake();
+    config(['services.komerce.delivery_key' => null]);
+    $this->getJson('/api/v1/admin/shipping-balance')->assertStatus(409)->assertJsonPath('code', 'KOMERCE_DELIVERY_KEY_MISSING');
+    config(['services.komerce.delivery_key' => 'test-only']);
+    $this->staff->syncRoles([]);
+    $this->staff->givePermissionTo('shipping.shipment.view');
+    $this->getJson('/api/v1/admin/shipping-balance')->assertForbidden();
+    ($this->login)($this->buyer);
+    $this->getJson('/api/v1/admin/shipping-balance')->assertForbidden();
     Http::assertNothingSent();
 });

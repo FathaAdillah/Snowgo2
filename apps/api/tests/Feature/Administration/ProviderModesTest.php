@@ -20,7 +20,7 @@ beforeEach(function () {
     ]);
     DB::table('provider_modes')->insertOrIgnore([
         ['key' => 'payment', 'value' => 'manual', 'revision' => 0],
-        ['key' => 'shipping', 'value' => 'api_co_id', 'revision' => 0],
+        ['key' => 'shipping', 'value' => 'rajaongkir', 'revision' => 0],
     ]);
     $this->prepareCheckout();
     ($this->login)($this->buyer);
@@ -28,6 +28,7 @@ beforeEach(function () {
     [$quote] = ($this->finalQuote)($this->body);
     ($this->confirm)($quote)->assertCreated();
     $this->invoice = DB::table('invoices')->sole();
+    config(['services.komerce.delivery_key' => null, 'services.rajaongkir.cost_key' => null]);
     DB::transaction(fn () => BankAccounts::save(null, ['code' => 'MAIN', 'bank_code' => 'BANK', 'account_number' => '123456789', 'holder_name' => 'Shop', 'active' => true], $this->buyer->id));
     $this->openSession = function (array $permissions = [], bool $stepUp = false, ?string $role = null) {
         $this->seed(PermissionSeeder::class);
@@ -57,10 +58,10 @@ beforeEach(function () {
 
 it('returns defaults, readiness details, staff identity modes, and public modes', function () {
     $this->assertDatabaseHas('provider_modes', ['key' => 'payment', 'value' => 'manual', 'revision' => 0]);
-    $this->assertDatabaseHas('provider_modes', ['key' => 'shipping', 'value' => 'api_co_id', 'revision' => 0]);
+    $this->assertDatabaseHas('provider_modes', ['key' => 'shipping', 'value' => 'rajaongkir', 'revision' => 0]);
     $this->getJson('/api/v1/provider-modes')->assertOk()
         ->assertJsonPath('data.payment', 'manual')
-        ->assertJsonPath('data.shipping', 'api_co_id');
+        ->assertJsonPath('data.shipping', 'rajaongkir');
 
     ($this->openSession)(['admin.setting.view', 'admin.setting.manage']);
     $this->getJson('/api/v1/admin/provider-modes')->assertOk()
@@ -71,15 +72,14 @@ it('returns defaults, readiness details, staff identity modes, and public modes'
         ->assertJsonPath('data.payment.options.1.label', 'RajaOngkir (VA & QRIS)')
         ->assertJsonPath('data.payment.options.1.reasons.0', 'KOMERCE_PAYMENT_KEY belum diisi')
         ->assertJsonPath('data.payment.options.1.reasons.1', 'KOMERCE_CALLBACK_KEY belum diisi')
-        ->assertJsonPath('data.shipping.value', 'api_co_id')
-        ->assertJsonPath('data.shipping.options.0.label', 'api.co.id (ongkir realtime, resi manual)')
-        ->assertJsonPath('data.shipping.options.1.label', 'RajaOngkir penuh (AWB, pickup, label, tracking)')
-        ->assertJsonPath('data.shipping.options.1.reasons.0', 'KOMERCE_DELIVERY_KEY belum diisi')
-        ->assertJsonPath('data.shipping.options.1.reasons.1', 'KOMERCE_SHIPPER_PHONE belum diisi')
-        ->assertJsonPath('data.shipping.options.1.reasons.2', 'Wilayah gudang belum dipetakan ke Komerce');
+        ->assertJsonPath('data.shipping.value', 'rajaongkir')
+        ->assertJsonCount(1, 'data.shipping.options')
+        ->assertJsonPath('data.shipping.options.0.value', 'rajaongkir')
+        ->assertJsonPath('data.shipping.options.0.ready', false);
+    ($this->adminWrite)('shipping', ['value' => 'api_co_id', 'revision' => 0])->assertNotFound();
     $this->getJson('/api/v1/admin/auth/me')->assertOk()
         ->assertJsonPath('data.modes.payment', 'manual')
-        ->assertJsonPath('data.modes.shipping', 'api_co_id');
+        ->assertJsonPath('data.modes.shipping', 'rajaongkir');
 });
 
 it('requires step-up, blocks unready providers, audits successful revisions, and rejects stale edits', function () {

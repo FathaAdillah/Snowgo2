@@ -7,6 +7,7 @@ use App\Modules\Inventory\StockReservations;
 use App\Modules\Invoicing\InitialInvoices;
 use App\Modules\Orders\CheckoutOrders;
 use App\Modules\Orders\CompleteDeliveredOrders;
+use App\Modules\Orders\OrderSupply;
 use App\Modules\Payments\BankAccounts;
 use App\Modules\Shipping\FakeTrackingProvider;
 use App\Modules\Shipping\Packages;
@@ -97,6 +98,9 @@ it('ships only received deposit units covered by a paid balance and the paid pac
     $c = ($this->write)("admin/orders/$o/charge-consents", ['type' => 'DOMESTIC_SHIPPING', 'expires_at' => now()->addHours(5)->toISOString(), 'quote_id' => $q])->assertOk()->json('data.id');
     ($this->login)($this->buyer);
     ($this->write)("orders/$o/charge-consents/$c/decisions", ['decision' => 'ACCEPT'])->assertOk();
+    $this->getJson("/api/v1/invoices?group=shipping&order=$o")->assertOk()->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.purpose', 'ADDITIONAL_CHARGE')->assertJsonPath('data.0.items.0.type', 'DOMESTIC_SHIPPING');
+    $this->getJson("/api/v1/invoices?group=payment&order=$o")->assertOk()->assertJsonPath('data.0.purpose', 'DEPOSIT')->assertJsonPath('data.0.shipping_amount', 0);
     ($this->staffSession)();
     $route = "admin/shipments/$n/dispatches";
     $d = ['service_code' => 'REG', 'tracking_number' => 'PO1'];
@@ -231,7 +235,7 @@ it('guards archive separately from updates and rejects duplicate couriers', func
 it('persists an issued Komerce AWB before dispatch and retries dispatch without another pickup request', function () {
     config(['services.komerce.delivery_key' => 'test-only']);
     $shipment = komerceReadyShipment($this);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     DB::table('shipments')->insert([
         'number' => 'SHP-BLOCKER',
         'order_id' => $shipment->order_id,
@@ -291,7 +295,7 @@ it('creates a Komerce order once and reuses its order number on an idempotent re
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     Http::fake(['*orders/store*' => Http::response(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-ORDER-CREATED']])]);
 
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'create-komerce-order'])
@@ -312,7 +316,7 @@ it('requires a Komerce-selected quote before creating a Komerce order', function
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, quoteProvider: 'API_CO_ID');
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     Http::fake();
 
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'non-komerce-quote'])
@@ -328,7 +332,7 @@ it('marks explicit Komerce refusals failed so a normal retry can create an order
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     Http::fake(['*orders/store*' => Http::sequence()
         ->push($invalidResponse)
         ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED']])]);
@@ -403,6 +407,7 @@ it('marks Komerce connection failures uncertain', function () {
 
 it('marks Komerce 4xx refusals failed and permits retry', function () {
     config([
+        'services.komerce.env' => 'sandbox',
         'services.komerce.delivery_key' => 'test-only',
         'services.komerce.shipper_phone' => '0215550100',
         'services.komerce.shipper_email' => 'warehouse@example.test',
@@ -410,11 +415,11 @@ it('marks Komerce 4xx refusals failed and permits retry', function () {
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
     Http::fake(['*orders/store*' => Http::sequence()
-        ->push(['message' => 'refused'], 400)
+        ->push(['meta' => ['message' => 'Create Order failed', 'status' => 'error'], 'data' => 'Insufficent Balance'], 422)
         ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED-4XX']])]);
 
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-4xx'])
-        ->assertStatus(502);
+        ->assertStatus(502)->assertJsonPath('message', 'Saldo Shipping Delivery sandbox tidak mencukupi. Periksa saldo akun Komerce; order pengiriman belum dibuat.');
     $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_order_state' => 'FAILED']);
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-4xx'])
         ->assertOk()->assertJsonPath('data.provider_order_no', 'KOM-RETRIED-4XX');
@@ -424,10 +429,10 @@ it('marks Komerce 4xx refusals failed and permits retry', function () {
 it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', function () {
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, packing: 'PACKED', paid: false);
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'awb-not-ready'])
-        ->assertStatus(409);
+        ->assertStatus(409)->assertJsonPath('code', 'PACKING_NOT_READY');
 
     DB::table('shipments')->where('number', $shipment->number)->update(['packing_status' => 'READY_FOR_DISPATCH']);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'awb-unpaid'])
         ->assertStatus(409);
 
@@ -444,9 +449,83 @@ it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', f
     Http::assertNothingSent();
 });
 
+it('uses warehouse sender contacts ahead of environment defaults for an AWB', function () {
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, cashback: 2500);
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    DB::table('warehouses')->where('id', $shipment->warehouse_id)->update(['sender_phone' => '+628123456789', 'sender_email' => 'warehouse@example.test',
+        'latitude' => -7.3092114, 'longitude' => 112.6837008]);
+    config(['services.komerce.shipper_phone' => '0215550100', 'services.komerce.shipper_email' => 'fallback@example.test']);
+    $this->travelTo(now('UTC')->startOfDay()->addHours(20));
+    config(['app.timezone' => 'Asia/Jakarta']);
+    $expectedDate = now('UTC')->addDay()->toDateString();
+    Http::fake(['*orders/store*' => Http::response(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-WAREHOUSE']])]);
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'warehouse-contacts'])
+        ->assertOk();
+    Http::assertSent(fn ($r) => $r['shipper_phone'] === '+628123456789' && $r['shipper_email'] === 'warehouse@example.test'
+        && $r['origin_pin_point'] === '-7.3092114,112.6837008' && $r['order_date'] === $expectedDate
+        && $r['shipping_cashback'] === 2500 && $r['shipping_cost'] === 10000
+        && $r['payment_method'] === 'BANK TRANSFER' && $r['service_fee'] === 0 && $r['cod_value'] === 0
+        && $r['grand_total'] === array_sum(array_column($r['order_details'], 'subtotal')) + $r['shipping_cost'] + $r['additional_cost']);
+});
+
+it('blocks AWB requests for simulation or missing sender configuration before contacting the carrier', function (string $condition, string $code) {
+    $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, simulation: $condition === 'simulation');
+    komerceMapShipmentRegions($shipment, $this->staff->id);
+    config(['services.komerce.shipper_phone' => '0215550100', 'services.komerce.shipper_email' => 'warehouse@example.test']);
+    if ($condition === 'mapping') {
+        DB::table('komerce_destinations')->delete();
+    } elseif ($condition === 'changed') {
+        DB::table('komerce_destinations')->update(['destination_id' => '9999']);
+    } elseif ($condition === 'contacts') {
+        config(['services.komerce.shipper_phone' => null, 'services.komerce.shipper_email' => null, 'mail.from.address' => 'not-a-shipper@example.test']);
+    }
+    Http::fake();
+    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'sender-preflight'])
+        ->assertStatus(409)->assertJsonPath('code', $code);
+    Http::assertNothingSent();
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_order_state' => 'NONE']);
+})->with([
+    ['simulation', 'SIMULATED_SHIPPING_RATE'],
+    ['mapping', 'KOMERCE_SENDER_INCOMPLETE'],
+    ['changed', 'SHIPPING_DESTINATION_CHANGED'],
+    ['contacts', 'KOMERCE_SENDER_INCOMPLETE'],
+]);
+
+it('moves a fully received and paid sourced order into packing without dispatching it', function () {
+    DB::transaction(function () {
+        $g = ['method' => 'REQUEST_ORDER', 'term' => 'FULL', 'subtotal_amount' => 200, 'total_amount' => 200, 'shipping_amount' => 0,
+            'tax_amount' => 0, 'discount_amount' => 0, 'due_now_amount' => 200, 'initial_tax' => 0, 'campaign_terms' => null,
+            'lines' => [['product_snapshot' => 'Photobook', 'term' => 'FULL', 'qty' => 2, 'unit_amount' => 100,
+                'initial_unit_amount' => 100, 'tax_amount' => 0, 'initial_tax' => 0, 'received_qty' => 1, 'weight_g' => 600]]];
+        $address = ['district_id' => $this->district, 'line1' => 'Street', 'recipient' => 'Buyer', 'phone' => '090', 'postal_code' => '12345', 'region_snapshot' => []];
+        $due = now()->addDay()->toISOString();
+        $created = app(CheckoutOrders::class)->create(null, $this->buyer->id, $g, $address, $due, null);
+        $id = $created['id'];
+        app(InitialInvoices::class)->issue($id, $this->buyer->id, $g, $created['lines'], $due, 'quotation:readiness');
+        DB::table('orders')->where('id', $id)->update(['status' => 'CONFIRMED', 'payment_status' => 'PAID', 'fulfillment_status' => 'AWAITING_STOCK']);
+        $refresh = fn () => OrderSupply::refreshPackingReadiness($id, $this->staff->id);
+        $state = fn () => DB::table('orders')->where('id', $id)->value('fulfillment_status');
+        $refresh();
+        expect($state())->toBe('AWAITING_STOCK');
+        DB::table('invoices')->where('order_id', $id)->update(['status' => 'PAID']);
+        $refresh();
+        expect($state())->toBe('AWAITING_STOCK'); // One of two units has not arrived.
+        DB::table('order_items')->where('order_id', $id)->update(['received_qty' => 2]);
+        DB::table('orders')->where('id', $id)->update(['payment_status' => 'PARTIALLY_PAID']);
+        $refresh();
+        expect($state())->toBe('AWAITING_STOCK');
+        DB::table('orders')->where('id', $id)->update(['payment_status' => 'PAID']);
+        $refresh();
+        $refresh();
+        expect($state())->toBe('READY_TO_PACK');
+        $this->assertDatabaseCount('shipments', 0);
+        expect(DB::table('audit_logs')->where('action', 'OrderReadyToPack')->count())->toBe(1);
+    });
+});
+
 it('returns Komerce labels as PDF bytes', function () {
     $shipment = komerceReadyShipment($this);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     Http::fake(['*orders/print-label*' => Http::response([
         'meta' => ['status' => 'success'],
         'data' => ['base_64' => base64_encode("%PDF-1.4\nfixture label\n%%EOF")],
@@ -460,7 +539,7 @@ it('returns Komerce labels as PDF bytes', function () {
 it('calls the Komerce cancel endpoint before cancelling locally and preserves state on refusal', function () {
     $shipment = komerceReadyShipment($this);
     config(['services.komerce.delivery_key' => 'test-only']);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     DB::table('reason_codes')->updateOrInsert(['domain' => 'shipping', 'code' => 'TEST_CANCEL'], ['label' => 'Test cancellation', 'active' => true]);
     Http::fake(function ($request) use ($shipment) {
         expect(DB::table('shipments')->where('number', $shipment->number)->value('status'))->toBe('PENDING');
@@ -540,7 +619,7 @@ it('cancels a provider order if the shipment was cancelled before the order resp
         'services.komerce.shipper_email' => 'warehouse@example.test',
     ]);
     $shipment = komerceReadyShipment($this, orderNo: null, state: 'NONE');
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 2]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
     komerceMapShipmentRegions($shipment, $this->staff->id);
     Http::fake(function ($request) use ($shipment) {
         if (str_ends_with($request->url(), '/orders/store')) {
@@ -704,9 +783,11 @@ function komerceReadyShipment(
     string $checkoutKey = 'komerce-order',
     bool $paid = true,
     string $quoteProvider = 'KOMERCE',
+    bool $simulation = false,
+    int $cashback = 0,
 ): object {
     config(['services.komerce.delivery_key' => 'test-only']);
-    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'api_co_id', 'revision' => 1]);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 1]);
     ($test->login)($test->buyer);
     app(CustomerCart::class)->set($test->buyer->id, array_merge($test->rts, ['qty' => $quantity]));
     $body = $test->body;
@@ -731,13 +812,14 @@ function komerceReadyShipment(
     $service = DB::table('courier_services')->where(['courier_id' => $courier, 'code' => 'REG'])->value('id');
     $freight = DB::table('provider_freights')->insertGetId([
         'quote_id' => 'KOM-QUOTE-'.Str::ulid(),
-        'origin_code' => '1001',
-        'destination_code' => '1002',
+        'origin_code' => '300000',
+        'destination_code' => '300000',
         'weight_g' => 500,
         'service_id' => $service,
         'price' => 10000,
         'handling_fee' => 0,
-        'provider_details' => json_encode(['shipping_name' => 'KOMERCE_TEST', 'shipping_type' => 'REG', 'shipping_cost' => 10000]),
+        'provider_details' => json_encode(['shipping_name' => 'KOMERCE_TEST', 'shipping_type' => 'REG', 'shipping_cost' => 10000,
+            'shipping_cashback' => $cashback, 'service_fee' => 0, 'simulation' => $simulation]),
         'fetched_at' => now(),
         'amount' => 10000,
         'eta_min_days' => 1,

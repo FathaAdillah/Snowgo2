@@ -80,6 +80,9 @@ final class BatchReceipts
             app(CampaignWindow::class)->recordReceipt($b->campaign_id);
         }
         app(Outbox::class)->record('ProcurementReceiptRecorded', 'procurement_batch', $b->id, ['number' => $b->number, 'receipt_ids' => $receiptIds]);
+        foreach ($items->pluck('order_id')->unique() as $orderId) {
+            OrderSupply::refreshPackingReadiness($orderId, $actor);
+        }
         if (! BatchLifecycle::outstanding($b->id)) {
             $anyReceived = DB::table('procurement_batch_items')->where('batch_id', $b->id)->where('received_qty', '>', 0)->exists();
             if (! $anyReceived || in_array($b->stage, ['AT_DESTINATION_WAREHOUSE', 'IMPORT_FEE_ASSESSMENT'], true)) {

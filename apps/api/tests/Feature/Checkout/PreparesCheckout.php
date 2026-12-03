@@ -21,7 +21,7 @@ trait PreparesCheckout
         return $public;
     }
 
-    public function prepareCheckout(): void
+    public function prepareCheckout(bool $withFreight = true): void
     {
         config(['sanctum.stateful' => ['localhost']]);
         $this->buyer = User::factory()->create();
@@ -44,6 +44,16 @@ trait PreparesCheckout
         app(StockLedger::class)->receive(['warehouse_id' => $w, 'sku' => 'A1', 'qty' => 12, 'type' => 'INITIAL', 'reason_code' => 'INITIAL'], $this->buyer->id, 'opening');
         $c = DB::table('couriers')->insertGetId(['code' => 'LOCAL', 'name' => 'Local Courier']);
         $service = DB::table('courier_services')->insertGetId(['courier_id' => $c, 'code' => 'REG', 'name' => 'Regular']);
+        if ($withFreight) {
+            config(['services.komerce.delivery_key' => 'test-only']);
+            DB::table('komerce_destinations')->insert(['region_id' => $parent, 'destination_id' => '100', 'label' => 'Fixture', 'mapped_by' => $this->buyer->id]);
+            foreach ([501, 1002] as $grams) {
+                DB::table('provider_freights')->insert(['provider' => 'KOMERCE', 'weight_g' => $grams, 'quote_id' => 'fixture-'.$grams,
+                    'service_id' => $service, 'origin_code' => '100', 'destination_code' => '100', 'price' => 200, 'amount' => 200,
+                    'handling_fee' => 0, 'provider_details' => '{"shipping_name":"LOCAL","shipping_type":"REG"}',
+                    'eta_min_days' => 1, 'eta_max_days' => 3, 'expires_at' => now()->addDay()]);
+            }
+        }
         DB::table('shipping_rates')->insert(['service_id' => $service, 'origin_region_id' => $parent, 'destination_region_id' => $parent,
             'base_amount' => 100, 'amount_per_kg' => 50, 'eta_min_days' => 1, 'eta_max_days' => 3]);
         $campaign = DB::table('preorder_campaigns')->insertGetId(['number' => 'PO-1', 'slug' => 'po', 'name' => 'PO', 'status' => 'OPEN',

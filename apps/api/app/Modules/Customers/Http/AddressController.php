@@ -3,6 +3,7 @@
 namespace App\Modules\Customers\Http;
 
 use App\Modules\Customers\Addresses\AddressBook;
+use App\Modules\Customers\Addresses\ShippingLocations;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiResponse;
 use Dedoc\Scramble\Attributes\HeaderParameter;
@@ -20,7 +21,21 @@ final class AddressController
         'district_code' => 'required|string|max:48', 'line1' => 'required|string|max:255', 'postal_code' => 'required|string|max:12',
     ];
 
-    public const OPTIONAL = ['line2' => 'sometimes|nullable|string|max:255', 'is_default' => 'sometimes|required|boolean'];
+    public const OPTIONAL = ['line2' => 'sometimes|nullable|string|max:255', 'is_default' => 'sometimes|required|boolean',
+        'location' => 'sometimes|required|array:scope,country,province,city,district,sub-district,locality,search_id', 'location.search_id' => 'sometimes|string|max:18',
+        'location.scope' => 'required_with:location|string|in:domestic,international', 'location.locality' => 'sometimes|string|max:120',
+        'location.province' => 'sometimes|string|max:18', 'location.city' => 'sometimes|string|max:18', 'location.district' => 'sometimes|string|max:18',
+        'location.sub-district' => 'sometimes|string|max:18', 'location.country' => 'sometimes|string|max:18'];
+
+    #[Response(200, 'Shipping destination choices', type: 'array{success:bool,message:string,data:list<array{id:string,name:string,zip:string}>,meta:array{request_id:string}}')]
+    public function locations(Request $request): JsonResponse
+    {
+        $data = $request->validate(['level' => 'required|string|in:country,domestic,province,city,district,sub-district',
+            'parent' => 'required_if:level,city,district,sub-district|prohibited_if:level,country,province,domestic|string|regex:/^\d{1,18}$/D',
+            'q' => 'required_if:level,country,domestic|prohibited_unless:level,country,domestic|string|min:2|max:80']);
+
+        return CustomerResponse::ok(ShippingLocations::options($data['level'], $data['parent'] ?? '', $data['q'] ?? ''));
+    }
 
     #[Response(200, 'Own addresses', type: CustomerResponse::ADDRESSES)]
     #[Response(403, 'Verified customer session required', type: ApiResponse::ERROR_SCHEMA)]
@@ -39,7 +54,7 @@ final class AddressController
     #[Response(419, 'CSRF token mismatch', type: ApiResponse::ERROR_SCHEMA)]
     public function create(Request $request, AddressBook $addresses): JsonResponse
     {
-        $data = $request->validate([...self::REQUIRED, ...self::OPTIONAL]);
+        $data = $request->validate([...self::REQUIRED, 'district_code' => 'required_without:location|prohibits:location|string|max:48', ...self::OPTIONAL]);
         ApiInput::fields($request, $data);
 
         return CustomerResponse::ok($addresses->save($request->user()->id, $data), 201);

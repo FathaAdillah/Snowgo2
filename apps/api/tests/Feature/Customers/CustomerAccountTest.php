@@ -9,6 +9,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -29,6 +30,46 @@ beforeEach(function () {
         $parent = DB::table('regions')->insertGetId(compact('kind', 'code', 'name') + ['parent_id' => $parent]);
     }
     $this->address = ['recipient' => 'Ayu', 'phone' => '+628123456789', 'district_code' => '11.01.01', 'line1' => 'Jalan Contoh 1', 'postal_code' => '23773'];
+});
+
+it('saves a verified international destination, estimates in the provider currency and rejects another address owner', function () {
+    ($this->asCustomer)($this->customer);
+    config(['services.rajaongkir.cost_key' => 'test', 'services.rajaongkir.international_origin' => '24', 'services.rajaongkir.international_couriers' => 'pos']);
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/international-destination*' => Http::response(['data' => [['country_id' => '33', 'country_name' => 'Japan']]]),
+        '*/international-cost' => Http::response(['data' => [['name' => 'POS', 'service' => 'EMS', 'cost' => 24.5, 'currency' => 'USD']]]),
+    ]);
+    $this->getJson('/api/v1/shipping-locations?level=country&q=Japan')->assertOk()->assertJsonPath('data.0.id', '33');
+    $body = $this->address;
+    unset($body['district_code']);
+    $body['location'] = ['scope' => 'international', 'country' => '33', 'locality' => 'Tokyo'];
+    $id = $this->postJson('/api/v1/addresses', $body)->assertCreated()->assertJsonPath('data.location_label', 'Tokyo, Japan')->json('data.id');
+    $this->getJson("/api/v1/addresses/$id/shipping-estimate?weight=500")->assertOk()->assertJsonPath('data.0.currency', 'USD')->assertJsonPath('data.0.amount', 24.5);
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/calculate/international-cost') && $r->hasHeader('key', 'test') && $r['destination'] === '33');
+    $body['location']['country'] = 'unverified';
+    $this->postJson('/api/v1/addresses', $body)->assertUnprocessable();
+    ($this->asCustomer)($this->other);
+    $this->getJson("/api/v1/addresses/$id/shipping-estimate?weight=500")->assertNotFound();
+});
+
+it('keeps the domestic search destination separate from a Komship region mapping', function () {
+    ($this->asCustomer)($this->customer);
+    config(['services.rajaongkir.cost_key' => 'test', 'services.rajaongkir.domestic_origin' => '44']);
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/domestic-destination*' => Http::response(['data' => [['id' => 99, 'label' => 'Desa, Bakongan', 'province_name' => 'Aceh',
+            'city_name' => 'Aceh Selatan', 'district_name' => 'Bakongan', 'subdistrict_name' => 'Desa', 'zip_code' => '23773']]]),
+        '*/domestic-cost' => Http::response(['data' => [['code' => 'jne', 'name' => 'JNE', 'service' => 'REG', 'cost' => 15000]]]),
+    ]);
+    $this->getJson('/api/v1/shipping-locations?level=domestic&q=Bakongan')->assertOk()->assertJsonPath('data.0.zip', '23773');
+    $body = $this->address;
+    unset($body['district_code']);
+    $id = $this->postJson('/api/v1/addresses', $body + ['location' => ['scope' => 'domestic', 'search_id' => '99']])->assertCreated()
+        ->assertJsonPath('data.district_code', '11.01.01')->json('data.id');
+    $this->assertDatabaseCount('komerce_destinations', 0);
+    $this->getJson("/api/v1/addresses/$id/shipping-estimate?weight=800")->assertOk()->assertJsonPath('data.0.amount', 15000);
+    Http::assertSent(fn ($r) => str_ends_with($r->url(), '/calculate/domestic-cost') && $r['destination'] === '99');
 });
 
 it('requires a verified customer and keeps profile changes scoped to the signed-in account', function () {

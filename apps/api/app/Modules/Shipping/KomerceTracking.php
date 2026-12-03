@@ -38,7 +38,7 @@ final class KomerceTracking implements TrackingProvider
     public function pollActive(): int
     {
         $count = 0;
-        DB::table('shipments')->where('provider', 'KOMERCE')->whereNotNull('tracking_number')
+        DB::table('shipments')->where('provider', 'KOMERCE')->whereNotNull('provider_order_no')->whereNotNull('tracking_number')
             ->whereIn('status', array_keys(Tracking::TRANSITIONS))->orderBy('id')->chunkById(100, function ($shipments) use (&$count) {
                 foreach ($shipments as $shipment) {
                     try {

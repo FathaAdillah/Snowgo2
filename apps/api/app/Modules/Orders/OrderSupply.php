@@ -2,12 +2,33 @@
 
 namespace App\Modules\Orders;
 
+use App\Modules\Foundation\Audit\Journal;
+use App\Modules\Foundation\Audit\Subject;
 use App\Support\Http\ApiProblem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class OrderSupply
 {
+    /** Packing readiness is separate from dispatch: package-level payment and hold guards still apply. */
+    public static function refreshPackingReadiness(int $orderId, ?int $actor): void
+    {
+        $order = DB::table('orders')->where('id', $orderId)->lockForUpdate()->firstOrFail();
+        if ($order->status !== 'CONFIRMED' || $order->fulfillment_status !== 'AWAITING_STOCK' || $order->payment_status !== 'PAID'
+            || DB::table('order_transition_holds')->where('order_id', $orderId)->exists()
+            || DB::table('invoices')->where(['order_id' => $orderId, 'status' => 'ISSUED'])->exists()) {
+            return;
+        }
+        $items = DB::table('order_items')->where('order_id', $orderId)->whereColumn('qty', '>', 'cancelled_qty');
+        if (! (clone $items)->exists() || (clone $items)->whereRaw('received_qty < qty-cancelled_qty')->exists()) {
+            return;
+        }
+        DB::table('orders')->where('id', $orderId)->update(['fulfillment_status' => 'READY_TO_PACK']);
+        app(Journal::class)->transition(Subject::Order, $orderId, 'fulfillment_status', 'AWAITING_STOCK', 'READY_TO_PACK', 'supply-ready', $actor);
+        app(Journal::class)->audit('OrderReadyToPack', Subject::Order, $orderId, $actor,
+            ['fulfillment_status' => 'AWAITING_STOCK'], ['fulfillment_status' => 'READY_TO_PACK']);
+    }
+
     /** @param array{campaign_id:int}|array{request_order_id:int} $source
      * @param list<string> $refs
      * @return Collection<string,\stdClass> */

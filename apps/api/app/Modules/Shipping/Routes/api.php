@@ -2,8 +2,8 @@
 
 use App\Modules\Identity\Http\Middleware\EnsureIdentity;
 use App\Modules\Identity\Http\Middleware\StaffOrigin;
-use App\Modules\Shipping\Http\CourierSyncController;
 use App\Modules\Shipping\Http\DeliveryWebhookController;
+use App\Modules\Shipping\Http\KomerceBalanceController;
 use App\Modules\Shipping\Http\KomerceShippingController;
 use App\Modules\Shipping\Http\ShipmentController;
 use App\Modules\Shipping\Http\ShippingMasters;
@@ -14,7 +14,7 @@ Route::post('webhooks/komerce/delivery', DeliveryWebhookController::class)
     ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)->middleware('throttle:60,1')->name('webhooks.komerce.delivery');
 Route::get('shipments/{number}', [ShipmentController::class, 'show'])->middleware(['auth:web', EnsureIdentity::class.':customer'])->name('shipping.customer');
 Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdentity::class.':staff'])->name('shipping.')->group(function () {
-    Route::post('courier-master-syncs', CourierSyncController::class)->middleware(['can:shipping.courier.view', 'can:shipping.provider.sync', 'throttle:10,1'])->name('provider.sync');
+    Route::get('shipping-balance', KomerceBalanceController::class)->middleware(['can:shipping.shipment.view', 'can:shipping.awb.create', 'throttle:10,1'])->name('balance');
     Route::get('shipment-rate-options', [ShipmentController::class, 'options'])->middleware(['can:shipping.shipment.view', 'can:shipping.rate.view', 'can:shipping.quote.create', 'throttle:30,1'])->name('provider.options');
     Route::get('couriers', [ShippingMasters::class, 'listCourier'])->middleware(['can:shipping.courier.view'])->name('courier.list');
     Route::get('couriers/{id}', [ShippingMasters::class, 'showCourier'])->middleware(['can:shipping.courier.view'])->whereNumber('id')->name('courier.show');

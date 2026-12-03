@@ -15,9 +15,7 @@ final class ProviderModes
 
     public function shipping(): ShippingMode
     {
-        $value = DB::table('provider_modes')->where('key', 'shipping')->value('value');
-
-        return ShippingMode::from((string) ($value ?? ShippingMode::ApiCoId->value));
+        return ShippingMode::RajaOngkir;
     }
 
     /** @return list<string> */
@@ -39,6 +37,9 @@ final class ProviderModes
             $reasons = blank(config('services.komerce.delivery_key'))
                 ? ['KOMERCE_DELIVERY_KEY belum diisi']
                 : [];
+            if (blank(config('services.rajaongkir.cost_key'))) {
+                $reasons[] = 'RAJAONGKIR_COST_KEY belum diisi';
+            }
             if (blank(config('services.komerce.shipper_phone'))) {
                 $reasons[] = 'KOMERCE_SHIPPER_PHONE belum diisi';
             }

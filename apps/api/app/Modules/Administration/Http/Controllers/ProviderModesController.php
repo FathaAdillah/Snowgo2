@@ -25,7 +25,6 @@ final class ProviderModesController
             'rajaongkir' => 'RajaOngkir (VA & QRIS)',
         ],
         'shipping' => [
-            'api_co_id' => 'api.co.id (ongkir realtime, resi manual)',
             'rajaongkir' => 'RajaOngkir penuh (AWB, pickup, label, tracking)',
         ],
     ];
@@ -57,7 +56,6 @@ final class ProviderModesController
     {
         $allowed = match ($area) {
             'payment' => ['manual', 'rajaongkir'],
-            'shipping' => ['api_co_id', 'rajaongkir'],
             default => abort(404),
         };
         $data = $request->validate([

@@ -10,7 +10,7 @@ final class CustomerResponse
 {
     public const META = 'array{request_id:string,page:int,last_page:int,per_page:int,total:int}';
 
-    public const ADDRESS = 'array{id:string,recipient:string,phone:string,district_code:string,line1:string,line2:string|null,postal_code:string,is_default:bool}';
+    public const ADDRESS = 'array{id:string,recipient:string,phone:string,district_code:string,scope:string,location_label:string,line1:string,line2:string|null,postal_code:string,is_default:bool}';
 
     public const ADDRESSES = 'array{success:bool,message:string,data:list<'.self::ADDRESS.'>,meta:'.self::META.'}';
 

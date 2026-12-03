@@ -24,7 +24,7 @@ final class InventoryData
 
     public const META = 'array{request_id:string,page:int,per_page:int,total:int,last_page:int}';
 
-    public const WAREHOUSE = 'array{id:int,code:string,name:string,district_code:string,address:string,is_default:bool,active:bool}';
+    public const WAREHOUSE = 'array{id:int,code:string,name:string,district_id:int,district_name:string,district_code:string,address:string,sender_phone:string|null,sender_email:string|null,latitude:float|null,longitude:float|null,komerce_destination_label:string|null,is_default:bool,active:bool}';
 
     public const LEVEL = 'array{id:int,warehouse_id:int,sku:string,on_hand:int,reserved:int,committed:int,available:int,reorder_point:int,warehouse_code:string,warehouse_name:string,variant_name:string,product_name:string,thumbnail_url:string|null}';
 
@@ -50,7 +50,9 @@ final class InventoryData
     public static function warehouses(): Builder
     {
         return DB::table('warehouses as w')->join('regions as d', 'd.id', '=', 'w.district_id')
-            ->select('w.id', 'w.code', 'w.name', 'd.code as district_code', 'w.address', 'w.is_default', 'w.active');
+            ->leftJoin('komerce_destinations as kd', 'kd.region_id', '=', 'd.id')
+            ->select('w.id', 'w.code', 'w.name', 'd.id as district_id', 'd.name as district_name', 'd.code as district_code',
+                'w.address', 'w.sender_phone', 'w.sender_email', 'w.latitude', 'w.longitude', 'kd.label as komerce_destination_label', 'w.is_default', 'w.active');
     }
 
     public static function levels(): Builder

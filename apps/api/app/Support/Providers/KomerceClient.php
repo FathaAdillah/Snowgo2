@@ -41,10 +41,21 @@ final class KomerceClient
 
         if (! $response->successful()) {
             $retryAfter = $response->status() === 429 ? filter_var($response->header('Retry-After'), FILTER_VALIDATE_INT) : false;
+            $message = $response->status() === 429 ? 'Layanan Komerce sedang membatasi permintaan.' : 'Layanan Komerce menolak permintaan.';
+            // Only expose known diagnostics; arbitrary provider bodies may contain personal data.
+            if ($service === 'delivery' && $response->status() === 422) {
+                $reason = $response->json('data');
+                if (is_string($reason) && in_array(strtolower(trim($reason)), ['insufficent balance', 'insufficient balance'], true)) {
+                    $environment = config('services.komerce.env') === 'sandbox' ? 'sandbox' : 'production';
+                    $message = "Saldo Shipping Delivery $environment tidak mencukupi. Periksa saldo akun Komerce; order pengiriman belum dibuat.";
+                } elseif ($response->json('meta.message') === "Create Order failed, date order can't before today") {
+                    $message = 'Tanggal order ditolak Komerce karena sebelum hari ini. Periksa timezone aplikasi pada APP_TIMEZONE.';
+                }
+            }
             throw new KomerceFailure(
                 $response->status(),
                 $retryAfter === false ? null : max(0, $retryAfter),
-                $response->status() === 429 ? 'Layanan Komerce sedang membatasi permintaan.' : 'Layanan Komerce menolak permintaan.',
+                $message,
             );
         }
 

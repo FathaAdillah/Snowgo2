@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Customers\Http\AddressController;
+use App\Modules\Customers\Http\AddressEstimate;
 use App\Modules\Customers\Http\ProfileController;
 use App\Modules\Customers\Http\SupportController;
 use App\Modules\Customers\Http\WishlistController;
@@ -12,6 +13,8 @@ Route::middleware(['auth:web', EnsureIdentity::class.':customer'])->name('custom
     Route::get('profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::patch('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('addresses', [AddressController::class, 'index'])->name('addresses.index');
+    Route::get('shipping-locations', [AddressController::class, 'locations'])->middleware('throttle:45,1')->name('addresses.locations');
+    Route::get('addresses/{id}/shipping-estimate', AddressEstimate::class)->whereUlid('id')->middleware('throttle:12,1')->name('addresses.estimate');
     Route::post('addresses', [AddressController::class, 'create'])->name('addresses.create');
     Route::patch('addresses/{id}', [AddressController::class, 'update'])->whereUlid('id')->name('addresses.update');
     Route::delete('addresses/{id}', [AddressController::class, 'destroy'])->whereUlid('id')->name('addresses.destroy');

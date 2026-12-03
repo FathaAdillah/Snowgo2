@@ -4,13 +4,22 @@ type Address = StoreRead<'/addresses'>['data'][number]
 const page = ref(1)
 const { data, error, refresh } = await useFetch<StoreRead<'/addresses'>>('/api/v1/addresses', { server: false, query: { page } })
 const edit = ref<Address>()
+const location = ref<Record<string, string> | null>(null)
+const replacing = ref(false)
+const session = ref(0)
 const { busy, notice, problem, run } = useCustomerAction()
 function open(a?: Address) {
-  edit.value = a ? { ...a } : { id: '', recipient: '', phone: '', line1: '', line2: '', postal_code: '', district_code: '', is_default: false }
+  session.value++
+  location.value = null
+  replacing.value = !a
+  edit.value = a ? { ...a } : { id: '', recipient: '', phone: '', line1: '', line2: '', postal_code: '', district_code: '', is_default: false, scope: 'domestic', location_label: '' }
 }
 async function save() {
-  if (!edit.value) return
-  const { id, ...body } = edit.value
+  if (!edit.value || (replacing.value && !location.value)) return
+  const { id, recipient, line1, line2, postal_code, is_default } = edit.value
+  const digits = edit.value.phone.replace(/[\s()-]/g, '')
+  const phone = (location.value?.scope ?? edit.value.scope) === 'domestic' ? digits.replace(/^0/, '+62') : digits
+  const body = { recipient, phone, line1, line2, postal_code, is_default, ...(replacing.value ? { location: location.value } : {}) }
   await run(async () => {
     await customerWrite(id ? '/addresses/' + id : '/addresses', id ? 'PATCH' : 'POST', body)
     edit.value = undefined
@@ -29,7 +38,11 @@ async function remove(id: string) {
 
 <template>
   <section class="stack">
-    <h1>Alamat pengiriman</h1>
+    <StoreHeading
+      section="Akun saya"
+      title="Alamat pengiriman"
+      description="Kelola alamat penerima untuk checkout berikutnya."
+    />
     <CustomerLinks />
     <p
       v-if="error"
@@ -40,44 +53,21 @@ async function remove(id: string) {
       </button>
     </p>
     <template v-else-if="data">
-      <article
+      <AddressCard
         v-for="a in data.data"
         :key="a.id"
-        class="list-row"
-      >
-        <div>
-          <h3>{{ a.recipient }} {{ a.is_default ? '· Utama' : '' }}</h3>
-          <p>{{ a.line1 }} {{ a.line2 }}, {{ a.postal_code }}</p>
-        </div>
-        <div class="actions">
-          <button @click="open(a)">
-            Ubah
-          </button>
-          <button
-            class="subtle"
-            @click="remove(a.id)"
-          >
-            Hapus
-          </button>
-        </div>
-      </article>
+        :address="a"
+        @edit="open(a)"
+        @remove="remove(a.id)"
+      />
       <p v-if="!data.data.length">
         Belum ada alamat tersimpan.
       </p>
-      <nav class="actions">
-        <button
-          v-if="page > 1"
-          @click="page--"
-        >
-          Sebelumnya
-        </button>
-        <button
-          v-if="page < data.meta.last_page"
-          @click="page++"
-        >
-          Berikutnya
-        </button>
-      </nav>
+      <BasePagination
+        :page="page"
+        :last="data.meta.last_page"
+        @change="page = $event"
+      />
     </template>
     <p
       v-else
@@ -114,7 +104,23 @@ async function remove(id: string) {
         </label>
         <label>Detail tambahan<input v-model="edit.line2">
         </label>
-        <DistrictPicker v-model="edit.district_code" />
+      </div>
+      <ShippingAddressPicker
+        v-if="replacing"
+        :key="session"
+        :initial-scope="edit.scope"
+        @change="location = $event"
+        @postal="edit.postal_code = $event"
+      />
+      <div v-else>
+        <strong>Wilayah tersimpan</strong><p>{{ edit.location_label }}</p><BaseButton
+          tone="secondary"
+          @click="replacing = true"
+        >
+          Ganti wilayah
+        </BaseButton>
+      </div>
+      <div class="form-grid">
         <label>Kode pos<input
           v-model="edit.postal_code"
           required
@@ -129,7 +135,7 @@ async function remove(id: string) {
           > Gunakan sebagai alamat utama</span>
       </label>
       <div class="actions">
-        <button :disabled="busy">
+        <button :disabled="busy || (replacing && !location)">
           Simpan
         </button>
         <button

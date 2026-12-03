@@ -5,7 +5,8 @@ const errorId = useId()
 const page = ref(1)
 const { data, status, refresh } = await useFetch<StoreRead<'/addresses'>>('/api/v1/addresses', { server: false, query: { page, per_page: 100 } })
 watch(data, (rows) => {
-  if (rows && !rows.data.some(a => a.id === model.value)) model.value = (rows.data.find(a => a.is_default) ?? rows.data[0])?.id ?? ''
+  const eligible = rows?.data.filter(a => a.scope !== 'international')
+  if (eligible && !eligible.some(a => a.id === model.value)) model.value = (eligible.find(a => a.is_default) ?? eligible[0])?.id ?? ''
 }, { immediate: true })
 </script>
 
@@ -31,7 +32,8 @@ watch(data, (rows) => {
           v-for="a in data?.data"
           :key="a.id"
           :value="a.id"
-        >{{ a.recipient }} · {{ a.line1 }}, {{ a.postal_code }}</option>
+          :disabled="a.scope === 'international'"
+        >{{ a.recipient }} · {{ a.line1 }}, {{ a.postal_code }}{{ a.scope === 'international' ? ' · Checkout internasional belum tersedia' : '' }}</option>
       </select>
       </label>
       <small

@@ -3,9 +3,9 @@
 namespace App\Modules\Shipping\Http;
 
 use App\Modules\Foundation\Idempotency\IdempotentMutation;
+use App\Modules\Shipping\KomerceFreight;
 use App\Modules\Shipping\PackageRates;
 use App\Modules\Shipping\Packages;
-use App\Modules\Shipping\ProviderFreight;
 use App\Modules\Shipping\Tracking;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiProblem;
@@ -22,12 +22,12 @@ use Illuminate\Support\Facades\DB;
 
 final class ShipmentController
 {
-    #[Response(200, type: "array{success:bool,message:string,data:list<array{service_id:int,service_code:string,carrier_label:string,amount:int,source:'API_CO_ID'|'KOMERCE'|'MANUAL',rate_key:string}>,meta:array{request_id:string}}")]
+    #[Response(200, type: "array{success:bool,message:string,data:list<array{service_id:int,service_code:string,carrier_label:string,amount:int,source:'KOMERCE',rate_key:string}>,meta:array{request_id:string}}")]
     public function options(Request $request): JsonResponse
     {
         $d = $request->validate(['order_number' => 'required|string|max:40', 'warehouse_id' => 'required|integer|min:1', 'measured_weight_g' => 'required|integer|between:1,2147483647']);
         ApiInput::fields($request, $d);
-        $offers = ProviderFreight::withLookup(function (bool $lookup) use ($d) {
+        $offers = KomerceFreight::withLookup(function (bool $lookup) use ($d) {
             $order = DB::table('orders')->where('number', $d['order_number'])->first() ?? abort(404);
             if ($order->status !== 'CONFIRMED' || $order->selling_method === 'READY_TO_SHIP') {
                 throw Packages::invalid();
@@ -114,7 +114,7 @@ final class ShipmentController
     {
         $d = $request->validate(['order_number' => 'required|string|max:40', 'service_code' => 'required|string|max:32', 'service_id' => 'sometimes|required|integer|min:1', 'rate_key' => 'sometimes|required|string|size:64', 'warehouse_id' => 'required|integer|min:1', 'measured_weight_g' => 'sometimes|required|integer|between:1,2147483647', 'items' => 'required|array|list|min:1|max:100', 'items.*' => 'required|array:order_item_id,qty', 'items.*.order_item_id' => 'required|string|ulid|distinct', 'items.*.qty' => 'required|integer|between:1,100000']);
 
-        return ProviderFreight::withLookup(fn (bool $lookup) => self::write($request, $d, fn () => Packages::detail(Packages::plan($d, $request->user()->id, $lookup))));
+        return KomerceFreight::withLookup(fn (bool $lookup) => self::write($request, $d, fn () => Packages::detail(Packages::plan($d, $request->user()->id, $lookup))));
     }
 
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
