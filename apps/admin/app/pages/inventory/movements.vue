@@ -176,25 +176,14 @@ const columns: TableColumn<Movement>[] = [
         <span v-else>—</span>
       </template>
       <template #cursor>
-        <template v-if="data?.data.length || pages.length">
-          <UButton
-            label="Sebelumnya"
-            icon="i-lucide-chevron-left"
-            variant="outline"
-            color="neutral"
-            :disabled="!pages.length"
-            @click="pages.pop()"
-          />
-          <span class="text-sm text-muted">Halaman {{ pages.length + 1 }}</span>
-          <UButton
-            label="Berikutnya"
-            trailing-icon="i-lucide-chevron-right"
-            variant="outline"
-            color="neutral"
-            :disabled="!data?.meta.next_cursor"
-            @click="next"
-          />
-        </template>
+        <AdminCursorPagination
+          title="riwayat mutasi"
+          :page="pages.length + 1"
+          :count="data?.data.length ?? 0"
+          :has-next="!!data?.meta.next_cursor"
+          @previous="pages.pop()"
+          @next="next"
+        />
       </template>
     </InventoryListTable>
   </AdminPage>

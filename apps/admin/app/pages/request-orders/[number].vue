@@ -7,6 +7,7 @@ const number = String(useRoute().params.number)
 const { data, status, refresh } = useFetch<RequestDetail>(`${caseApi}/${encodeURIComponent(number)}`, inventoryFetch)
 const record = computed(() => data.value?.data)
 const { can } = useAdminAuth()
+const { may } = useProcurement()
 const tabs = [
   { label: 'Permintaan', slot: 'permintaan', value: 'permintaan' },
   { label: 'Percakapan', slot: 'percakapan', value: 'percakapan' },
@@ -28,6 +29,15 @@ const itemColumns = [
     :back="{ to: '/request-orders', label: 'Antrean request' }"
     description="Tinjau spesifikasi, diskusikan dengan pelanggan, lalu kirim penawaran harga."
   >
+    <template
+      v-if="record?.status === 'CONVERTED_TO_ORDER' && may('create')"
+      #actions
+    >
+      <UButton
+        :to="{ path: '/procurement', query: { source: number } }"
+        label="Buat pengadaan privat"
+      />
+    </template>
     <template
       v-if="record"
       #badges

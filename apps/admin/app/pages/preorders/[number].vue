@@ -8,6 +8,7 @@ type AllocPage = paths['/admin/preorder-campaigns/{number}/allocations']['get'][
 type Step = { action: string, from: string[], label: string, icon: string }
 definePageMeta({ permission: 'preorders.campaign.view', key: route => route.fullPath })
 const { can } = useAdminAuth()
+const { may } = useProcurement()
 const number = String(useRoute().params.number)
 const base = `${inventoryApi}/preorder-campaigns/${encodeURIComponent(number)}`
 const { data, status, refresh } = useFetch<Detail>(base, inventoryFetch)
@@ -95,9 +96,14 @@ const allocColumns = [
       {{ row.number }} · {{ formatDateTime(row.starts_at) }} → {{ formatDateTime(row.ends_at) }}
     </template>
     <template
-      v-if="canEdit || available.length"
+      v-if="canEdit || available.length || (row && ['IN_PROCUREMENT', 'FULFILLING'].includes(row.status) && may('create'))"
       #actions
     >
+      <UButton
+        v-if="row && ['IN_PROCUREMENT', 'FULFILLING'].includes(row.status) && may('create')"
+        :to="{ path: '/procurement', query: { source: number } }"
+        label="Buat batch dari kampanye ini"
+      />
       <UButton
         v-if="canEdit"
         variant="outline"

@@ -131,7 +131,7 @@ function statusValue(row: T, key: string): string | boolean | null | undefined {
       </template>
     </UTable>
     <div
-      v-if="status === 'success' && (meta?.total || $slots.cursor)"
+      v-if="status === 'success' && meta?.total"
       class="mt-4 flex flex-wrap items-center justify-between gap-3"
     >
       <p
@@ -157,7 +157,10 @@ function statusValue(row: T, key: string): string | boolean | null | undefined {
         :aria-label="`Halaman ${title}`"
         @update:page="emit('page', $event)"
       />
-      <slot name="cursor" />
     </div>
+    <slot
+      v-if="status === 'success'"
+      name="cursor"
+    />
   </UCard>
 </template>

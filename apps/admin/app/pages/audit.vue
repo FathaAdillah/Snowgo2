@@ -53,15 +53,13 @@ const columns = [{ accessorKey: 'occurred_at', header: 'Waktu' }, { accessorKey:
         </UFormField>
       </template>
       <template #cursor>
-        <UButton
-          label="Sebelumnya"
-          :disabled="!cursors.length"
-          @click="cursors.pop()"
-        />
-        <UButton
-          label="Berikutnya"
-          :disabled="!data?.meta.next_cursor"
-          @click="data?.meta.next_cursor && cursors.push(data.meta.next_cursor)"
+        <AdminCursorPagination
+          title="riwayat aktivitas"
+          :page="cursors.length + 1"
+          :count="data?.data.length ?? 0"
+          :has-next="!!data?.meta.next_cursor"
+          @previous="cursors.pop()"
+          @next="data?.meta.next_cursor && cursors.push(data.meta.next_cursor)"
         />
       </template>
     </InventoryListTable>

@@ -4,7 +4,8 @@ import type { BatchAction, EligibleItem, EligibleList } from '~/composables/useP
 import type { RemoteChoice } from '~/utils/labels'
 
 const emit = defineEmits<{ cancel: [], saved: [] }>()
-const search = ref('')
+const props = defineProps<{ sourceNumber?: string }>()
+const search = ref(props.sourceNumber ?? '')
 const { params, changePage } = useInventoryPaging(() => ({ number: search.value.trim() || undefined }))
 const { data, status, refresh } = useFetch<EligibleList>(`${batchApi}/eligible-items`, { ...inventoryFetch, query: params })
 const rows = computed(() => (data.value?.data ?? []).map(i => ({ ...i, id: i.order_item_id })))
@@ -42,7 +43,7 @@ function submit() {
       </h2>
     </template>
     <p class="mb-3 text-sm text-muted">
-      Pilih item dari satu kampanye atau satu request. Jika belum ada pembayaran awal terkonfirmasi, pilihan akan kosong.
+      Pilih item dari satu kampanye preorder atau satu request privat. Pengadaan request hanya untuk pelanggan yang menyetujui penawaran. Jika pembayaran awal belum terkonfirmasi, pilihan akan kosong.
     </p>
     <InventoryListTable
       title="Item yang dapat ditugaskan"
@@ -57,6 +58,7 @@ function submit() {
         <UFormField label="Nomor kampanye, request, atau pesanan">
           <UInput
             v-model="search"
+            :readonly="!!sourceNumber"
             type="search"
             maxlength="40"
             placeholder="Nomor lengkap"

@@ -14,7 +14,14 @@ const summary = computed(() => data.value?.data)
 
 const stats = computed(() => summary.value
   ? [
-      ...(summary.value.net_amount !== null && summary.value.paid_amount !== null ? [{ label: 'Penerimaan Bersih', value: formatCompactRupiah(summary.value.net_amount), sub: `Dibayar ${formatCompactRupiah(summary.value.paid_amount)}`, icon: 'i-lucide-banknote', accent: 'bg-primary', iconClass: 'bg-primary/10 text-primary' }] : []),
+      {
+        label: 'Penerimaan Bersih',
+        ...(summary.value.net_amount !== null && summary.value.paid_amount !== null
+          ? { value: formatCompactRupiah(summary.value.net_amount), sub: `Dibayar ${formatCompactRupiah(summary.value.paid_amount)}`, icon: 'i-lucide-banknote' }
+          : { value: 'Terbatas', sub: 'Perlu izin laporan keuangan', icon: 'i-lucide-lock-keyhole' }),
+        accent: 'bg-primary',
+        iconClass: 'bg-primary/10 text-primary'
+      },
       { label: 'Total Pesanan', value: summary.value.orders_count.toLocaleString('id-ID'), sub: 'pada periode ini', icon: 'i-lucide-shopping-cart', accent: 'bg-secondary', iconClass: 'bg-secondary/15 text-secondary' },
       { label: 'Pembayaran Pending', value: summary.value.pending_payments.toLocaleString('id-ID'), sub: 'menunggu verifikasi', icon: 'i-lucide-clock', accent: 'bg-warning', iconClass: 'bg-warning/15 text-warning' },
       { label: 'Stok Menipis', value: summary.value.low_stock_count.toLocaleString('id-ID'), sub: 'SKU di bawah batas', icon: 'i-lucide-package-minus', accent: 'bg-error', iconClass: 'bg-error/10 text-error' }

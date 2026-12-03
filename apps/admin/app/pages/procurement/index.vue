@@ -4,7 +4,9 @@ import { batchStatuses } from '~/composables/useProcurement'
 
 definePageMeta({ permission: 'procurement.batch.view' })
 const { may } = useProcurement()
-const creating = ref(false)
+const route = useRoute()
+const initialSource = ref(typeof route.query.source === 'string' ? route.query.source : '')
+const creating = ref(!!initialSource.value && may('create'))
 const { filters, params, changePage, reset, dirty } = useListFilters({ number: '', status: 'all' }, f => ({
   number: f.number.trim() || undefined, status: f.status === 'all' ? undefined : f.status
 }))
@@ -39,7 +41,7 @@ async function saved() {
       <UButton
         icon="i-lucide-plus"
         label="Tambah Batch"
-        @click="creating = true"
+        @click="initialSource = ''; creating = true"
       />
     </template>
     <USlideover
@@ -50,6 +52,7 @@ async function saved() {
     >
       <template #body>
         <ProcurementCreate
+          :source-number="initialSource"
           @cancel="creating = false"
           @saved="saved"
         />

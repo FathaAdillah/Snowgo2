@@ -23,6 +23,8 @@ const caseActions = await server.ssrLoadModule('/app/composables/useCaseAction.t
 const { statusMeta } = await server.ssrLoadModule('/app/utils/status.ts')
 const format = await server.ssrLoadModule('/app/utils/format.ts')
 const components = {}
+components.ShippingBalanceCard = await load('components/ShippingBalanceCard.vue')
+components.AdminCursorPagination = await load('components/AdminCursorPagination.vue')
 for (const name of ['AdminFormModal', 'AdminPage', 'AdminRowAction', 'CatalogResourceManager', 'CouponManager', 'DetailList', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'RemoteSelect', 'ReasonSelect', 'ShippingPackageList', 'StatusBadge', 'StatusSelect']) {
   components[name] = await load(`components/${name}.vue`)
 }
@@ -53,6 +55,63 @@ test('region mapping remains available to authorized staff in any shipping mode'
   page.buttons['Petakan Bandung'].onClick({ detail: 0 })
   assert.equal(page.state.selectedRegion.value.name, 'Bandung')
   assert.deepEqual(page.requests.map(page.requestUrl), ['/api/v1/admin/regions', '/api/v1/admin/regions'])
+})
+
+test('shipping balance refresh distinguishes zero, failures, pending requests and permissions', async () => {
+  const originalFetch = globalThis.$fetch
+  const originalError = globalThis.authErrorMessage
+  let calls = 0, resolveBalance
+  const balance = { balance: 0, currency: 'IDR', status: 'active', environment: 'sandbox',
+    checked_at: '2026-12-03T00:00:00Z', updated_at: '2026-12-02T23:59:00Z' }
+  try {
+    globalThis.authErrorMessage = error => error.message
+    globalThis.$fetch = (url) => {
+      assert.equal(url, '/api/v1/admin/shipping-balance')
+      calls++
+      return new Promise((resolve) => {
+        resolveBalance = resolve
+      })
+    }
+    const grants = ['shipping.shipment.view', 'shipping.awb.create']
+    const page = await render('components/ShippingBalanceCard', grants)
+    assert.match(page.html, /Belum diperiksa/)
+    assert.ok(page.buttons['Perbarui saldo'])
+    assert.equal(calls, 0)
+    const pending = page.state.refreshBalance()
+    await page.state.refreshBalance()
+    assert.equal(page.state.loading.value, true)
+    assert.equal(calls, 1)
+    resolveBalance({ data: balance })
+    await pending
+    assert.equal(page.state.wallet.value.balance, 0)
+    assert.equal(page.state.loading.value, false)
+    globalThis.$fetch = async () => {
+      throw new Error('Provider tidak tersedia')
+    }
+    await page.state.refreshBalance()
+    assert.equal(page.state.wallet.value.balance, 0)
+    assert.equal(page.state.problem.value, 'Provider tidak tersedia')
+    const stale = await render('components/ShippingBalanceCard', grants, { prepare(state) {
+      state.wallet.value = balance
+      state.problem.value = 'Provider tidak tersedia'
+    } })
+    assert.match(stale.html, /Sandbox · akun uji/)
+    assert.match(stale.html, /Rp\s*0/)
+    assert.match(stale.html, /hasil pemeriksaan terakhir dan belum diperbarui/)
+    globalThis.$fetch = async () => ({ data: { ...balance, balance: 250000 } })
+    await page.state.refreshBalance()
+    assert.equal(page.state.wallet.value.balance, 250000)
+    assert.equal(page.state.problem.value, '')
+    const denied = await render('components/ShippingBalanceCard', ['shipping.shipment.view'])
+    assert.equal(denied.buttons['Perbarui saldo'], undefined)
+    await denied.state.refreshBalance()
+    assert.equal(denied.state.wallet.value, undefined)
+  } finally {
+    if (originalFetch === undefined) delete globalThis.$fetch
+    else globalThis.$fetch = originalFetch
+    if (originalError === undefined) delete globalThis.authErrorMessage
+    else globalThis.authErrorMessage = originalError
+  }
 })
 
 test('uncertain Komerce shipments stay operable and require a confirmed acknowledged retry', async () => {
@@ -263,18 +322,9 @@ test('touch previews before activation, including links; keyboard and mouse acti
   assert.equal(clicks, 3)
 })
 
-test('API.co.id sync only exposes reference lists covered by the operator grants', async () => {
-  const view = 'shipping.courier.view'
-  const sync = 'shipping.provider.sync'
-  const courier = ['manage', 'create', 'update'].map(a => `shipping.courier.${a}`)
-  for (const [grants, groups] of [
-    [[view, ...courier], []], [[view, sync, ...courier.slice(0, 2)], []],
-    [[view, sync, ...courier], ['couriers']], [[view, sync, 'geography.region.import'], ['provinces', 'cities', 'districts']]
-  ]) {
-    const page = await render('pages/shipping/couriers', grants)
-    assert.equal(page.html.includes('Sinkronkan master'), groups.length > 0)
-    if (groups.length) assert.deepEqual(page.state.groups.value.map(g => g.value), groups)
-  }
+test('couriers no longer offers a provider sync action', async () => {
+  const page = await render('pages/shipping/couriers', ['shipping.courier.view', 'shipping.provider.sync', 'geography.region.import'])
+  assert.doesNotMatch(page.html, /Sinkronkan master/)
 })
 
 test('quotation controls follow per-action grants and cannot edit a frozen version', async () => {
@@ -620,7 +670,7 @@ test('warehouse forms send create payloads and only modified fields on edit', as
   const create = (await render('components/InventoryWarehouseForm', ['inventory.warehouse.create'])).state
   Object.assign(create.form, fields)
   create.submit()
-  assert.deepEqual(create.action.value.body, { ...fields, active: true, is_default: false })
+  assert.deepEqual(create.action.value.body, { ...fields, sender_phone: null, sender_email: null, latitude: null, longitude: null, active: true, is_default: false })
   const edit = (await render('components/InventoryWarehouseForm', ['inventory.warehouse.update'], {}, { warehouse: wh })).state
   edit.form.name = 'Bandung Baru'
   edit.promote.value = true
@@ -741,7 +791,7 @@ test('shipping readers see packages but cannot plan without action grants', asyn
   const planner = await show(['shipping.shipment.view', 'shipping.shipment.manage', 'shipping.shipment.create'])
   assert.ok(planner.buttons['Rencanakan paket'])
   const links = adminNavigation.find(e => e.label === 'Pengiriman').children
-  assert.deepEqual(links.filter(l => hasPageAccess(l.permission, p => p === 'shipping.rate.view')).map(l => l.to), ['/shipping/shipping-rates'])
+  assert.deepEqual(links.filter(l => hasPageAccess(l.permission, p => p === 'shipping.rate.view')).map(l => l.to), [])
 })
 
 test('refund approvals and transfers respect both the action grant and the acting staff member', async () => {

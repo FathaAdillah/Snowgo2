@@ -29,12 +29,12 @@ const orderPage = ref(1)
 const paymentPage = ref(1)
 const returnPage = ref(1)
 const addressPage = ref(1)
-const cursor = ref('')
+const cursors = ref<string[]>([])
 const orders = useFetch<Orders>('/api/v1/admin/orders', { ...inventoryFetch, query: computed(() => ({ customer_id: id, page: orderPage.value })), immediate: can('orders.order.view') })
 const payments = useFetch<Payments>('/api/v1/admin/payments', { ...inventoryFetch, query: computed(() => ({ customer_id: id, page: paymentPage.value })), immediate: can('payments.payment.view') })
 const returns = useFetch<Returns>('/api/v1/admin/returns', { ...inventoryFetch, query: computed(() => ({ customer_id: id, page: returnPage.value })), immediate: can('returns.return.view') })
 const addresses = useFetch<Addresses>(`/api/v1/admin/customers/${encodeURIComponent(id)}/addresses`, { ...inventoryFetch, query: computed(() => ({ page: addressPage.value })), immediate: can('customers.customer.pii_view') })
-const activity = useFetch<Activity>(`/api/v1/admin/customers/${encodeURIComponent(id)}/activity`, { ...inventoryFetch, query: computed(() => ({ cursor: cursor.value || undefined })) })
+const activity = useFetch<Activity>(`/api/v1/admin/customers/${encodeURIComponent(id)}/activity`, { ...inventoryFetch, query: computed(() => ({ cursor: cursors.value.at(-1) })) })
 const kpis = computed(() => customer.value
   ? [
       ['Total pesanan', customer.value.order_count],
@@ -254,11 +254,14 @@ const activityRows = computed(() => activity.data.value?.data ?? [])
         >
           Belum ada aktivitas.
         </p>
-        <UButton
-          v-if="activity.data.value?.meta.next_cursor"
-          label="Muat aktivitas lama"
-          variant="outline"
-          @click="cursor = activity.data.value.meta.next_cursor"
+        <AdminCursorPagination
+          v-if="activity.status.value === 'success'"
+          title="aktivitas pelanggan"
+          :page="cursors.length + 1"
+          :count="activityRows.length"
+          :has-next="!!activity.data.value?.meta.next_cursor"
+          @previous="cursors.pop()"
+          @next="activity.data.value?.meta.next_cursor && cursors.push(activity.data.value.meta.next_cursor)"
         />
       </UCard>
     </template>
