@@ -40,6 +40,17 @@ beforeEach(function () {
     };
 });
 
+it('rejects a new campaign spanning two products without creating a partial campaign', function () {
+    $staff = ($this->asStaff)('product_manager');
+    $staff->givePermissionTo('preorders.campaign.manage', 'preorders.campaign.create');
+    $product = DB::table('products')->insertGetId(['name' => 'Poster', 'slug' => 'poster']);
+    DB::table('product_variants')->insert(['product_id' => $product, 'unit_id' => DB::table('units')->value('id'), 'sku' => 'POSTER', 'option_key' => 'default', 'name' => 'Poster', 'weight_g' => 50]);
+    $input = $this->input;
+    $input['variants'][] = ['sku' => 'POSTER'] + $input['variants'][0];
+    $this->postJson($this->admin, $input, ['Idempotency-Key' => 'mixed-products'])->assertUnprocessable()->assertJsonValidationErrors('variants');
+    $this->assertDatabaseMissing('preorder_campaigns', ['slug' => 'winter']);
+});
+
 it('requires action grants, replays creation, and hides drafts and staff counters from the public', function () {
     $staff = ($this->asStaff)('product_manager');
     $this->getJson($this->admin)->assertOk();

@@ -9,6 +9,7 @@ type VariantRow = { sku: string, name?: string | null, product_name?: string | n
 
 const props = defineProps<{ campaign?: Campaign }>()
 const emit = defineEmits<{ saved: [], cancel: [] }>()
+const product = ref<RemoteChoice>()
 
 const toLocal = (iso: string) => {
   const d = new Date(iso)
@@ -25,6 +26,8 @@ const form = ref({
   ship_eta_to: props.campaign?.ship_eta_to ?? '',
   origin: props.campaign?.origin ?? '',
   transport_mode: props.campaign?.transport_mode ?? 'AIR',
+  transport_estimate: props.campaign?.transport_estimate ?? '',
+  import_estimate: props.campaign?.import_estimate ?? '',
   payment_scheme: props.campaign?.payment_scheme ?? 'FULL_ONLY',
   terms: props.campaign?.terms ?? ''
 })
@@ -179,6 +182,12 @@ async function saved() {
           class="w-full"
         />
       </UFormField>
+      <UFormField label="Estimasi durasi pengiriman" help="Opsional. Contoh: 3–4 minggu.">
+        <UInput v-model="form.transport_estimate" maxlength="120" class="w-full" />
+      </UFormField>
+      <UFormField label="Estimasi biaya impor per unit" help="Opsional. Contoh: Rp10.000–30.000 per unit. Bukan nominal invoice.">
+        <UInput v-model="form.import_estimate" maxlength="120" class="w-full" />
+      </UFormField>
       <UFormField label="Moda kirim">
         <USelect
           v-model="form.transport_mode"
@@ -215,8 +224,21 @@ async function saved() {
     </UFormField>
     <fieldset class="space-y-3">
       <legend class="text-sm font-medium">
-        Varian yang dijual
+        Produk dan varian yang dijual
       </legend>
+      <UFormField
+        v-if="!campaign"
+        label="Produk preorder"
+        help="Satu kampanye untuk satu produk. Tambahkan SKU dari produk ini saja."
+      >
+        <RemoteSelect
+          v-model="product"
+          resource="products"
+          :choice="(p: { id: number, name: string }) => ({ value: p.id, label: p.name })"
+          placeholder="Pilih produk katalog"
+          :disabled="lines.some(l => !!l.sku)"
+        />
+      </UFormField>
       <p class="text-xs text-muted">
         Kuota adalah jumlah maksimal yang bisa dipesan pelanggan per varian. Min/maks adalah batas jumlah per pesanan.
       </p>
@@ -234,6 +256,8 @@ async function saved() {
             <RemoteSelect
               v-model="line.pick"
               resource="variants"
+              :query="product ? { product_id: Number(product.value) } : undefined"
+              :disabled="!campaign && !product"
               :choice="variantChoice"
               placeholder="Cari SKU"
               @update:model-value="lineSku(line)"

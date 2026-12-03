@@ -5,6 +5,7 @@ namespace App\Modules\Catalog;
 use App\Modules\Inventory\StockAvailability;
 use App\Modules\Preorders\CampaignOffers;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -69,14 +70,15 @@ final class ProductDirectory
             ->selectRaw('product_id, COALESCE(min(rts_price_amount) FILTER (WHERE stock.variant_id IS NOT NULL),min(rts_price_amount)) AS price,
                 bool_or(stock.variant_id IS NOT NULL) AS available')->groupBy('product_id')->get()->keyBy('product_id');
 
-        $po = DB::query()->fromSub(CampaignOffers::open()->addSelect('product_variants.product_id')->whereIntegerInRaw('product_variants.product_id', $ids), 'po')
-            ->selectRaw('product_id,campaign_slug,coalesce(min(unit_amount) FILTER (WHERE max_qty>=min_qty),min(unit_amount)) AS price,bool_or(max_qty>=min_qty) AS available')
-            ->groupBy('product_id', 'campaign_slug')->orderBy('campaign_slug')->get()->groupBy('product_id');
+        $po = DB::query()->fromSub(CampaignOffers::open()->addSelect('product_variants.product_id', 'c.ends_at', 'c.origin')->whereIntegerInRaw('product_variants.product_id', $ids), 'po')
+            ->selectRaw('product_id,campaign_slug,ends_at,origin,coalesce(min(unit_amount) FILTER (WHERE max_qty>=min_qty),min(unit_amount)) AS price,bool_or(max_qty>=min_qty) AS available')
+            ->groupBy('product_id', 'campaign_slug', 'ends_at', 'origin')->orderBy('ends_at')->orderBy('campaign_slug')->get()->groupBy('product_id');
         $cards = [];
         foreach ($products as $p) {
             $offers = isset($prices[$p->id]) ? [['method' => 'RTS', 'from_amount' => $prices[$p->id]->price, 'available' => $prices[$p->id]->available]] : [];
             foreach ($po[$p->id] ?? [] as $offer) {
-                $offers[] = ['method' => 'PO', 'campaign_slug' => $offer->campaign_slug, 'from_amount' => $offer->price, 'available' => $offer->available];
+                $offers[] = ['method' => 'PO', 'campaign_slug' => $offer->campaign_slug, 'ends_at' => Carbon::parse($offer->ends_at)->toISOString(), 'origin' => $offer->origin,
+                    'from_amount' => $offer->price, 'available' => $offer->available];
             }
             $cards[] = ['slug' => $p->slug, 'name' => $p->name, 'brand_slug' => $brands[$p->brand_id] ?? null,
                 'category_slugs' => isset($categories[$p->id]) ? $categories[$p->id]->pluck('slug')->all() : [],
@@ -94,20 +96,24 @@ final class ProductDirectory
         $p = self::published()->where('slug', $slug)->first(['id', 'name', 'slug', 'brand_id', 'description', 'seo_title', 'seo_description']) ?? abort(404);
         $variants = self::variants()->where('product_id', $p->id)->orderBy('id')
             ->leftJoinSub(StockAvailability::readyToShip(), 'stock', 'stock.variant_id', '=', 'product_variants.id')
-            ->select('product_variants.*')->selectRaw('stock.variant_id IS NOT NULL AS available')->get();
+            ->select('product_variants.*')->selectRaw('stock.variant_id IS NOT NULL AS available, coalesce(stock.available, 0) as available_qty')->get();
         $options = DB::table('variant_attribute_values as o')->join('attribute_values as av', 'av.id', '=', 'o.value_id')
             ->whereIntegerInRaw('o.variant_id', $variants->pluck('id')->all())->orderBy('o.attribute_id')->get(['o.variant_id', 'av.code', 'av.label'])->groupBy('variant_id');
         $media = self::publicMedia()->where('m.product_id', $p->id)->get(['m.published_key', 'm.alt', 'm.position', 'v.sku']);
 
         $card = self::cards(collect([$p]))[0];
-        $po = CampaignOffers::open()->where('product_variants.product_id', $p->id)->orderBy('c.slug')->get()->groupBy('variant_id');
+        $po = CampaignOffers::open()->addSelect('cv.deposit_unit_amount', 'c.starts_at', 'c.ends_at', 'c.transport_mode', 'c.transport_estimate', 'c.import_estimate', 'c.terms', 'c.ready_eta_from', 'c.ready_eta_to')
+            ->selectRaw('cv.quota-cv.reserved_qty-cv.confirmed_qty as available_qty')
+            ->where('product_variants.product_id', $p->id)->orderBy('c.ends_at')->get()->groupBy('variant_id');
 
         return $card + ['description' => $p->description, 'seo_title' => $p->seo_title, 'seo_description' => $p->seo_description,
             'media' => $media->map(fn ($m) => ['url' => Storage::disk('catalog')->url($m->published_key), 'alt' => $m->alt, 'position' => $m->position, 'sku' => $m->sku])->all(),
             'variants' => $variants->map(fn ($v) => ['sku' => $v->sku, 'name' => $v->name, 'weight_g' => $v->weight_g,
                 'options' => ($options[$v->id] ?? collect())->map(fn ($o) => ['code' => $o->code, 'label' => $o->label])->all(),
-                'offers' => [...($v->rts_enabled && $card['offers'] ? [['method' => 'RTS', 'unit_amount' => $v->rts_price_amount, 'available' => $v->available]] : []),
-                    ...($po[$v->id] ?? collect())->map(fn ($o) => ['method' => 'PO', 'campaign_slug' => $o->campaign_slug, 'unit_amount' => $o->unit_amount, 'available' => $o->max_qty >= $o->min_qty])->all()],
+                'offers' => [...($v->rts_enabled && $card['offers'] ? [['method' => 'RTS', 'unit_amount' => $v->rts_price_amount, 'available' => $v->available, 'available_qty' => $v->available_qty]] : []),
+                    ...($po[$v->id] ?? collect())->map(fn ($o) => ['method' => 'PO', 'campaign_slug' => $o->campaign_slug, 'unit_amount' => $o->unit_amount, 'available' => $o->max_qty >= $o->min_qty,
+                        'available_qty' => $o->available_qty, 'min_qty' => $o->min_qty, 'max_qty' => $o->max_qty, 'full_allowed' => $o->full_allowed, 'deposit_allowed' => $o->deposit_allowed, 'deposit_unit_amount' => $o->deposit_unit_amount,
+                        'starts_at' => Carbon::parse($o->starts_at)->toISOString(), 'ends_at' => Carbon::parse($o->ends_at)->toISOString(), 'transport_mode' => $o->transport_mode, 'transport_estimate' => $o->transport_estimate, 'import_estimate' => $o->import_estimate, 'terms' => $o->terms, 'ready_eta_from' => $o->ready_eta_from, 'ready_eta_to' => $o->ready_eta_to])->all()],
             ])->all()];
     }
 }

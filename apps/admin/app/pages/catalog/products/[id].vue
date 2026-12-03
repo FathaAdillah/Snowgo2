@@ -10,6 +10,7 @@ const url = `${inventoryApi}/products/${id}`
 const { data, status, refresh } = useFetch<Detail>(url, inventoryFetch)
 const product = computed(() => data.value?.data)
 const tabs = computed(() => [
+  ...(can('catalog.product.publish') ? [{ label: 'Ulasan', value: 'reviews', icon: 'i-lucide-message-square', slot: 'reviews' as const }] : []),
   { label: 'Informasi', value: 'info', icon: 'i-lucide-file-text', slot: 'info' as const },
   ...(can('catalog.variant.view') ? [{ label: 'Varian & SKU', value: 'variants', icon: 'i-lucide-layers', slot: 'variants' as const }] : []),
   ...(can('catalog.media.view') ? [{ label: 'Gambar', value: 'media', icon: 'i-lucide-image', slot: 'media' as const }] : [])
@@ -106,6 +107,9 @@ async function saved() {
           :product="product"
           @saved="refresh()"
         />
+      </template>
+      <template #reviews>
+        <ProductReviewQueue :product="id" />
       </template>
       <template #variants>
         <ProductVariants

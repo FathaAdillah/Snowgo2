@@ -46,6 +46,15 @@ final class CampaignEditor
             $id = $campaigns->insertGetId($fields + ['number' => $number]);
             app(Journal::class)->transition(Subject::Campaign, $id, 'status', null, 'DRAFT', 'create', $actor);
         }
+        if (! empty($input['variants'])) {
+            $products = DB::table('product_variants')->whereIn('sku', array_column($input['variants'], 'sku'))->distinct()->pluck('product_id');
+            $existing = DB::table('preorder_campaign_variants as cv')->join('product_variants as v', 'v.id', '=', 'cv.variant_id')
+                ->where('cv.campaign_id', $id)->distinct()->pluck('v.product_id');
+            // Keep legacy campaigns editable, without expanding them to another product.
+            if ($existing->isEmpty() ? $products->count() > 1 : $products->diff($existing)->isNotEmpty()) {
+                throw ValidationException::withMessages(['variants' => 'Gunakan SKU dari satu produk yang sama. Buat kampanye lain untuk produk berbeda.']);
+            }
+        }
         foreach ($input['variants'] ?? [] as $row) {
             $this->offer($id, $row, $actor);
         }

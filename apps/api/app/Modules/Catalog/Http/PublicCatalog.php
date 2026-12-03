@@ -18,9 +18,9 @@ final class PublicCatalog
 {
     private const META = 'array{request_id:string,page:int,per_page:int,last_page:int,total:int}';
 
-    private const CARD = 'slug:string,name:string,brand_slug:string|null,category_slugs:list<string>,cover_url:string|null,offers:list<array{method:string,from_amount:int,campaign_slug?:string,available:bool}>';
+    private const CARD = 'slug:string,name:string,brand_slug:string|null,category_slugs:list<string>,cover_url:string|null,offers:list<array{method:string,from_amount:int,campaign_slug?:string,ends_at?:string,origin?:string,available:bool}>';
 
-    private const DETAIL = 'array{'.self::CARD.',description:string,seo_title:string|null,seo_description:string|null,variants:list<array{sku:string,name:string,weight_g:int,options:list<array{code:string,label:string}>,offers:list<array{method:string,unit_amount:int,campaign_slug?:string,available:bool}>}>,media:list<array{url:string,alt:string,position:int,sku:string|null}>}';
+    private const DETAIL = 'array{'.self::CARD.',description:string,seo_title:string|null,seo_description:string|null,variants:list<array{sku:string,name:string,weight_g:int,options:list<array{code:string,label:string}>,offers:list<array{method:string,unit_amount:int,campaign_slug?:string,starts_at?:string,ends_at?:string,transport_mode?:string,transport_estimate?:string|null,import_estimate?:string|null,terms?:string,ready_eta_from?:string,ready_eta_to?:string,min_qty?:int,max_qty?:int,full_allowed?:bool,deposit_allowed?:bool,deposit_unit_amount?:int|null,available_qty:int,available:bool}>}>,media:list<array{url:string,alt:string,position:int,sku:string|null}>}';
 
     #[Response(200, 'Published catalog', type: 'array{success:bool,message:string,data:list<array{'.self::CARD.'}>,meta:'.self::META.'}')]
     public function products(Request $request): JsonResponse

@@ -90,7 +90,7 @@ final class StaffCampaignController
     {
         $data = $request->validate(['slug' => 'required|'.self::SLUG, 'name' => 'required|string|max:160', 'starts_at' => ['required', 'string', 'date', self::DATETIME], 'ends_at' => ['required', 'string', 'date', self::DATETIME],
             'ready_eta_from' => 'required|date_format:Y-m-d', 'ready_eta_to' => 'required|date_format:Y-m-d', 'ship_eta_from' => 'required|date_format:Y-m-d', 'ship_eta_to' => 'required|date_format:Y-m-d',
-            'origin' => 'required|string|max:80', 'transport_mode' => 'required|string|in:AIR,SEA,OTHER', 'payment_scheme' => 'required|'.self::SCHEME, 'terms' => 'required|string|max:5000', 'variants' => 'required|array|list|min:1|max:200', ...self::VARIANTS]);
+            'transport_estimate' => 'sometimes|nullable|string|max:120', 'import_estimate' => 'sometimes|nullable|string|max:120', 'origin' => 'required|string|max:80', 'transport_mode' => 'required|string|in:AIR,SEA,OTHER', 'payment_scheme' => 'required|'.self::SCHEME, 'terms' => 'required|string|max:5000', 'variants' => 'required|array|list|min:1|max:200', ...self::VARIANTS]);
 
         return CampaignMutation::run($request, $data, 'create', fn ($actor) => $editor->save(null, $data, $actor));
     }
@@ -106,7 +106,7 @@ final class StaffCampaignController
     {
         $data = $request->validate(['slug' => 'sometimes|required|'.self::SLUG, 'name' => 'sometimes|required|string|max:160', 'starts_at' => ['sometimes', 'required', 'string', 'date', self::DATETIME], 'ends_at' => ['sometimes', 'required', 'string', 'date', self::DATETIME],
             'ready_eta_from' => 'sometimes|required|date_format:Y-m-d', 'ready_eta_to' => 'sometimes|required|date_format:Y-m-d', 'ship_eta_from' => 'sometimes|required|date_format:Y-m-d', 'ship_eta_to' => 'sometimes|required|date_format:Y-m-d',
-            'origin' => 'sometimes|required|string|max:80', 'transport_mode' => 'sometimes|required|string|in:AIR,SEA,OTHER', 'payment_scheme' => 'sometimes|required|'.self::SCHEME, 'terms' => 'sometimes|required|string|max:5000', 'variants' => 'sometimes|required|array|list|min:1|max:200', ...self::VARIANTS]);
+            'transport_estimate' => 'sometimes|nullable|string|max:120', 'import_estimate' => 'sometimes|nullable|string|max:120', 'origin' => 'sometimes|required|string|max:80', 'transport_mode' => 'sometimes|required|string|in:AIR,SEA,OTHER', 'payment_scheme' => 'sometimes|required|'.self::SCHEME, 'terms' => 'sometimes|required|string|max:5000', 'variants' => 'sometimes|required|array|list|min:1|max:200', ...self::VARIANTS]);
 
         return CampaignMutation::run($request, $data, 'update', fn ($actor) => $editor->save($number, $data, $actor));
     }
