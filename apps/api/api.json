@@ -73,6 +73,12 @@
                                                     "district_code": {
                                                         "type": "string"
                                                     },
+                                                    "scope": {
+                                                        "type": "string"
+                                                    },
+                                                    "location_label": {
+                                                        "type": "string"
+                                                    },
                                                     "line1": {
                                                         "type": "string"
                                                     },
@@ -94,6 +100,8 @@
                                                     "recipient",
                                                     "phone",
                                                     "district_code",
+                                                    "scope",
+                                                    "location_label",
                                                     "line1",
                                                     "line2",
                                                     "postal_code",
@@ -237,12 +245,51 @@
                                     },
                                     "is_default": {
                                         "type": "boolean"
+                                    },
+                                    "location": {
+                                        "type": "object",
+                                        "properties": {
+                                            "scope": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "domestic",
+                                                    "international"
+                                                ]
+                                            },
+                                            "country": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "province": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "city": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "district": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "sub-district": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "locality": {
+                                                "type": "string",
+                                                "maxLength": 120
+                                            },
+                                            "search_id": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            }
+                                        }
                                     }
                                 },
                                 "required": [
                                     "recipient",
                                     "phone",
-                                    "district_code",
                                     "line1",
                                     "postal_code"
                                 ]
@@ -280,6 +327,12 @@
                                                 "district_code": {
                                                     "type": "string"
                                                 },
+                                                "scope": {
+                                                    "type": "string"
+                                                },
+                                                "location_label": {
+                                                    "type": "string"
+                                                },
                                                 "line1": {
                                                     "type": "string"
                                                 },
@@ -301,6 +354,8 @@
                                                 "recipient",
                                                 "phone",
                                                 "district_code",
+                                                "scope",
+                                                "location_label",
                                                 "line1",
                                                 "line2",
                                                 "postal_code",
@@ -416,6 +471,133 @@
                 }
             }
         },
+        "/shipping-locations": {
+            "get": {
+                "operationId": "customers.addresses.locations",
+                "tags": [
+                    "Address"
+                ],
+                "parameters": [
+                    {
+                        "name": "level",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "country",
+                                "domestic",
+                                "province",
+                                "city",
+                                "district",
+                                "sub-district"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "parent",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{1,18}$"
+                        }
+                    },
+                    {
+                        "name": "q",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 80
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Shipping destination choices",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    },
+                                                    "zip": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "name",
+                                                    "zip"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/addresses/{id}": {
             "patch": {
                 "operationId": "customers.addresses.update",
@@ -475,6 +657,46 @@
                                     },
                                     "is_default": {
                                         "type": "boolean"
+                                    },
+                                    "location": {
+                                        "type": "object",
+                                        "properties": {
+                                            "scope": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "domestic",
+                                                    "international"
+                                                ]
+                                            },
+                                            "country": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "province": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "city": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "district": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "sub-district": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            },
+                                            "locality": {
+                                                "type": "string",
+                                                "maxLength": 120
+                                            },
+                                            "search_id": {
+                                                "type": "string",
+                                                "maxLength": 18
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -511,6 +733,12 @@
                                                 "district_code": {
                                                     "type": "string"
                                                 },
+                                                "scope": {
+                                                    "type": "string"
+                                                },
+                                                "location_label": {
+                                                    "type": "string"
+                                                },
                                                 "line1": {
                                                     "type": "string"
                                                 },
@@ -532,6 +760,8 @@
                                                 "recipient",
                                                 "phone",
                                                 "district_code",
+                                                "scope",
+                                                "location_label",
                                                 "line1",
                                                 "line2",
                                                 "postal_code",
@@ -867,6 +1097,149 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/addresses/{id}/shipping-estimate": {
+            "get": {
+                "operationId": "customers.addresses.estimate",
+                "tags": [
+                    "AddressEstimate"
+                ],
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "weight",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100000
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Indicative shipping costs, not a checkout quote",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "carrier": {
+                                                        "type": "string"
+                                                    },
+                                                    "service": {
+                                                        "type": "string"
+                                                    },
+                                                    "amount": {
+                                                        "type": "number"
+                                                    },
+                                                    "currency": {
+                                                        "type": "string"
+                                                    },
+                                                    "eta": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "carrier",
+                                                    "service",
+                                                    "amount",
+                                                    "currency",
+                                                    "eta"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -8308,6 +8681,18 @@
                                                 "transport_mode": {
                                                     "type": "string"
                                                 },
+                                                "transport_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "import_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "terms": {
                                                     "type": "string"
                                                 },
@@ -8317,6 +8702,9 @@
                                                         "type": "object",
                                                         "properties": {
                                                             "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "product_slug": {
                                                                 "type": "string"
                                                             },
                                                             "product": {
@@ -8352,6 +8740,7 @@
                                                         },
                                                         "required": [
                                                             "sku",
+                                                            "product_slug",
                                                             "product",
                                                             "variant",
                                                             "unit_amount",
@@ -8377,6 +8766,8 @@
                                                 "payment_scheme",
                                                 "origin",
                                                 "transport_mode",
+                                                "transport_estimate",
+                                                "import_estimate",
                                                 "terms",
                                                 "variants"
                                             ]
@@ -13742,11 +14133,7 @@
                                                             },
                                                             "source": {
                                                                 "type": "string",
-                                                                "enum": [
-                                                                    "API_CO_ID",
-                                                                    "KOMERCE",
-                                                                    "MANUAL"
-                                                                ]
+                                                                "const": "KOMERCE"
                                                             },
                                                             "service_code": {
                                                                 "type": "string"
@@ -17148,158 +17535,6 @@
                 }
             }
         },
-        "/admin/courier-master-syncs": {
-            "post": {
-                "operationId": "shipping.provider.sync",
-                "tags": [
-                    "CourierSync"
-                ],
-                "parameters": [
-                    {
-                        "name": "Idempotency-Key",
-                        "in": "header",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "X-XSRF-TOKEN",
-                        "in": "header",
-                        "required": true,
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "type": "object",
-                                "properties": {
-                                    "group": {
-                                        "type": "string",
-                                        "enum": [
-                                            "couriers",
-                                            "provinces",
-                                            "cities",
-                                            "districts"
-                                        ]
-                                    },
-                                    "parent": {
-                                        "type": "string",
-                                        "maxLength": 4
-                                    }
-                                },
-                                "required": [
-                                    "group"
-                                ]
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "success": {
-                                            "type": "boolean",
-                                            "const": true
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        },
-                                        "data": {
-                                            "type": "object",
-                                            "properties": {
-                                                "count": {
-                                                    "type": "integer"
-                                                }
-                                            },
-                                            "required": [
-                                                "count"
-                                            ]
-                                        },
-                                        "meta": {
-                                            "type": "object",
-                                            "properties": {
-                                                "request_id": {
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "request_id"
-                                            ]
-                                        }
-                                    },
-                                    "required": [
-                                        "success",
-                                        "message",
-                                        "data",
-                                        "meta"
-                                    ]
-                                }
-                            }
-                        }
-                    },
-                    "429": {
-                        "description": "Too many requests",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ApiError"
-                                }
-                            }
-                        },
-                        "headers": {
-                            "Retry-After": {
-                                "description": "Seconds to wait before retrying.",
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
-                    "403": {
-                        "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "503": {
-                        "description": "Provider error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "is_success": {
-                                            "type": "boolean"
-                                        },
-                                        "message": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "is_success",
-                                        "message"
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/webhooks/komerce/delivery": {
             "post": {
                 "operationId": "webhooks.komerce.delivery",
@@ -19737,6 +19972,28 @@
                             "type": "string",
                             "format": "date"
                         }
+                    },
+                    {
+                        "name": "group",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "payment",
+                                "tax",
+                                "shipping"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "summary",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "1"
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -19924,6 +20181,25 @@
                                                 },
                                                 "total": {
                                                     "type": "integer"
+                                                },
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "issued": {
+                                                            "type": "integer"
+                                                        },
+                                                        "paid": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "issued",
+                                                        "paid"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -20531,6 +20807,28 @@
                             "type": "string",
                             "format": "date"
                         }
+                    },
+                    {
+                        "name": "group",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "payment",
+                                "tax",
+                                "shipping"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "summary",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "1"
+                            ]
+                        }
                     }
                 ],
                 "responses": {
@@ -20718,6 +21016,25 @@
                                                 },
                                                 "total": {
                                                     "type": "integer"
+                                                },
+                                                "summary": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "total": {
+                                                            "type": "integer"
+                                                        },
+                                                        "issued": {
+                                                            "type": "integer"
+                                                        },
+                                                        "paid": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "total",
+                                                        "issued",
+                                                        "paid"
+                                                    ]
                                                 }
                                             },
                                             "required": [
@@ -22744,6 +23061,289 @@
                     },
                     "409": {
                         "description": "Render is not failed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "code",
+                                        "message",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/shipping-balance": {
+            "get": {
+                "operationId": "shipping.balance",
+                "tags": [
+                    "KomerceBalance"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "balance": {
+                                                    "type": "integer"
+                                                },
+                                                "currency": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "environment": {
+                                                    "type": "string"
+                                                },
+                                                "updated_at": {
+                                                    "type": "string"
+                                                },
+                                                "checked_at": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "balance",
+                                                "currency",
+                                                "status",
+                                                "environment",
+                                                "updated_at",
+                                                "checked_at"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Delivery key missing",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "code",
+                                        "message",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "502": {
+                        "description": "Invalid provider response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "code",
+                                        "message",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limited",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "code",
+                                        "message",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Seconds to wait before retrying.",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Permission denied",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        "code": {
+                                            "type": "string"
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "code",
+                                        "message",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "503": {
+                        "description": "Provider unavailable",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -30485,6 +31085,548 @@
                 }
             }
         },
+        "/products/{slug}/reviews": {
+            "get": {
+                "operationId": "public.product-reviews",
+                "tags": [
+                    "ProductReviews"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Approved buyer reviews",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "rating": {
+                                                        "type": "integer"
+                                                    },
+                                                    "comment": {
+                                                        "type": "string"
+                                                    },
+                                                    "submitted_at": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "rating",
+                                                    "comment",
+                                                    "submitted_at"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                },
+                                                "page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id",
+                                                "page",
+                                                "last_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                },
+                "security": []
+            },
+            "post": {
+                "operationId": "reviews.submit",
+                "tags": [
+                    "ProductReviews"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "rating": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 5
+                                    },
+                                    "comment": {
+                                        "type": "string",
+                                        "maxLength": 1500
+                                    }
+                                },
+                                "required": [
+                                    "rating",
+                                    "comment"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Submitted for moderation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "status": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "status"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/products/{slug}/reviews/mine": {
+            "get": {
+                "operationId": "reviews.mine",
+                "tags": [
+                    "ProductReviews"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Own eligibility",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "eligible": {
+                                                    "type": "boolean"
+                                                },
+                                                "status": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "eligible",
+                                                "status"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/products/{product}/reviews": {
+            "get": {
+                "operationId": "reviews.staff.queue",
+                "tags": [
+                    "ProductReviews"
+                ],
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Pending product reviews",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "rating": {
+                                                        "type": "integer"
+                                                    },
+                                                    "comment": {
+                                                        "type": "string"
+                                                    },
+                                                    "submitted_at": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "rating",
+                                                    "comment",
+                                                    "submitted_at"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                },
+                                                "page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id",
+                                                "page",
+                                                "last_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/admin/products/{product}/reviews/{review}": {
+            "patch": {
+                "operationId": "reviews.staff.decide",
+                "tags": [
+                    "ProductReviews"
+                ],
+                "parameters": [
+                    {
+                        "name": "product",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "review",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "status": {
+                                        "type": "string",
+                                        "enum": [
+                                            "APPROVED",
+                                            "REJECTED"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "status"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Moderation decision recorded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "status": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "status"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/profile": {
             "get": {
                 "operationId": "customers.profile.show",
@@ -32606,8 +33748,7 @@
                                         "type": "string",
                                         "enum": [
                                             "manual",
-                                            "rajaongkir",
-                                            "api_co_id"
+                                            "rajaongkir"
                                         ]
                                     },
                                     "revision": {
@@ -32840,6 +33981,12 @@
                                                                 "campaign_slug": {
                                                                     "type": "string"
                                                                 },
+                                                                "ends_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "origin": {
+                                                                    "type": "string"
+                                                                },
                                                                 "available": {
                                                                     "type": "boolean"
                                                                 }
@@ -32979,6 +34126,12 @@
                                                             "campaign_slug": {
                                                                 "type": "string"
                                                             },
+                                                            "ends_at": {
+                                                                "type": "string"
+                                                            },
+                                                            "origin": {
+                                                                "type": "string"
+                                                            },
                                                             "available": {
                                                                 "type": "boolean"
                                                             }
@@ -33051,6 +34204,57 @@
                                                                         "campaign_slug": {
                                                                             "type": "string"
                                                                         },
+                                                                        "starts_at": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "ends_at": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "transport_mode": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "transport_estimate": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "import_estimate": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "terms": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "ready_eta_from": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "ready_eta_to": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "min_qty": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "max_qty": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "full_allowed": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "deposit_allowed": {
+                                                                            "type": "boolean"
+                                                                        },
+                                                                        "deposit_unit_amount": {
+                                                                            "type": [
+                                                                                "integer",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "available_qty": {
+                                                                            "type": "integer"
+                                                                        },
                                                                         "available": {
                                                                             "type": "boolean"
                                                                         }
@@ -33058,6 +34262,7 @@
                                                                     "required": [
                                                                         "method",
                                                                         "unit_amount",
+                                                                        "available_qty",
                                                                         "available"
                                                                     ]
                                                                 }
@@ -33456,6 +34661,12 @@
                                                                     "type": "integer"
                                                                 },
                                                                 "campaign_slug": {
+                                                                    "type": "string"
+                                                                },
+                                                                "ends_at": {
+                                                                    "type": "string"
+                                                                },
+                                                                "origin": {
                                                                     "type": "string"
                                                                 },
                                                                 "available": {
@@ -46892,11 +48103,7 @@
                                                     },
                                                     "source": {
                                                         "type": "string",
-                                                        "enum": [
-                                                            "API_CO_ID",
-                                                            "KOMERCE",
-                                                            "MANUAL"
-                                                        ]
+                                                        "const": "KOMERCE"
                                                     },
                                                     "rate_key": {
                                                         "type": "string"
@@ -52016,6 +53223,18 @@
                                                     "transport_mode": {
                                                         "type": "string"
                                                     },
+                                                    "transport_estimate": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "import_estimate": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "terms": {
                                                         "type": "string"
                                                     },
@@ -52025,6 +53244,9 @@
                                                             "type": "object",
                                                             "properties": {
                                                                 "sku": {
+                                                                    "type": "string"
+                                                                },
+                                                                "product_slug": {
                                                                     "type": "string"
                                                                 },
                                                                 "product": {
@@ -52069,6 +53291,7 @@
                                                             },
                                                             "required": [
                                                                 "sku",
+                                                                "product_slug",
                                                                 "product",
                                                                 "variant",
                                                                 "unit_amount",
@@ -52097,6 +53320,8 @@
                                                     "payment_scheme",
                                                     "origin",
                                                     "transport_mode",
+                                                    "transport_estimate",
+                                                    "import_estimate",
                                                     "terms",
                                                     "variants"
                                                 ]
@@ -52215,6 +53440,20 @@
                                     "ship_eta_to": {
                                         "type": "string",
                                         "format": "date"
+                                    },
+                                    "transport_estimate": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 120
+                                    },
+                                    "import_estimate": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 120
                                     },
                                     "origin": {
                                         "type": "string",
@@ -52425,6 +53664,18 @@
                                                 "transport_mode": {
                                                     "type": "string"
                                                 },
+                                                "transport_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "import_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "terms": {
                                                     "type": "string"
                                                 },
@@ -52434,6 +53685,9 @@
                                                         "type": "object",
                                                         "properties": {
                                                             "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "product_slug": {
                                                                 "type": "string"
                                                             },
                                                             "product": {
@@ -52478,6 +53732,7 @@
                                                         },
                                                         "required": [
                                                             "sku",
+                                                            "product_slug",
                                                             "product",
                                                             "variant",
                                                             "unit_amount",
@@ -52506,6 +53761,8 @@
                                                 "payment_scheme",
                                                 "origin",
                                                 "transport_mode",
+                                                "transport_estimate",
+                                                "import_estimate",
                                                 "terms",
                                                 "variants"
                                             ]
@@ -52725,6 +53982,18 @@
                                                 "transport_mode": {
                                                     "type": "string"
                                                 },
+                                                "transport_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "import_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "terms": {
                                                     "type": "string"
                                                 },
@@ -52734,6 +54003,9 @@
                                                         "type": "object",
                                                         "properties": {
                                                             "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "product_slug": {
                                                                 "type": "string"
                                                             },
                                                             "product": {
@@ -52778,6 +54050,7 @@
                                                         },
                                                         "required": [
                                                             "sku",
+                                                            "product_slug",
                                                             "product",
                                                             "variant",
                                                             "unit_amount",
@@ -52806,6 +54079,8 @@
                                                 "payment_scheme",
                                                 "origin",
                                                 "transport_mode",
+                                                "transport_estimate",
+                                                "import_estimate",
                                                 "terms",
                                                 "variants"
                                             ]
@@ -52951,6 +54226,20 @@
                                         "type": "string",
                                         "format": "date"
                                     },
+                                    "transport_estimate": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 120
+                                    },
+                                    "import_estimate": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 120
+                                    },
                                     "origin": {
                                         "type": "string",
                                         "maxLength": 80
@@ -53087,6 +54376,18 @@
                                                 "transport_mode": {
                                                     "type": "string"
                                                 },
+                                                "transport_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "import_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "terms": {
                                                     "type": "string"
                                                 },
@@ -53096,6 +54397,9 @@
                                                         "type": "object",
                                                         "properties": {
                                                             "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "product_slug": {
                                                                 "type": "string"
                                                             },
                                                             "product": {
@@ -53140,6 +54444,7 @@
                                                         },
                                                         "required": [
                                                             "sku",
+                                                            "product_slug",
                                                             "product",
                                                             "variant",
                                                             "unit_amount",
@@ -53168,6 +54473,8 @@
                                                 "payment_scheme",
                                                 "origin",
                                                 "transport_mode",
+                                                "transport_estimate",
+                                                "import_estimate",
                                                 "terms",
                                                 "variants"
                                             ]
@@ -53684,6 +54991,18 @@
                                                 "transport_mode": {
                                                     "type": "string"
                                                 },
+                                                "transport_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "import_estimate": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "terms": {
                                                     "type": "string"
                                                 },
@@ -53693,6 +55012,9 @@
                                                         "type": "object",
                                                         "properties": {
                                                             "sku": {
+                                                                "type": "string"
+                                                            },
+                                                            "product_slug": {
                                                                 "type": "string"
                                                             },
                                                             "product": {
@@ -53737,6 +55059,7 @@
                                                         },
                                                         "required": [
                                                             "sku",
+                                                            "product_slug",
                                                             "product",
                                                             "variant",
                                                             "unit_amount",
@@ -53765,6 +55088,8 @@
                                                 "payment_scheme",
                                                 "origin",
                                                 "transport_mode",
+                                                "transport_estimate",
+                                                "import_estimate",
                                                 "terms",
                                                 "variants"
                                             ]
@@ -61469,6 +62794,12 @@
                                                     "district_code": {
                                                         "type": "string"
                                                     },
+                                                    "scope": {
+                                                        "type": "string"
+                                                    },
+                                                    "location_label": {
+                                                        "type": "string"
+                                                    },
                                                     "line1": {
                                                         "type": "string"
                                                     },
@@ -61490,6 +62821,8 @@
                                                     "recipient",
                                                     "phone",
                                                     "district_code",
+                                                    "scope",
+                                                    "location_label",
                                                     "line1",
                                                     "line2",
                                                     "postal_code",
@@ -66039,11 +67372,47 @@
                                                     "name": {
                                                         "type": "string"
                                                     },
+                                                    "district_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "district_name": {
+                                                        "type": "string"
+                                                    },
                                                     "district_code": {
                                                         "type": "string"
                                                     },
                                                     "address": {
                                                         "type": "string"
+                                                    },
+                                                    "sender_phone": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "sender_email": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "latitude": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "longitude": {
+                                                        "type": [
+                                                            "number",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "komerce_destination_label": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     },
                                                     "is_default": {
                                                         "type": "boolean"
@@ -66056,8 +67425,15 @@
                                                     "id",
                                                     "code",
                                                     "name",
+                                                    "district_id",
+                                                    "district_name",
                                                     "district_code",
                                                     "address",
+                                                    "sender_phone",
+                                                    "sender_email",
+                                                    "latitude",
+                                                    "longitude",
+                                                    "komerce_destination_label",
                                                     "is_default",
                                                     "active"
                                                 ]
@@ -66160,6 +67536,38 @@
                                         "type": "string",
                                         "maxLength": 255
                                     },
+                                    "sender_phone": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^\\+?[0-9][0-9 ()-]{5,30}$",
+                                        "maxLength": 32
+                                    },
+                                    "sender_email": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "email",
+                                        "maxLength": 254
+                                    },
+                                    "latitude": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": -90,
+                                        "maximum": 90
+                                    },
+                                    "longitude": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": -180,
+                                        "maximum": 180
+                                    },
                                     "is_default": {
                                         "type": "boolean"
                                     },
@@ -66251,11 +67659,47 @@
                                                 "name": {
                                                     "type": "string"
                                                 },
+                                                "district_id": {
+                                                    "type": "integer"
+                                                },
+                                                "district_name": {
+                                                    "type": "string"
+                                                },
                                                 "district_code": {
                                                     "type": "string"
                                                 },
                                                 "address": {
                                                     "type": "string"
+                                                },
+                                                "sender_phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "sender_email": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "latitude": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "longitude": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "komerce_destination_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "is_default": {
                                                     "type": "boolean"
@@ -66268,8 +67712,15 @@
                                                 "id",
                                                 "code",
                                                 "name",
+                                                "district_id",
+                                                "district_name",
                                                 "district_code",
                                                 "address",
+                                                "sender_phone",
+                                                "sender_email",
+                                                "latitude",
+                                                "longitude",
+                                                "komerce_destination_label",
                                                 "is_default",
                                                 "active"
                                             ]
@@ -66420,11 +67871,47 @@
                                                 "name": {
                                                     "type": "string"
                                                 },
+                                                "district_id": {
+                                                    "type": "integer"
+                                                },
+                                                "district_name": {
+                                                    "type": "string"
+                                                },
                                                 "district_code": {
                                                     "type": "string"
                                                 },
                                                 "address": {
                                                     "type": "string"
+                                                },
+                                                "sender_phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "sender_email": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "latitude": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "longitude": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "komerce_destination_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "is_default": {
                                                     "type": "boolean"
@@ -66437,8 +67924,15 @@
                                                 "id",
                                                 "code",
                                                 "name",
+                                                "district_id",
+                                                "district_name",
                                                 "district_code",
                                                 "address",
+                                                "sender_phone",
+                                                "sender_email",
+                                                "latitude",
+                                                "longitude",
+                                                "komerce_destination_label",
                                                 "is_default",
                                                 "active"
                                             ]
@@ -66567,6 +68061,38 @@
                                         "type": "string",
                                         "maxLength": 255
                                     },
+                                    "sender_phone": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "pattern": "^\\+?[0-9][0-9 ()-]{5,30}$",
+                                        "maxLength": 32
+                                    },
+                                    "sender_email": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "format": "email",
+                                        "maxLength": 254
+                                    },
+                                    "latitude": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": -90,
+                                        "maximum": 90
+                                    },
+                                    "longitude": {
+                                        "type": [
+                                            "number",
+                                            "null"
+                                        ],
+                                        "minimum": -180,
+                                        "maximum": 180
+                                    },
                                     "is_default": {
                                         "type": "boolean"
                                     },
@@ -66605,11 +68131,47 @@
                                                 "name": {
                                                     "type": "string"
                                                 },
+                                                "district_id": {
+                                                    "type": "integer"
+                                                },
+                                                "district_name": {
+                                                    "type": "string"
+                                                },
                                                 "district_code": {
                                                     "type": "string"
                                                 },
                                                 "address": {
                                                     "type": "string"
+                                                },
+                                                "sender_phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "sender_email": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "latitude": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "longitude": {
+                                                    "type": [
+                                                        "number",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "komerce_destination_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "is_default": {
                                                     "type": "boolean"
@@ -66622,8 +68184,15 @@
                                                 "id",
                                                 "code",
                                                 "name",
+                                                "district_id",
+                                                "district_name",
                                                 "district_code",
                                                 "address",
+                                                "sender_phone",
+                                                "sender_email",
+                                                "latitude",
+                                                "longitude",
+                                                "komerce_destination_label",
                                                 "is_default",
                                                 "active"
                                             ]

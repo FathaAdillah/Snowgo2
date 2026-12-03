@@ -36,6 +36,22 @@ export interface paths {
         patch: operations["customers.addresses.update"];
         trace?: never;
     };
+    "/addresses/{id}/shipping-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customers.addresses.estimate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/attribute-values": {
         parameters: {
             query?: never;
@@ -499,22 +515,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["coupons.update"];
-        trace?: never;
-    };
-    "/admin/courier-master-syncs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["shipping.provider.sync"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/admin/courier-services": {
@@ -1429,6 +1429,38 @@ export interface paths {
         patch: operations["catalog.products.update"];
         trace?: never;
     };
+    "/admin/products/{product}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviews.staff.queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/products/{product}/reviews/{review}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["reviews.staff.decide"];
+        trace?: never;
+    };
     "/admin/promotions": {
         parameters: {
             query?: never;
@@ -2159,6 +2191,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["shipping.shipment.track"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipping-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shipping.balance"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3407,6 +3455,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products/{slug}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["public.product-reviews"];
+        put?: never;
+        post: operations["reviews.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{slug}/reviews/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviews.mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/profile": {
         parameters: {
             query?: never;
@@ -3647,6 +3727,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shipping-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["customers.addresses.locations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sitemap/products": {
         parameters: {
             query?: never;
@@ -3817,9 +3913,11 @@ export interface operations {
                             is_default: boolean;
                             line1: string;
                             line2: string | null;
+                            location_label: string;
                             phone: string;
                             postal_code: string;
                             recipient: string;
+                            scope: string;
                         }[];
                         message: string;
                         meta: {
@@ -3867,10 +3965,21 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    district_code: string;
+                    district_code?: string;
                     is_default?: boolean;
                     line1: string;
                     line2?: string | null;
+                    location?: {
+                        city?: string;
+                        country?: string;
+                        district?: string;
+                        locality?: string;
+                        province?: string;
+                        /** @enum {string} */
+                        scope?: "domestic" | "international";
+                        search_id?: string;
+                        "sub-district"?: string;
+                    };
                     phone: string;
                     postal_code: string;
                     recipient: string;
@@ -3891,9 +4000,11 @@ export interface operations {
                             is_default: boolean;
                             line1: string;
                             line2: string | null;
+                            location_label: string;
                             phone: string;
                             postal_code: string;
                             recipient: string;
+                            scope: string;
                         };
                         message: string;
                         meta: {
@@ -4044,6 +4155,17 @@ export interface operations {
                     is_default?: boolean;
                     line1?: string;
                     line2?: string | null;
+                    location?: {
+                        city?: string;
+                        country?: string;
+                        district?: string;
+                        locality?: string;
+                        province?: string;
+                        /** @enum {string} */
+                        scope?: "domestic" | "international";
+                        search_id?: string;
+                        "sub-district"?: string;
+                    };
                     phone?: string;
                     postal_code?: string;
                     recipient?: string;
@@ -4064,9 +4186,11 @@ export interface operations {
                             is_default: boolean;
                             line1: string;
                             line2: string | null;
+                            location_label: string;
                             phone: string;
                             postal_code: string;
                             recipient: string;
+                            scope: string;
                         };
                         message: string;
                         meta: {
@@ -4130,6 +4254,76 @@ export interface operations {
                 };
             };
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "customers.addresses.estimate": {
+        parameters: {
+            query: {
+                weight: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Indicative shipping costs, not a checkout quote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            amount: number;
+                            carrier: string;
+                            currency: string;
+                            eta: string;
+                            service: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            404: components["responses"]["ModelNotFoundException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description An error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
         };
     };
     "catalog.attribute-values.index": {
@@ -7243,72 +7437,6 @@ export interface operations {
             };
         };
     };
-    "shipping.provider.sync": {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": string;
-                "X-XSRF-TOKEN": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    group: "couriers" | "provinces" | "cities" | "districts";
-                    parent?: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: {
-                            count: number;
-                        };
-                        message: string;
-                        meta: {
-                            request_id: string;
-                        };
-                        /** @constant */
-                        success: true;
-                    };
-                };
-            };
-            401: components["responses"]["AuthenticationException"];
-            403: components["responses"]["AuthorizationException"];
-            422: components["responses"]["ValidationException"];
-            /** @description Too many requests */
-            429: {
-                headers: {
-                    /** @description Seconds to wait before retrying. */
-                    "Retry-After"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Provider error */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        is_success: boolean;
-                        message: string;
-                    };
-                };
-            };
-        };
-    };
     "shipping.service.list": {
         parameters: {
             query?: never;
@@ -7854,9 +7982,11 @@ export interface operations {
                             is_default: boolean;
                             line1: string;
                             line2: string | null;
+                            location_label: string;
                             phone: string;
                             postal_code: string;
                             recipient: string;
+                            scope: string;
                         }[];
                         message: string;
                         meta: {
@@ -8301,10 +8431,12 @@ export interface operations {
         parameters: {
             query?: {
                 from?: string;
+                group?: "payment" | "tax" | "shipping";
                 order?: string;
                 page?: number;
                 per_page?: number;
                 status?: "ISSUED" | "VOID" | "PAID";
+                summary?: "1";
                 to?: string;
             };
             header?: never;
@@ -8358,6 +8490,11 @@ export interface operations {
                             page: number;
                             per_page: number;
                             request_id: string;
+                            summary?: {
+                                issued: number;
+                                paid: number;
+                                total: number;
+                            };
                             total: number;
                         };
                         /** @constant */
@@ -10620,6 +10757,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             ends_at: string;
+                            import_estimate: string | null;
                             name: string;
                             number: string;
                             origin: string;
@@ -10632,6 +10770,7 @@ export interface operations {
                             starts_at: string;
                             status: string;
                             terms: string;
+                            transport_estimate: string | null;
                             transport_mode: string;
                             variants: {
                                 available_qty: number;
@@ -10640,6 +10779,7 @@ export interface operations {
                                 max_qty: number;
                                 min_qty: number;
                                 product: string | null;
+                                product_slug: string;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
@@ -10680,6 +10820,7 @@ export interface operations {
                 "application/json": {
                     /** Format: date-time */
                     ends_at: string;
+                    import_estimate?: string | null;
                     name: string;
                     origin: string;
                     /** @enum {string} */
@@ -10696,6 +10837,7 @@ export interface operations {
                     /** Format: date-time */
                     starts_at: string;
                     terms: string;
+                    transport_estimate?: string | null;
                     /** @enum {string} */
                     transport_mode: "AIR" | "SEA" | "OTHER";
                     variants: {
@@ -10719,6 +10861,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             ends_at: string;
+                            import_estimate: string | null;
                             name: string;
                             number: string;
                             origin: string;
@@ -10731,6 +10874,7 @@ export interface operations {
                             starts_at: string;
                             status: string;
                             terms: string;
+                            transport_estimate: string | null;
                             transport_mode: string;
                             variants: {
                                 available_qty: number;
@@ -10739,6 +10883,7 @@ export interface operations {
                                 max_qty: number;
                                 min_qty: number;
                                 product: string | null;
+                                product_slug: string;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
@@ -10851,6 +10996,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             ends_at: string;
+                            import_estimate: string | null;
                             name: string;
                             number: string;
                             origin: string;
@@ -10863,6 +11009,7 @@ export interface operations {
                             starts_at: string;
                             status: string;
                             terms: string;
+                            transport_estimate: string | null;
                             transport_mode: string;
                             variants: {
                                 available_qty: number;
@@ -10871,6 +11018,7 @@ export interface operations {
                                 max_qty: number;
                                 min_qty: number;
                                 product: string | null;
+                                product_slug: string;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
@@ -10925,6 +11073,7 @@ export interface operations {
                 "application/json": {
                     /** Format: date-time */
                     ends_at?: string;
+                    import_estimate?: string | null;
                     name?: string;
                     origin?: string;
                     /** @enum {string} */
@@ -10941,6 +11090,7 @@ export interface operations {
                     /** Format: date-time */
                     starts_at?: string;
                     terms?: string;
+                    transport_estimate?: string | null;
                     /** @enum {string} */
                     transport_mode?: "AIR" | "SEA" | "OTHER";
                     variants?: {
@@ -10964,6 +11114,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             ends_at: string;
+                            import_estimate: string | null;
                             name: string;
                             number: string;
                             origin: string;
@@ -10976,6 +11127,7 @@ export interface operations {
                             starts_at: string;
                             status: string;
                             terms: string;
+                            transport_estimate: string | null;
                             transport_mode: string;
                             variants: {
                                 available_qty: number;
@@ -10984,6 +11136,7 @@ export interface operations {
                                 max_qty: number;
                                 min_qty: number;
                                 product: string | null;
+                                product_slug: string;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
@@ -11107,6 +11260,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             ends_at: string;
+                            import_estimate: string | null;
                             name: string;
                             number: string;
                             origin: string;
@@ -11119,6 +11273,7 @@ export interface operations {
                             starts_at: string;
                             status: string;
                             terms: string;
+                            transport_estimate: string | null;
                             transport_mode: string;
                             variants: {
                                 available_qty: number;
@@ -11127,6 +11282,7 @@ export interface operations {
                                 max_qty: number;
                                 min_qty: number;
                                 product: string | null;
+                                product_slug: string;
                                 quota: number;
                                 reserved_qty: number;
                                 sku: string;
@@ -13431,6 +13587,102 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "reviews.staff.queue": {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                product: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending product reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            comment: string;
+                            id: number;
+                            rating: number;
+                            submitted_at: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "reviews.staff.decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product: number;
+                review: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "APPROVED" | "REJECTED";
+                };
+            };
+        };
+        responses: {
+            /** @description Moderation decision recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            status: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "promotions.index": {
         parameters: {
             query?: {
@@ -14050,7 +14302,7 @@ export interface operations {
                 "application/json": {
                     revision: number;
                     /** @enum {string} */
-                    value: "manual" | "rajaongkir" | "api_co_id";
+                    value: "manual" | "rajaongkir";
                 };
             };
         };
@@ -17463,8 +17715,8 @@ export interface operations {
                             rate_key: string;
                             service_code: string;
                             service_id: number;
-                            /** @enum {string} */
-                            source: "API_CO_ID" | "KOMERCE" | "MANUAL";
+                            /** @constant */
+                            source: "KOMERCE";
                         }[];
                         message: string;
                         meta: {
@@ -17937,6 +18189,128 @@ export interface operations {
             401: components["responses"]["AuthenticationException"];
             403: components["responses"]["AuthorizationException"];
             422: components["responses"]["ValidationException"];
+        };
+    };
+    "shipping.balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            balance: number;
+                            checked_at: string;
+                            currency: string;
+                            environment: string;
+                            status: string;
+                            updated_at: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Permission denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Delivery key missing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Invalid provider response */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            /** @description Provider unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
         };
     };
     "shipping.shipment.quote": {
@@ -20792,9 +21166,16 @@ export interface operations {
                             address: string;
                             code: string;
                             district_code: string;
+                            district_id: number;
+                            district_name: string;
                             id: number;
                             is_default: boolean;
+                            komerce_destination_label: string | null;
+                            latitude: number | null;
+                            longitude: number | null;
                             name: string;
+                            sender_email: string | null;
+                            sender_phone: string | null;
                         }[];
                         message: string;
                         meta: {
@@ -20832,7 +21213,12 @@ export interface operations {
                     code: string;
                     district_code: string;
                     is_default: boolean;
+                    latitude?: number | null;
+                    longitude?: number | null;
                     name: string;
+                    /** Format: email */
+                    sender_email?: string | null;
+                    sender_phone?: string | null;
                 };
             };
         };
@@ -20849,9 +21235,16 @@ export interface operations {
                             address: string;
                             code: string;
                             district_code: string;
+                            district_id: number;
+                            district_name: string;
                             id: number;
                             is_default: boolean;
+                            komerce_destination_label: string | null;
+                            latitude: number | null;
+                            longitude: number | null;
                             name: string;
+                            sender_email: string | null;
+                            sender_phone: string | null;
                         };
                         message: string;
                         meta: {
@@ -20940,9 +21333,16 @@ export interface operations {
                             address: string;
                             code: string;
                             district_code: string;
+                            district_id: number;
+                            district_name: string;
                             id: number;
                             is_default: boolean;
+                            komerce_destination_label: string | null;
+                            latitude: number | null;
+                            longitude: number | null;
                             name: string;
+                            sender_email: string | null;
+                            sender_phone: string | null;
                         };
                         message: string;
                         meta: {
@@ -20994,7 +21394,12 @@ export interface operations {
                     code?: string;
                     district_code?: string;
                     is_default?: boolean;
+                    latitude?: number | null;
+                    longitude?: number | null;
                     name?: string;
+                    /** Format: email */
+                    sender_email?: string | null;
+                    sender_phone?: string | null;
                 };
             };
         };
@@ -21011,9 +21416,16 @@ export interface operations {
                             address: string;
                             code: string;
                             district_code: string;
+                            district_id: number;
+                            district_name: string;
                             id: number;
                             is_default: boolean;
+                            komerce_destination_label: string | null;
+                            latitude: number | null;
+                            longitude: number | null;
                             name: string;
+                            sender_email: string | null;
+                            sender_phone: string | null;
                         };
                         message: string;
                         meta: {
@@ -22674,8 +23086,8 @@ export interface operations {
                                 expires_at: string;
                                 id: string;
                                 service_code: string;
-                                /** @enum {string} */
-                                source: "API_CO_ID" | "KOMERCE" | "MANUAL";
+                                /** @constant */
+                                source: "KOMERCE";
                             }[];
                         };
                         message: string;
@@ -23290,10 +23702,12 @@ export interface operations {
         parameters: {
             query?: {
                 from?: string;
+                group?: "payment" | "tax" | "shipping";
                 order?: string;
                 page?: number;
                 per_page?: number;
                 status?: "ISSUED" | "VOID" | "PAID";
+                summary?: "1";
                 to?: string;
             };
             header?: never;
@@ -23347,6 +23761,11 @@ export interface operations {
                             page: number;
                             per_page: number;
                             request_id: string;
+                            summary?: {
+                                issued: number;
+                                paid: number;
+                                total: number;
+                            };
                             total: number;
                         };
                         /** @constant */
@@ -24718,6 +25137,7 @@ export interface operations {
                     "application/json": {
                         data: {
                             ends_at: string;
+                            import_estimate: string | null;
                             name: string;
                             number: string;
                             origin: string;
@@ -24730,6 +25150,7 @@ export interface operations {
                             starts_at: string;
                             status: string;
                             terms: string;
+                            transport_estimate: string | null;
                             transport_mode: string;
                             variants: {
                                 available_qty: number;
@@ -24737,6 +25158,7 @@ export interface operations {
                                 max_qty: number;
                                 min_qty: number;
                                 product: string | null;
+                                product_slug: string;
                                 sku: string;
                                 unit_amount: number;
                                 variant: string | null;
@@ -24886,8 +25308,10 @@ export interface operations {
                             offers: {
                                 available: boolean;
                                 campaign_slug?: string;
+                                ends_at?: string;
                                 from_amount: number;
                                 method: string;
+                                origin?: string;
                             }[];
                             slug: string;
                         }[];
@@ -24940,8 +25364,10 @@ export interface operations {
                             offers: {
                                 available: boolean;
                                 campaign_slug?: string;
+                                ends_at?: string;
                                 from_amount: number;
                                 method: string;
+                                origin?: string;
                             }[];
                             seo_description: string | null;
                             seo_title: string | null;
@@ -24950,8 +25376,22 @@ export interface operations {
                                 name: string;
                                 offers: {
                                     available: boolean;
+                                    available_qty: number;
                                     campaign_slug?: string;
+                                    deposit_allowed?: boolean;
+                                    deposit_unit_amount?: number | null;
+                                    ends_at?: string;
+                                    full_allowed?: boolean;
+                                    import_estimate?: string | null;
+                                    max_qty?: number;
                                     method: string;
+                                    min_qty?: number;
+                                    ready_eta_from?: string;
+                                    ready_eta_to?: string;
+                                    starts_at?: string;
+                                    terms?: string;
+                                    transport_estimate?: string | null;
+                                    transport_mode?: string;
                                     unit_amount: number;
                                 }[];
                                 options: {
@@ -24988,6 +25428,140 @@ export interface operations {
                     };
                 };
             };
+        };
+    };
+    "public.product-reviews": {
+        parameters: {
+            query?: {
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved buyer reviews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            comment: string;
+                            rating: number;
+                            submitted_at: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            last_page: number;
+                            page: number;
+                            request_id: string;
+                            total: number;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "reviews.submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    comment: string;
+                    rating: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Submitted for moderation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            status: string;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description An error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
+    "reviews.mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Own eligibility */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            eligible: boolean;
+                            status: string | null;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
         };
     };
     "customers.profile.show": {
@@ -26538,8 +27112,10 @@ export interface operations {
                             offers: {
                                 available: boolean;
                                 campaign_slug?: string;
+                                ends_at?: string;
                                 from_amount: number;
                                 method: string;
+                                origin?: string;
                             }[];
                             slug: string;
                         }[];
@@ -26614,6 +27190,55 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthenticationException"];
+        };
+    };
+    "customers.addresses.locations": {
+        parameters: {
+            query: {
+                level: "country" | "domestic" | "province" | "city" | "district" | "sub-district";
+                parent?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shipping destination choices */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: string;
+                            name: string;
+                            zip: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
         };
     };
     "public.sitemap-products": {
