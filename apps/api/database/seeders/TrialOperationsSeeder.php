@@ -24,10 +24,10 @@ final class TrialOperationsSeeder extends Seeder
     public function run(): void
     {
         TrialDataSeeder::guard();
-        $original = config()->getMany(['services.api_co_id.key', 'outbox.handlers']);
+        $original = config()->getMany(['services.komerce.delivery_key', 'outbox.handlers']);
         try {
             // Trial events still render invoice PDFs and publish catalog media, but must never notify real staff.
-            config(['services.api_co_id.key' => null, 'outbox.handlers' => array_map(
+            config(['services.komerce.delivery_key' => 'offline-trial-only', 'outbox.handlers' => array_map(
                 fn ($handlers) => array_diff($handlers, [RecordNotification::class]), $original['outbox.handlers'])]);
             DB::transaction(function () {
                 DB::select("select pg_advisory_xact_lock(hashtextextended('trial-operations-v1', 0))");
@@ -50,10 +50,11 @@ final class TrialOperationsSeeder extends Seeder
                 $executor = $this->actor('executor', User::STAFF);
                 app(CustomerDirectory::class)->open($buyer->id, 'Pelanggan Uji Coba');
                 $wh = DB::table('warehouses as w')->join('regions as d', 'd.id', '=', 'w.district_id')
-                    ->where(['w.is_default' => true, 'w.active' => true])->sole(['w.id', 'd.code']);
+                    ->where(['w.is_default' => true, 'w.active' => true])->sole(['w.id', 'd.id as district_id', 'd.code']);
                 $address = app(AddressBook::class)->save($buyer->id, ['district_code' => $wh->code, 'recipient' => 'Pelanggan Trial',
                     'phone' => '080000000000', 'line1' => 'Alamat simulasi, jangan kirim barang', 'postal_code' => '00000']);
                 $products = $this->trialProducts($wh->id);
+                $this->offlineFreight($wh->district_id, $staff->id);
                 $this->merchandise($staff, $products);
                 $sales = new TrialSales($buyer->id, $staff->id, $address->id, $wh->id);
                 [$order, $invoice] = $sales->checkout('TRIAL-AUR-V1-A');
@@ -71,6 +72,8 @@ final class TrialOperationsSeeder extends Seeder
                 $sales->pay($invoice, pending: true);
                 $sales->procurePreorder();
                 $sales->procureRequest();
+                // Only visible in this seeding transaction; never route live quotes to a synthetic destination.
+                DB::table('komerce_destinations')->where(['region_id' => $wh->district_id, 'destination_id' => '99999999999999999999'])->delete();
                 $level = DB::table('inventory_levels as l')->join('product_variants as v', 'v.id', '=', 'l.variant_id')
                     ->where(['l.warehouse_id' => $wh->id, 'v.sku' => 'TRIAL-TEE-LOGO-XL'])->sole(['l.id', 'l.available', 'l.reorder_point']);
                 if ($level->available > $level->reorder_point) {
@@ -86,6 +89,22 @@ final class TrialOperationsSeeder extends Seeder
             });
         } finally {
             config($original);
+        }
+    }
+
+    public function offlineFreight(int $district, int $staff): void
+    {
+        $destination = '99999999999999999999';
+        DB::table('komerce_destinations')->insert(['region_id' => $district, 'destination_id' => $destination, 'label' => 'Simulasi offline', 'mapped_by' => $staff]);
+        $service = DB::table('courier_services as s')->join('couriers as c', 'c.id', '=', 's.courier_id')
+            ->where(['c.code' => TrialMasterDataSeeder::COURIER, 's.code' => 'REG'])->soleValue('s.id');
+        $weights = DB::table('product_variants')->where('sku', 'like', 'TRIAL-%')->distinct()->pluck('weight_g')->push(600)->unique();
+        foreach ($weights as $grams) {
+            $price = 9000 + (int) ceil($grams / 1000) * 2000;
+            DB::table('provider_freights')->insert(['provider' => 'KOMERCE', 'quote_id' => 'TRIAL-REG-'.$grams, 'origin_code' => $destination,
+                'destination_code' => $destination, 'weight_g' => $grams, 'service_id' => $service, 'price' => $price, 'amount' => $price,
+                'handling_fee' => 0, 'eta_min_days' => 1, 'eta_max_days' => 3, 'expires_at' => now()->addHour(),
+                'provider_details' => json_encode(['shipping_name' => 'TRIAL', 'shipping_type' => 'REG', 'simulation' => true], JSON_THROW_ON_ERROR)]);
         }
     }
 
@@ -137,7 +156,7 @@ final class TrialOperationsSeeder extends Seeder
                         ->where(['l.warehouse_id' => $warehouse, 'l.variant_id' => $row->variant, 'm.type' => 'INITIAL'])
                         ->whereRaw("m.source_key = 'trial-seed:' || l.id")->exists()
                     : DB::table('preorder_campaign_variants as v')->join('preorder_campaigns as c', 'v.campaign_id', '=', 'c.id')
-                        ->where(['v.variant_id' => $row->variant, 'c.slug' => TrialCatalogSeeder::CAMPAIGN, 'c.status' => 'OPEN'])
+                        ->where(['v.variant_id' => $row->variant, 'c.slug' => TrialCatalogSeeder::campaignSlug($definition[0]), 'c.status' => 'OPEN'])
                         ->whereRaw('c.starts_at <= clock_timestamp() AND c.ends_at > clock_timestamp()')->exists());
                 if (! $owned) {
                     throw new RuntimeException("Missing or conflicting trial fixture: {$variant[0]}. Restore a clean trial snapshot.");

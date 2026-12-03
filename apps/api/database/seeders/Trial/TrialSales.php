@@ -90,7 +90,7 @@ final readonly class TrialSales
             Packages::act($shipment, 'pack', compact('action'), $this->staff);
         }
         Packages::act($shipment, 'dispatch', ['service_code' => 'REG', 'tracking_number' => 'TRIAL-'.$shipment], $this->staff);
-        app(Tracking::class)->append($shipment, 'trial-'.$status, $status, now(), $this->staff);
+        app(Tracking::class)->append($shipment, 'trial-'.$status, $status, now(), $this->staff, providerStatus: 'TRIAL-'.$status);
         if ($status === 'DELIVERED') {
             app(OrderLifecycle::class)->apply($order, $this->buyer, $this->buyer, 'COMPLETE', []);
         }

@@ -53,8 +53,8 @@ final class TrialCatalogSeeder extends Seeder
         TrialDataSeeder::guard();
         DB::transaction(function () {
             $warehouse = $this->warehouse();
-            $campaign = [];
             foreach (self::PRODUCTS as [$slug, $name, $brand, $categories, $collections, $tags, $description, $variants]) {
+                $campaign = [];
                 if (DB::table('products')->where('slug', $slug)->exists() || DB::table('product_variants')->whereIn('sku', array_column($variants, 0))->exists()) {
                     continue;
                 }
@@ -83,10 +83,15 @@ final class TrialCatalogSeeder extends Seeder
                         $campaign[] = ['variant_id' => $id, 'unit_amount' => $variant[7], 'deposit_unit_amount' => $variant[8], 'quota' => 100, 'max_qty' => 5];
                     }
                 }
+                $this->campaign($campaign, self::campaignSlug($slug), $name);
             }
-            $this->campaign($campaign);
             $this->rates($warehouse);
         });
+    }
+
+    public static function campaignSlug(string $product): string
+    {
+        return $product === 'aurora-album-vol-3-preorder' ? self::CAMPAIGN : 'trial-po-'.$product;
     }
 
     private function warehouse(): object
@@ -116,12 +121,12 @@ final class TrialCatalogSeeder extends Seeder
     }
 
     /** @param list<array<string,int>> $variants */
-    private function campaign(array $variants): void
+    private function campaign(array $variants, string $slug, string $name): void
     {
-        if ($variants === [] || DB::table('preorder_campaigns')->where('slug', self::CAMPAIGN)->exists()) {
+        if ($variants === [] || DB::table('preorder_campaigns')->where('slug', $slug)->exists()) {
             return;
         }
-        $campaign = DB::table('preorder_campaigns')->insertGetId(['slug' => self::CAMPAIGN, 'name' => 'Preorder Uji Coba Aurora',
+        $campaign = DB::table('preorder_campaigns')->insertGetId(['slug' => $slug, 'name' => 'Preorder: '.$name,
             'number' => sprintf('PO-%s-%06d', now()->format('Ymd'), DB::scalar("SELECT nextval('preorder_number_seq')")), 'status' => 'OPEN',
             'starts_at' => now()->subHour(), 'ends_at' => now()->addDays(30), 'ready_eta_from' => today()->addDays(45), 'ready_eta_to' => today()->addDays(60),
             'ship_eta_from' => today()->addDays(50), 'ship_eta_to' => today()->addDays(65), 'origin' => 'Korea Selatan', 'transport_mode' => 'AIR',
