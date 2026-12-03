@@ -47,16 +47,14 @@ final class StaffAccess
         if (! in_array($ability, self::OPERATOR_TOOLS, true)) {
             return false;
         }
-        if (app()->environment('local')) {
-            return true;
-        }
-        if (! app()->environment('production', 'staging')) {
+        if (! app()->environment('local', 'production', 'staging')) {
             return false;
         }
 
         return match ($ability) {
             self::HORIZON => config('operator-tools.horizon') === true,
             self::LOGS => config('operator-tools.logs') === true,
+            self::DB => app()->environment('local') && config('operator-tools.database') === true,
             default => false,
         };
     }

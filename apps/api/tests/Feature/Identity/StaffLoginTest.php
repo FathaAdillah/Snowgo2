@@ -279,8 +279,8 @@ it('combines staff status and search without widening delegation or including cu
     ($this->send)('GET', $url.'unknown')->assertUnprocessable();
 });
 
-it('advertises only enabled operator actions to an MFA-authenticated superadmin', function (string $env, string $role, bool $horizon = false, bool $logs = false) {
-    config(['operator-tools.horizon' => $horizon, 'operator-tools.logs' => $logs]);
+it('advertises only enabled operator actions to an MFA-authenticated superadmin', function (string $env, string $role, bool $horizon = false, bool $logs = false, bool $database = false) {
+    config(['operator-tools.horizon' => $horizon, 'operator-tools.logs' => $logs, 'operator-tools.database' => $database]);
     $user = ($this->staff)($role);
     if ($role !== StaffAccess::SUPER) {
         $user->givePermissionTo(StaffAccess::OPERATOR_TOOLS);
@@ -292,15 +292,16 @@ it('advertises only enabled operator actions to an MFA-authenticated superadmin'
         $permissions = ($this->send)('GET', '/api/v1/admin/auth/me')->assertOk()->json('data.permissions');
         expect($permissions)->toContain('admin.profile.view');
         foreach (StaffAccess::OPERATOR_TOOLS as $ability) {
-            $enabled = $env === 'local' || ($ability === StaffAccess::HORIZON && $horizon) || ($ability === StaffAccess::LOGS && $logs);
+            $enabled = ($ability === StaffAccess::DB && $env === 'local' && $database) || ($ability === StaffAccess::HORIZON && $horizon) || ($ability === StaffAccess::LOGS && $logs);
             expect(in_array($ability, $permissions, true))->toBe($enabled && $role === StaffAccess::SUPER);
         }
     } finally {
         app()->detectEnvironment(fn () => $previousEnv);
     }
-})->with([['local', StaffAccess::SUPER], ['production', StaffAccess::SUPER], ['local', 'admin'], ['production', StaffAccess::SUPER, true, false], ['production', StaffAccess::SUPER, false, true], ['production', StaffAccess::SUPER, true, true], ['production', 'admin', true, true]]);
+})->with([['local', StaffAccess::SUPER], ['local', StaffAccess::SUPER, true, true], ['local', StaffAccess::SUPER, false, false, true], ['production', StaffAccess::SUPER, false, false, true], ['production', StaffAccess::SUPER], ['local', 'admin', true, true, true], ['production', StaffAccess::SUPER, true, false], ['production', StaffAccess::SUPER, false, true], ['production', StaffAccess::SUPER, true, true], ['production', 'admin', true, true]]);
 
 it('guards each operator console even with explicit operator grants or basic credentials', function ($ability) {
+    config(['operator-tools.horizon' => true, 'operator-tools.logs' => true, 'operator-tools.database' => true]);
     Route::get('/operator-check', fn () => response()->noContent())->middleware(['web', LocalOperatorAccess::class.':'.$ability]);
     $console = function ($expected) {
         app()->detectEnvironment(fn () => 'local');

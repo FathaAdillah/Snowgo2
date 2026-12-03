@@ -4,15 +4,26 @@ name: snowego
 
 x-api-env: &api-env
   APP_NAME: Snowego
-  API_CO_ID_KEY: ${API_CO_ID_KEY:-}
   KOMERCE_ENV: ${KOMERCE_ENV:-sandbox}
+  # API key layanan Payment API dari dashboard Collaborator.
   KOMERCE_PAYMENT_KEY: ${KOMERCE_PAYMENT_KEY:-}
+  # Secret buatan aplikasi untuk HMAC callback Payment API, bukan API key layanan tambahan.
   KOMERCE_CALLBACK_KEY: ${KOMERCE_CALLBACK_KEY:-}
+  # API key layanan Shipping Delivery.
   KOMERCE_DELIVERY_KEY: ${KOMERCE_DELIVERY_KEY:-}
   KOMERCE_SHIPPER_PHONE: ${KOMERCE_SHIPPER_PHONE:-}
   KOMERCE_SHIPPER_EMAIL: ${KOMERCE_SHIPPER_EMAIL:-}
+  # API key layanan Shipping Cost. QRISLY adalah layanan keempat dan belum diintegrasikan.
   RAJAONGKIR_COST_KEY: ${RAJAONGKIR_COST_KEY:-}
+  # ID wilayah/daftar kurir berikut bukan token atau API key.
+  RAJAONGKIR_DOMESTIC_ORIGIN: ${RAJAONGKIR_DOMESTIC_ORIGIN:-}
+  RAJAONGKIR_DISTRICT_ORIGIN: ${RAJAONGKIR_DISTRICT_ORIGIN:-}
+  RAJAONGKIR_INTERNATIONAL_ORIGIN: ${RAJAONGKIR_INTERNATIONAL_ORIGIN:-}
+  RAJAONGKIR_DOMESTIC_COURIERS: ${RAJAONGKIR_DOMESTIC_COURIERS:-jne}
+  RAJAONGKIR_INTERNATIONAL_COURIERS: ${RAJAONGKIR_INTERNATIONAL_COURIERS:-}
   APP_ENV: production
+  APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Jakarta}
+  TZ: ${APP_TIMEZONE:-Asia/Jakarta}
   APP_DEBUG: "false"
   APP_KEY: ${APP_KEY:?}
   APP_URL: ${APP_URL:?}
@@ -67,6 +78,7 @@ x-api: &api
 
 x-nitro: &nitro
   environment:
+    TZ: ${APP_TIMEZONE:-Asia/Jakarta}
     NUXT_API_INTERNAL_ORIGIN: http://api-nginx:8000
     NUXT_PUBLIC_SITE_URL: ${APP_URL}
   networks: [internal]

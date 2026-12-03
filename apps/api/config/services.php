@@ -1,7 +1,6 @@
 <?php
 
 return [
-    'api_co_id' => ['key' => env('API_CO_ID_KEY')],
     'komerce' => [
         'env' => env('KOMERCE_ENV', 'sandbox'),
         'payment_key' => env('KOMERCE_PAYMENT_KEY'),
@@ -13,7 +12,14 @@ return [
         'shipper_email' => env('KOMERCE_SHIPPER_EMAIL'),
         'timeout' => env('KOMERCE_TIMEOUT', 10),
     ],
-    'rajaongkir' => ['cost_key' => env('RAJAONGKIR_COST_KEY')],
+    'rajaongkir' => [
+        'cost_key' => env('RAJAONGKIR_COST_KEY'),
+        'domestic_origin' => env('RAJAONGKIR_DOMESTIC_ORIGIN'),
+        'district_origin' => env('RAJAONGKIR_DISTRICT_ORIGIN'),
+        'international_origin' => env('RAJAONGKIR_INTERNATIONAL_ORIGIN'),
+        'domestic_couriers' => env('RAJAONGKIR_DOMESTIC_COURIERS', 'jne'),
+        'international_couriers' => env('RAJAONGKIR_INTERNATIONAL_COURIERS'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
