@@ -17,6 +17,21 @@ Status: `[ ]` belum, `[~]` sebagian, `[x]` selesai dan terverifikasi. Kolom **Su
 
 ## Temuan lintas modul
 
+### Notifikasi dan serah-terima pekerjaan
+
+Rencana rinci: [Tasklist notifikasi lintas siklus](13-NOTIFICATION-WORKFLOW-TASKLIST.md).
+Mencakup notifikasi pelanggan, inbox staf, pengalihan pekerjaan antar tim, reminder
+dan eskalasi dengan referensi transaksi yang sama.
+
+- [ ] Hubungkan bell admin ke inbox nyata dan antrean pekerjaan berizin.
+- [ ] RO: permintaan → review/penawaran → respons pelanggan → pembayaran awal → pengadaan privat.
+- [ ] Finance → gudang/pengiriman: hanya beri tugas packing/dispatch ketika persyaratan
+  barang, pembayaran dan biaya terkait terpenuhi; DP PO/RO mengarah ke pengadaan.
+- [ ] Sambungkan procurement/checker → pelunasan/biaya → packing → pengiriman →
+  retur/refund/ulasan, beserta pengingat keterlambatan tanpa pembatalan otomatis PO/RO.
+- [ ] Pisahkan status dibaca, tugas diambil dan pekerjaan selesai; uji lintas akun
+  dengan data tester terhubung, deduplikasi dan channel lokal.
+
 | # | Temuan | Sumber | Status |
 |---|---|---|---|
 | G1 | Tidak ada pola kepala halaman baku; sebagian halaman hanya `<h1>` tanpa deskripsi atau aksi utama | FE | [ ] |

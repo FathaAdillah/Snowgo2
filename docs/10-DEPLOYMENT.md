@@ -76,6 +76,7 @@ Untuk receipt `FAILED`, gunakan `docker compose exec api php artisan queue:faile
 ## Menjalankan TASK-006 dan alat operator lokal
 
 - Setelah pull, jalankan `docker compose build`, `docker compose run --rm --no-deps api composer install --no-interaction`, `docker compose run --rm migrate`, lalu `docker compose up -d`. Jangan hapus volume. `web-deps` menjalankan `npm ci` saat lockfile/manifest atau versi Node berubah, sebelum admin dan storefront mulai.
+- Pada Docker lokal, admin dan storefront memakai volume `node_modules` bersama. Jika lockfile berubah saat salah satu dev server aktif, hentikan keduanya (`docker compose stop admin storefront`), lalu jalankan `docker compose up -d --build admin storefront`. Jika Nitro sudah menampilkan `ENOENT` tetapi modulnya ada setelah `web-deps` selesai, restart dev server yang masih memakai cache lama; tidak perlu menghapus volume atau database.
 - Untuk login Google, buat OAuth client **Web application**. Isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` hanya pada environment runtime. Authorized redirect URI harus **persis** `APP_URL` ditambah `/api/v1/auth/google/callback`; contoh port 8080: `http://localhost:8080/api/v1/auth/google/callback`. Gunakan HTTPS di produksi. Email yang sama tidak cukup untuk menautkan akun: pemilik harus masuk dan membuktikan password; jika tidak punya password, reset lalu mulai ulang.
 - OmniDB (`/db`) dan Log Viewer (`/log-viewerx`) hanya tersedia di host admin development melalui **Profil** setelah login superadmin + MFA. Alias storefront dihapus. Kredensial OmniDB hanya untuk login kedua di dalam OmniDB, bukan akses edge. Viewer hanya membaca log aplikasi; unduh dan hapus ditolak. Pertahankan binding loopback.
 - **Profil → Horizon** (`/horizon`) menampilkan statistik antrean Laravel pada host admin lokal, bukan konsol Docker. Haknya hanya-baca: retry job, mutasi tag dan batch ditolak. Di produksi halaman dan API Horizon nonaktif secara default; worker tetap berjalan. Akses agregat read-only dan Log Viewer metadata dapat diaktifkan secara terpisah sesuai [runbook Dokploy](DEPLOY-DOKPLOY.md#operator-tools-production-opt-in). Untuk mengaktifkan sesudah pull: `docker compose exec api php artisan db:seed --class=OperatorToolsPermissionsSeeder --force`, `docker compose up -d --force-recreate --no-deps edge`, lalu build ulang admin jika memakai admin-preview, dan refresh sesi. Jalankan scheduler untuk merekam snapshot metrik setiap lima menit; grafik tidak mengisi riwayat sebelum snapshot pertama. Tidak ada migrasi atau port baru.
@@ -408,37 +409,94 @@ Set APP_URL ke origin toko yang dibuka pembeli. Compose meneruskannya sebagai NU
 
 Pesanan siap kirim membutuhkan SKU dengan stok, alamat kecamatan dan tarif aktif. Untuk preorder buka kampanye dan pilih termin. Request Order dimulai dari pengajuan pelanggan dan penawaran staf. Aktifkan rekening tujuan untuk transfer, isi kode alasan aktif pada master untuk pengajuan purnajual, dan jalankan worker pemindaian serta PDF. Pembeli membuka invoice, transfer dan paket dari detail pesanan, refund dari pesanan, serta retur dari paket terkirim.
 
-## Mengaktifkan ongkir API.co.id
+## Pengiriman RajaOngkir
 
-Master wilayah, kurir, layanan dan alamat tetap lokal. Hanya Laravel yang membutuhkan `API_CO_ID_KEY`. Isi secret ini di environment backend, bukan di `NUXT_PUBLIC_*`. Setelah memperbarui image, jalankan migrasi dan `PermissionSeeder`, lalu buat ulang API, worker dan scheduler agar membaca environment baru. Tanpa key aplikasi tetap menggunakan tarif manual.
+Pengiriman baru selalu memakai RajaOngkir. Pengaturan Toko menampilkan kesiapan, bukan sakelar penyedia. Konfigurasi pembayaran terpisah. Tidak ada tarif manual atau penyedia cadangan saat RajaOngkir gagal.
 
-### Sinkronisasi sebelum membuka checkout
+- Direktori dan estimasi alamat: `RAJAONGKIR_COST_KEY` (Shipping Cost V2, header `key`, hanya backend). Untuk cek ongkir, atur `RAJAONGKIR_DOMESTIC_ORIGIN` (ID hasil pencarian domestik), `RAJAONGKIR_DISTRICT_ORIGIN` (ID kecamatan form-base), `RAJAONGKIR_INTERNATIONAL_ORIGIN` sesuai kontrak internasional, serta daftar `RAJAONGKIR_DOMESTIC_COURIERS` dan `RAJAONGKIR_INTERNATIONAL_COURIERS` yang tersedia pada akun toko. Jangan menukar namespace ID. Berat estimasi dalam gram, mata uang mengikuti respons penyedia.
+- Checkout domestik yang menghasilkan AWB tetap memakai kalkulator Komship, `KOMERCE_DELIVERY_KEY`, kontak pengirim dan **pemetaan Komship** untuk gudang dan tujuan. ID Shipping Cost tidak otomatis menjadi ID Komship. Tanpa layanan valid, checkout berhenti; bukan ongkir gratis. Snapshot lama tidak dihitung ulang.
+- Internasional: pencarian negara, penyimpanan alamat dan estimasi ongkir tersedia. Estimasi bukan invoice dan tidak mengaktifkan checkout/dispatch lintas negara.
 
-1. Di **Pengiriman → Kurir**, pilih **Master API.co.id** lalu **Sinkronkan master**. Ambil **Kurir** dan **Provinsi**, lalu **Kabupaten/kota** per kode provinsi dan **Kecamatan** per kode kota/kabupaten. Sinkronkan kedua sisi rute: kecamatan gudang dan kecamatan pelanggan. Tidak perlu menarik seluruh Indonesia untuk membuka satu rute.
-2. Berikan staf `shipping.provider.sync` dan `shipping.courier.view`. Impor wilayah memerlukan `geography.region.import`; impor kurir memerlukan `shipping.courier.manage`, `.create` dan `.update`. Tanpa izin tombol terkait tidak muncul dan akses langsung ditolak. Izin baru tidak otomatis diberikan ke role lama.
-3. Alternatif untuk operator deployment:
+### Empat layanan dan callback
 
-   ```sh
-   docker compose exec api php artisan shipping:sync-master couriers
-   docker compose exec api php artisan shipping:sync-master provinces
-   docker compose exec api php artisan shipping:sync-master cities 31
-   docker compose exec api php artisan shipping:sync-master districts 3174
-   docker compose exec api php artisan shipping:sync-master districts 3173
-   ```
+Timezone operasional mengikuti `APP_TIMEZONE=Asia/Jakarta` di environment.
+Laravel (termasuk worker dan scheduler), sesi PostgreSQL milik aplikasi, serta
+timezone proses Node menerima pengaturan ini melalui Compose. Tanggal kalender
+provider seperti `order_date` memakai `config('app.timezone')`; jangan mengambil
+tanggal UTC atau menetapkan zona terpisah di tiap integrasi. Setelah mengubah
+environment, recreate API/Horizon/scheduler dan aplikasi web, lalu bersihkan
+cache konfigurasi. Timestamp ISO dengan `Z` tetap menyatakan waktu absolut yang
+sama; tampilan admin/storefront menggunakan WIB. Data transaksi lama tidak perlu
+digeser tujuh jam atau dimigrasikan.
 
-4. ID lama dan status arsip dipertahankan. Sinkronisasi memakai pemetaan yang sudah ada atau nama unik **di bawah induk dan jenis yang sama**. Wilayah baru mendapat kode lokal `APICO-<kode>`. Jika angka kode tampak sama tetapi nama berbeda, sinkronisasi berhenti. Setelah memeriksa identitas wilayah, operator bisa menjalankan misalnya `shipping:sync-master districts 3174 --bind=317405:31.74.05` **hanya jika ID lokal tersebut benar**. Gunakan `--bind` sebelum impor pertama bila nama lokal berbeda; pemetaan lama tidak dapat dipindahkan dengan opsi ini. Layanan provider ditemukan dari hasil `/rates`, dipetakan per kurir, dan layanan yang diarsipkan tidak ditawarkan.
+Jika AWB sandbox ditolak dengan `Insufficent Balance`, akun Shipping Delivery
+sandbox belum memiliki saldo yang cukup. Aplikasi menampilkan pesan khusus dan
+mempertahankan paket sebagai `FAILED`, tanpa nomor order. Periksa fasilitas saldo
+uji akun/sandbox bersama Komerce sebelum mencoba lagi; jangan mengganti environment
+ke production untuk mengatasi saldo latihan.
 
-### Harga dan pemulihan
+Di **Pengiriman → Paket & Dispatch**, staf dengan izin `shipping.shipment.view`
+dan `shipping.awb.create` dapat menekan **Perbarui saldo**. API internal
+`GET /api/v1/admin/shipping-balance` membaca `GET /user/api/v1/wallet/balance`
+pada base URL Shipping Delivery yang sedang dikonfigurasi, memakai
+`KOMERCE_DELIVERY_KEY`. Kartu menampilkan lingkungan akun, saldo IDR, waktu data
+provider dan waktu pemeriksaan dalam WIB. Pembacaan tidak membuat order atau
+top-up. Endpoint dibatasi 10 permintaan per menit dan memakai `private, no-store`.
+Jika provider gagal, saldo sebelumnya ditandai belum diperbarui; respons gagal
+atau tidak valid tidak diubah menjadi angka nol.
 
-| Keadaan | Perilaku |
-|---|---|
-| Ready Stock | **Hitung tagihan & ongkir** memakai berat barang siap kirim saja. Pilihan terikat pada pemilik, keranjang/versi, alamat, gudang, berat dan layanan. Konfirmasi dan replay tidak memanggil API lagi. |
-| Preorder / Request Order | Tidak ada ongkir domestik saat checkout awal. Di **Pengiriman → Paket & Dispatch**, isi pesanan, gudang dan berat aktual (gram), cek layanan, lalu pilih dan buat paket. Ajukan proposal sebelum quote berakhir; invoice ongkir baru terbit setelah pelanggan menerima. Bila quote provider kedaluwarsa sebelum diterima, batalkan paket belum ditagih dan rencanakan ulang. |
-| Satuan dan harga | `1250 g` dikirim sebagai `weight=1.25` kg. Gunakan `total_price` tanpa menambah biaya lagi. Tanpa total eksplisit, gunakan `price` hanya jika tidak ada biaya tambahan nonnol. Harga ambigu, negatif, kosong atau total provider nol tidak ditawarkan. Tidak memesan pickup atau asuransi. |
-| Masa berlaku | Penawaran provider disimpan di PostgreSQL selama masa penawaran 15 menit untuk rute dan gram yang sama. Snapshot menyimpan ID quote, layanan, komponen harga, berat, ETA dan waktu. Harga transaksi yang sudah diterima tidak dihitung ulang. |
-| `400` / `401` provider | Adapter menghasilkan `{"is_success":false,"message":"…"}`. Sinkronisasi memberi HTTP `503` ke admin: kesalahan kredensial provider bukan sesi pengguna kedaluwarsa. Checkout tidak menampilkan kredensial atau respons mentah. |
-| `429` atau gangguan | Gunakan snapshot yang masih berlaku; pada `429` hentikan permintaan tarif hingga `reset_at` (1 menit jika waktu tidak valid). Jika tidak tersedia, periksa tarif manual aktif untuk rute yang sama, memakai rumus per kg lokal. Pelanggan melihat **Tarif toko**; jika tidak ada tarif yang cocok, tampilkan **Ongkir belum tersedia**, bukan gratis. |
+Kontak pengirim dapat diisi per gudang di **Inventori → Gudang → Edit** (telepon,
+email, alamat, latitude dan longitude). Nilai per gudang didahulukan atas
+`KOMERCE_SHIPPER_PHONE`/`KOMERCE_SHIPPER_EMAIL`; email sistem `MAIL_FROM_ADDRESS`
+tidak lagi dianggap sebagai kontak pengiriman. Koordinat harus diisi berpasangan.
+Tombol **Petakan wilayah kirim** pada daftar gudang memilih hasil pencarian Shipping
+Delivery, dengan izin `shipping.region.map` dan akses wilayah. Pemetaan berlaku
+untuk kecamatan, sehingga perubahan memengaruhi alamat lain di kecamatan yang sama.
+Jika pemetaan asal/tujuan berubah dari snapshot tarif, AWB ditolak agar tarif lama
+tidak dikirim untuk rute baru. Koordinat asal disertakan pada payload order; dukungan
+kurir instan masih memerlukan pinpoint penerima dan tarif yang sesuai.
 
-**Rollback:** menonaktifkan key menghentikan pengambilan harga baru. Pertahankan schema selama masih ada quote atau paket yang mengacu pada snapshot provider. Migrasi mundur menolak menghapus referensi transaksi tersebut; jangan menggantinya dengan tarif manual fiktif.
+Dashboard Collaborator menyediakan empat jenis API key:
 
-[Referensi API dan kuota provider](https://docs.api.co.id/products/indonesia-courier-rates/)
+| Layanan | Konfigurasi aplikasi | Status |
+| --- | --- | --- |
+| Shipping Cost | `RAJAONGKIR_COST_KEY` | Wilayah dan estimasi ongkir; API juga menyediakan tracking |
+| Shipping Delivery | `KOMERCE_DELIVERY_KEY` | Pemesanan pengiriman dan tracking berdasarkan history AWB |
+| Payment API | `KOMERCE_PAYMENT_KEY` | VA/QRIS yang dibuat Payment API |
+| QRISLY API | Belum tersedia | Integrasi QRIS milik merchant belum diimplementasikan |
+
+`KOMERCE_CALLBACK_KEY` adalah secret yang dibuat aplikasi, dikirim sebagai
+`callback_api_key` saat membuat pembayaran dan dipakai untuk HMAC-SHA256 raw body
+terhadap header `X-Callback-Api-Key`. Ini bukan API key layanan kelima dan bukan
+secret QRISLY APK. Environment, kontak pengirim, ID asal dan kode kurir bukan API key.
+
+Receiver Shipping Delivery yang ada: `POST {APP_URL}/api/v1/webhooks/komerce/delivery`.
+Daftarkan URL HTTPS publik aplikasi pada konfigurasi webhook Shipping Delivery
+di akun dan environment yang sama. Localhost tidak dapat dijangkau provider.
+Pendaftaran belum otomatis dan belum dilakukan oleh perubahan dokumentasi ini.
+Dokumen provider menyebut PUT dan memberi contoh PUT ke handler; route aplikasi
+saat ini hanya menerima POST. Pastikan metode aktual konfigurasi provider sebelum
+aktivasi; jika provider mengirim PUT, receiver perlu disesuaikan terlebih dahulu.
+Receiver memakai `order_no` dan `cnote` untuk mengambil ulang history AWB melalui
+API terautentikasi; nilai `status` dari callback tidak langsung mengubah pesanan.
+
+Callback Payment API: `POST {APP_URL}/api/v1/webhooks/komerce/payments`.
+Aplikasi menyertakan URL ini saat membuat pembayaran apabila callback secret terisi.
+Pastikan `APP_URL` merupakan origin publik yang benar dan aplikasi sudah dideploy.
+
+QRISLY memiliki dua arah berbeda:
+
+- **APK Webhook**: URL milik Komerce untuk listener/aplikasi ponsel.
+- **Outbound Webhook**: URL receiver milik toko untuk notifikasi QRISLY.
+
+Jangan arahkan outbound QRISLY ke receiver Payment API: payload dan mekanismenya
+berbeda. Menampilkan gambar QRIS saja tidak menyediakan konfirmasi pembayaran
+otomatis. Integrasi QRISLY harus menghubungkan transaksi/invoice dengan referensi
+QRISLY, memverifikasi status/nominal dan memproses notifikasi secara idempoten
+sebelum menandai invoice lunas. Belum ada receiver QRISLY di aplikasi ini.
+
+Referensi:
+[Shipping Delivery webhook](https://rajaongkir.com/docs/delivery-order-api/webhook),
+[Payment callback](https://rajaongkir.com/docs/payment-api/getting-started/callback-handling),
+[Payment create](https://rajaongkir.com/docs/payment-api/getting-started/endpoint),
+[QRISLY webhook](https://rajaongkir.com/docs/qrisly/getting-started/webhook).

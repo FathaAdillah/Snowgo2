@@ -48,7 +48,7 @@ Ambil `Digest:` tingkat teratas masing-masing hasil. Isi `SNOWEGO_API_IMAGE`, `S
 | Origin dan sesi | `APP_URL`/`ADMIN_URL` = origin HTTPS persis, tanpa slash terakhir; `STOREFRONT_HOST`/`ADMIN_HOST` = hostname saja; `SANCTUM_STATEFUL_DOMAINS` = kedua hostname dipisahkan koma (tambahkan port jika bukan port standar). Isi `TRUSTED_PROXIES` sesuai IP/CIDR proxy privat yang dikelola, bukan `*`. Compose sudah menetapkan `APP_ENV=production`, debug mati dan secure cookie. |
 | Secret | Buat `APP_KEY` **sekali**: awalan `base64:` diikuti hasil `openssl rand -base64 32`; lakukan di terminal privat dan simpan di secret manager. Gunakan key yang sama saat redeploy/restore. Buat password panjang berbeda untuk PostgreSQL dan Redis. Mengubah env saja tidak merotasi password DB pada volume yang sudah terisi. |
 | S3 | `S3_ENDPOINT` harus dapat dijangkau aplikasi; `S3_DOWNLOAD_ENDPOINT` adalah origin HTTPS S3 yang dapat dijangkau browser (**bukan** URL bucket); `S3_PUBLIC_URL` adalah URL dasar media katalog. Cocokkan region dan path-style dengan penyedia. |
-| SMTP dan integrasi | Isi `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM_ADDRESS`, serta username/password jika relay memerlukannya. Opsional: OAuth Google dengan callback `APP_URL` + `/api/v1/auth/google/callback`; `API_CO_ID_KEY` hanya backend. Tanpa key ongkir, siapkan tarif manual aktif yang cocok. |
+| SMTP dan integrasi | Isi `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM_ADDRESS`, serta username/password jika relay memerlukannya. Opsional: OAuth Google dengan callback `APP_URL` + `/api/v1/auth/google/callback`; Kunci RajaOngkir hanya untuk backend; lihat [pengaturan ongkir](10-DEPLOYMENT.md#pengiriman-rajaongkir). |
 
 ## 4. Perintah Docker dan urutan rilis di Dokploy
 

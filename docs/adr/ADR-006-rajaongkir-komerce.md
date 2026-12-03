@@ -2,6 +2,8 @@
 
 Status: Diterima PO pada 1 Desember 2026 sebagai arah integrasi. Aktivasi di trial atau produksi menunggu keputusan terbuka di bawah, API key, dan uji sandbox.
 
+**Pembaruan:** Keputusan switch pengiriman di bawah telah diganti. Pengiriman selalu RajaOngkir; hanya pembayaran yang memiliki switch. Konfigurasi aktif: [panduan deployment](../10-DEPLOYMENT.md#pengiriman-rajaongkir).
+
 ## Context
 
 Ongkir realtime saat ini memakai api.co.id (TASK-025) dengan cadangan tarif manual. Pembuatan resi, pickup, label, dan tracking masih manual. Pembayaran hanya transfer bank yang diverifikasi staf (ADR-004). PO memilih RajaOngkir untuk enam layanan:

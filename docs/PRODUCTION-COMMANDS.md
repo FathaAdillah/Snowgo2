@@ -212,11 +212,8 @@ Dijalankan otomatis tiap menit. Panggil manual bila scheduler sempat mati.
 |---|---|
 | Wilayah (provinsi → kab/kota → kecamatan) | `geography:sync-wilayah --parent=ID`, lalu `--parent=<kode provinsi>` dan `--parent=<kode kab/kota>` |
 | Wilayah seluruh Indonesia | `dc cp ./v2 api:/tmp/wilayah-v2` lalu `geography:sync-wilayah --snapshot=/tmp/wilayah-v2` |
-| Kurir API.co.id (perlu `API_CO_ID_KEY`) | `shipping:sync-master couriers` |
-| Master wilayah API.co.id | `shipping:sync-master provinces` · `shipping:sync-master cities <kode provinsi>` · `shipping:sync-master districts <kode kota>` |
-| Nama provider berbeda dari wilayah lokal | `shipping:sync-master districts 3174 --bind=317405:31.74.05` hanya setelah memastikan identitas wilayah |
 
-Semua sinkronisasi idempoten, tidak menghapus data lokal dan tidak mengubah flag aktif. Detail: [wilayah](10-DEPLOYMENT.md#sinkronisasi-wilayah-indonesia) · [ongkir](10-DEPLOYMENT.md#mengaktifkan-ongkir-apicoid).
+Semua sinkronisasi idempoten, tidak menghapus data lokal dan tidak mengubah flag aktif. Detail: [wilayah](10-DEPLOYMENT.md#sinkronisasi-wilayah-indonesia) · [ongkir](10-DEPLOYMENT.md#pengiriman-rajaongkir).
 
 ## Diagnosis cepat
 
