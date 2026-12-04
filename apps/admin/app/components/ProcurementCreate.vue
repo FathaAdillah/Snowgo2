@@ -17,7 +17,6 @@ const columns: TableColumn<EligibleItem & { id: string }>[] = [
   { id: 'source', header: 'Sumber', cell: ({ row }) => source(row.original) }, { accessorKey: 'order_number', header: 'Pesanan' },
   { accessorKey: 'sku', header: 'SKU' }, { accessorKey: 'available_qty', header: 'Tersedia' }, { id: 'actions', header: 'Pilih' }
 ]
-const supplier = ref('')
 const vendor = ref<RemoteChoice>()
 const eta = ref('')
 const notes = ref('')
@@ -28,7 +27,7 @@ function submit() {
   const body = {
     ...(first.campaign_number ? { campaign_number: first.campaign_number } : { request_number: first.request_number }),
     ...(vendor.value && { supplier_id: Number(vendor.value.value) }),
-    ...(supplier.value.trim() && { supplier_ref: supplier.value.trim() }), ...(eta.value && { eta_date: eta.value }),
+    ...(eta.value && { eta_date: eta.value }),
     ...(notes.value.trim() && { notes: notes.value.trim() }), items: selected.value.map(({ item, qty }) => ({ order_item_id: item.order_item_id, qty }))
   }
   action.value = { url: batchApi, method: 'POST', body, label: `Buat batch untuk ${source(first)} dengan ${selected.value.reduce((sum, s) => sum + s.qty, 0)} unit?` }
@@ -43,7 +42,7 @@ function submit() {
       </h2>
     </template>
     <p class="mb-3 text-sm text-muted">
-      Pilih item dari satu kampanye preorder atau satu request privat. Pengadaan request hanya untuk pelanggan yang menyetujui penawaran. Jika pembayaran awal belum terkonfirmasi, pilihan akan kosong.
+      Pilih item dari satu kampanye atau request. Jumlah otomatis mengikuti sisa unit per item pesanan. Kurangi jumlah jika pembelian dilakukan bertahap.
     </p>
     <InventoryListTable
       title="Item yang dapat ditugaskan"
@@ -70,7 +69,7 @@ function submit() {
           :disabled="has(item) || !compatible(item) || selected.length >= 200"
           :label="`${has(item) ? 'Dipilih' : 'Pilih'} ${item.order_number} ${item.name ?? item.sku ?? item.order_item_id}`"
           :icon="has(item) ? 'i-lucide-check' : 'i-lucide-plus'"
-          @click="selected.push({ item, qty: 1 })"
+          @click="selected.push({ item, qty: item.available_qty })"
         />
       </template>
     </InventoryListTable>
@@ -81,9 +80,9 @@ function submit() {
       <div
         v-for="(row, index) in selected"
         :key="row.item.order_item_id"
-        class="flex flex-wrap items-end gap-2"
+        class="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-default p-4"
       >
-        <UFormField :label="`Jumlah · ${row.item.order_number} · ${row.item.name ?? row.item.sku ?? row.item.order_item_id}`">
+        <UFormField :label="`Jumlah · ${row.item.order_number} · ${[row.item.name, row.item.sku].filter(Boolean).join(' / ') || row.item.order_item_id}`">
           <UInput
             v-model.number="row.qty"
             type="number"
@@ -106,15 +105,6 @@ function submit() {
             resource="suppliers"
             :choice="(row: { id: number, name: string }) => ({ value: row.id, label: row.name })"
             placeholder="Cari vendor…"
-          />
-        </UFormField>
-        <UFormField
-          label="No. pesanan di vendor"
-          hint="Nomor pesanan/purchase order yang dibuat di sistem vendor."
-        >
-          <UInput
-            v-model="supplier"
-            maxlength="160"
           />
         </UFormField>
         <UFormField label="Estimasi tiba">

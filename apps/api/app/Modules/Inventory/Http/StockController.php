@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 final class StockController
 {
-    #[Response(200, 'Goods physically held for procurement orders (not sellable RTS)', type: 'array{success:bool,message:string,data:list<array{id:string,order_number:string,name:string|null,sku:string|null,warehouse_name:string,received_qty:int,shipped_qty:int,on_hand:int}>,meta:'.Data::META.'}')]
+    #[Response(200, 'Goods physically held for procurement orders (not sellable RTS)', type: 'array{success:bool,message:string,data:list<array{id:string,order_number:string,name:string|null,sku:string|null,variant:string|null,thumbnail_url:string|null,warehouse_name:string,received_qty:int,shipped_qty:int,on_hand:int}>,meta:'.Data::META.'}')]
     public function procurement(Request $request): JsonResponse
     {
         $d = $request->validate([...ApiInput::PAGE, 'q' => 'sometimes|required|string|max:120']);
@@ -26,15 +26,19 @@ final class StockController
             ->selectRaw('min(r.warehouse_id) as warehouse_id, sum(r.received_qty)::int as received_qty');
         $rows = DB::table('order_items as i')->joinSub($received, 'r', 'r.order_item_id', '=', 'i.id')
             ->join('orders as o', 'o.id', '=', 'i.order_id')->leftJoin('warehouses as w', 'w.id', '=', 'r.warehouse_id')
+            ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')
             ->whereColumn('r.received_qty', '>', 'i.shipped_qty')
-            ->select('i.public_id as id', 'o.number as order_number', 'i.product_snapshot as name', 'i.sku_snapshot as sku', 'r.received_qty', 'i.shipped_qty')
+            ->select('i.public_id as id', 'o.number as order_number', 'i.product_snapshot as name', 'i.sku_snapshot as sku', 'r.received_qty', 'i.shipped_qty', 'i.variant_snapshot as variant')
+            ->selectSub(DB::table('product_media as m')->select('m.published_key')->whereColumn('m.product_id', 'v.product_id')
+                ->where(fn ($q) => $q->whereColumn('m.variant_id', 'v.id')->orWhereNull('m.variant_id'))
+                ->where('m.active', true)->whereNotNull('m.published_key')->orderByRaw('m.variant_id IS NULL')->orderBy('m.position')->orderBy('m.id')->limit(1), 'thumbnail_url')
             ->selectRaw("coalesce(w.name, 'Belum tercatat') as warehouse_name, r.received_qty - i.shipped_qty as on_hand");
         if (isset($d['q'])) {
             $term = '%'.addcslashes($d['q'], '\\%_').'%';
             $rows->where(fn ($q) => $q->whereLike('o.number', $term)->orWhereLike('i.sku_snapshot', $term)->orWhereLike('i.product_snapshot', $term));
         }
 
-        return Data::page($rows, 'i.id', $request);
+        return Data::page($rows, 'i.id', $request, Data::withThumbnail(...));
     }
 
     private const LEVEL = 'array{success:bool,message:string,data:'.Data::LEVEL.',meta:array{request_id:string}}';

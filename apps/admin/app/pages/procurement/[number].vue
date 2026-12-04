@@ -13,13 +13,11 @@ const batch = computed(() => data.value?.data)
 const editable = computed(() => batch.value ? ['OPEN', 'IN_PROGRESS'].includes(batch.value.status) : false)
 const editing = ref(false)
 const vendor = ref<RemoteChoice>()
-const vendorRef = ref('')
 const vendorNotes = ref('')
 const vendorAction = ref<InventoryAction>()
 watch(editing, (open) => {
   if (!open || !batch.value) return
   vendor.value = batch.value.supplier_id ? { value: batch.value.supplier_id, label: batch.value.supplier_name ?? '' } : undefined
-  vendorRef.value = batch.value.supplier_ref ?? ''
   vendorNotes.value = batch.value.notes ?? ''
 })
 function saveVendor() {
@@ -28,7 +26,6 @@ function saveVendor() {
   if (!current) return
   const nextId = vendor.value ? Number(vendor.value.value) : null
   if (nextId !== current.supplier_id) body.supplier_id = nextId
-  if (vendorRef.value.trim() !== (current.supplier_ref ?? '')) body.supplier_ref = vendorRef.value.trim() || null
   if (vendorNotes.value.trim() !== (current.notes ?? '')) body.notes = vendorNotes.value.trim() || null
   if (!Object.keys(body).length) {
     editing.value = false
@@ -139,6 +136,7 @@ const itemRows = computed(() => (batch.value?.items ?? []).map(i => ({ ...i, id:
           <ProcurementVendorShipments
             :number="number"
             :stage="batch.stage"
+            :items="batch.items"
             :shipments="batch.vendor_shipments ?? []"
             @saved="refresh()"
           />
@@ -155,7 +153,6 @@ const itemRows = computed(() => (batch.value?.items ?? []).map(i => ({ ...i, id:
               :items="[
                 { label: 'Sumber', value: batch.campaign_number ?? batch.request_number },
                 { label: 'Vendor', value: batch.supplier_name ?? 'Belum dipilih' },
-                { label: 'No. pesanan di vendor', value: batch.supplier_ref },
                 { label: 'Estimasi tiba', value: batch.eta_date ?? 'Belum ditetapkan' },
                 { label: 'Catatan', value: batch.notes },
                 { label: 'Alasan penutupan', value: batch.closure_reason }
@@ -198,16 +195,6 @@ const itemRows = computed(() => (batch.value?.items ?? []).map(i => ({ ...i, id:
           :choice="(row: { id: number, name: string }) => ({ value: row.id, label: row.name })"
           :initial="vendor ? [vendor] : []"
           placeholder="Cari vendor…"
-          class="w-full"
-        />
-      </UFormField>
-      <UFormField
-        label="No. pesanan di vendor"
-        class="sm:col-span-2"
-      >
-        <UInput
-          v-model="vendorRef"
-          maxlength="160"
           class="w-full"
         />
       </UFormField>

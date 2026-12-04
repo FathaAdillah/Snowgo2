@@ -4,7 +4,7 @@ import type { InventoryAction } from '~/composables/useInventory'
 import { statusMeta } from '~/utils/status'
 
 type Row = paths['/admin/procurement-batches/{number}']['get']['responses'][200]['content']['application/json']['data']['vendor_shipments'][number]
-const props = defineProps<{ number: string, stage: string, shipments: Row[] }>()
+const props = defineProps<{ number: string, stage: string, shipments: Row[], items?: { order_item_id: string, sku: string | null, variant: string | null, name: string | null, qty: number }[] }>()
 const emit = defineEmits<{ saved: [] }>()
 const { can } = useAdminAuth()
 const writable = computed(() => can('procurement.batch.view') && can('procurement.batch.manage'))
@@ -15,10 +15,14 @@ const form = reactive({ ...empty })
 const editing = ref<Row>()
 const action = ref<InventoryAction>()
 const open = ref(false)
+const scope = ref('all')
+const selectedIds = ref<string[]>([])
 const attachment = ref<File | null>(null)
 const archive = ref<Pick<Row, 'id' | 'tracking_number'>>()
 function start(row?: Row) {
   attachment.value = null
+  scope.value = 'all'
+  selectedIds.value = []
   editing.value = row
   Object.assign(form, row ? { courier_name: row.courier_name, tracking_number: row.tracking_number, status: row.status, shipped_on: row.shipped_on, eta_date: row.eta_date ?? '', note: row.note ?? '' } : empty)
   open.value = true
@@ -35,6 +39,7 @@ function submit() {
     action.value = { url: `/api/v1/admin/procurement-vendor-shipments/${row.id}`, method: 'PATCH',
       body: { ...changes, version: row.version }, label: `Simpan perubahan resi ${row.tracking_number}?` }
   } else {
+    if (scope.value === 'selected') body.order_item_ids = selectedIds.value
     action.value = { url: `/api/v1/admin/procurement-batches/${props.number}/vendor-shipments`, method: 'POST',
       body, label: `Catat resi ${form.tracking_number} untuk batch ${props.number}?` }
   }
@@ -47,6 +52,7 @@ function saved(response: unknown) {
 }
 const columns = [
   { accessorKey: 'tracking_number', header: 'No. resi' },
+  { accessorKey: 'order_item_ids', header: 'Isi paket' },
   { accessorKey: 'courier_name', header: 'Ekspedisi' },
   { accessorKey: 'status', header: 'Status' },
   { accessorKey: 'shipped_on', header: 'Dikirim' },
@@ -83,6 +89,9 @@ const columns = [
       :get-row-id="row => String(row.id)"
       empty="Belum ada resi tercatat."
     >
+      <template #order_item_ids-cell="{ row }">
+        {{ row.original.order_item_ids?.length ? items?.filter(i => row.original.order_item_ids?.includes(i.order_item_id)).map(i => i.sku || i.variant || i.name).join(', ') : 'Seluruh batch' }}
+      </template>
       <template #status-cell="{ row }">
         <StatusBadge :value="row.original.status" />
       </template>
@@ -107,9 +116,35 @@ const columns = [
     <AdminFormModal
       v-model:open="open"
       :title="editing ? `Edit resi ${editing.tracking_number}` : 'Catat resi vendor'"
-      :disabled="!form.courier_name.trim() || !form.tracking_number.trim() || !form.shipped_on || (attachment?.size ?? 0) > 10485760"
+      :disabled="(scope === 'selected' && !selectedIds.length) || !form.courier_name.trim() || !form.tracking_number.trim() || !form.shipped_on || (attachment?.size ?? 0) > 10485760"
       @submit="submit"
     >
+      <UFormField
+        v-if="!editing"
+        label="Isi paket vendor"
+      >
+        <USelect
+          v-model="scope"
+          :items="[{ label: 'Seluruh item dalam batch', value: 'all' }, { label: 'Pilih item untuk resi ini', value: 'selected' }]"
+        />
+        <div
+          v-if="scope === 'selected'"
+          class="mt-3 space-y-2"
+        >
+          <label
+            v-for="item in items"
+            :key="item.order_item_id"
+            class="flex items-center gap-2"
+          >
+            <input
+              v-model="selectedIds"
+              type="checkbox"
+              :value="item.order_item_id"
+            >
+            {{ item.name }} / {{ item.variant }} / {{ item.sku }} ({{ item.qty }} unit)
+          </label>
+        </div>
+      </UFormField>
       <UFormField
         label="Ekspedisi vendor"
         required

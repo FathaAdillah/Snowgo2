@@ -48,6 +48,7 @@ async function saved() {
       v-if="creating"
       :open="true"
       title="Buat batch pengadaan"
+      :ui="{ content: 'sm:max-w-4xl' }"
       @update:open="open => { if (!open) creating = false }"
     >
       <template #body>

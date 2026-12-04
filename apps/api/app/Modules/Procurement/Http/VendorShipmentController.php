@@ -74,7 +74,7 @@ final class VendorShipmentController
     #[Response(422, type: BatchController::INVALID)]
     public function create(Request $request, string $number): JsonResponse
     {
-        $d = $request->validate(['courier_name' => 'required|string|max:80', 'tracking_number' => 'required|string|max:120',
+        $d = $request->validate(['order_item_ids' => 'sometimes|required|array|min:1|max:200', 'order_item_ids.*' => 'required|string|distinct|max:64', 'courier_name' => 'required|string|max:80', 'tracking_number' => 'required|string|max:120',
             'status' => 'required|string|in:'.self::STATUSES, 'shipped_on' => 'required|date_format:Y-m-d',
             'eta_date' => 'sometimes|nullable|date_format:Y-m-d', 'note' => 'sometimes|nullable|string|max:1000']);
         ApiInput::fields($request, $d);
@@ -82,6 +82,12 @@ final class VendorShipmentController
 
         return app(IdempotentMutation::class)->run($request, fn () => 'user:'.$actor->id, function () use ($actor, $number, $d) {
             $batch = BatchSources::lockBatch($number);
+            if (isset($d['order_item_ids'])) {
+                $count = DB::table('procurement_batch_items as bi')->join('order_items as i', 'i.id', '=', 'bi.order_item_id')
+                    ->where('bi.batch_id', $batch->id)->whereIn('i.public_id', $d['order_item_ids'])->count();
+                abort_unless($count === count($d['order_item_ids']), 422, 'Pilih item dari batch ini.');
+                $d['order_item_ids'] = json_encode(array_values($d['order_item_ids']), JSON_THROW_ON_ERROR);
+            }
             if ($batch->stage === 'PENDING_PURCHASE') {
                 abort_unless($actor->can('procurement.batch.stage'), 403);
                 app(BatchLifecycle::class)->stage($batch, ['stage' => 'PURCHASED', 'note' => 'Pembelian dikonfirmasi melalui resi vendor.'], $actor->id);

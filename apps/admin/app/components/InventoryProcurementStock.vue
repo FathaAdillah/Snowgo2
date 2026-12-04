@@ -26,9 +26,29 @@ const columns = [
     <template #filters>
       <UInput
         v-model="q"
+        type="search"
+        icon="i-lucide-search"
+        maxlength="120"
+        class="w-full sm:w-72"
         placeholder="Cari pesanan, produk, atau SKU"
         aria-label="Cari stok khusus pesanan"
       />
+    </template>
+    <template #name-cell="{ row }">
+      <UUser
+        :name="row.original.name ?? row.original.sku ?? 'Barang pesanan'"
+        :description="[row.original.variant, row.original.sku].filter(Boolean).join(' / ')"
+        :avatar="{ src: row.original.thumbnail_url ?? undefined, icon: 'i-lucide-image', ui: { root: 'rounded-md' } }"
+        size="lg"
+      />
+    </template>
+    <template #on_hand-cell="{ row }">
+      <UBadge
+        color="info"
+        variant="subtle"
+      >
+        {{ row.original.on_hand }} unit
+      </UBadge>
     </template>
   </InventoryListTable>
 </template>
