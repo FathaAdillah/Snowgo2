@@ -27,7 +27,7 @@ final class CampaignData
 
     public const ONE = 'array{success:bool,message:string,data:array{'.self::DETAILS.'}>},meta:array{request_id:string}}';
 
-    private const STAFF_ROW = 'array{'.self::DETAILS.',quota:int,reserved_qty:int,confirmed_qty:int}>}';
+    private const STAFF_ROW = 'array{'.self::DETAILS.',quota:int,reserved_qty:int,confirmed_qty:int}>,has_open_allocations:bool}';
 
     public const STAFF_ONE = 'array{success:bool,message:string,data:'.self::STAFF_ROW.',meta:array{request_id:string}}';
 
@@ -43,6 +43,9 @@ final class CampaignData
             $q->whereIn('c.status', explode(',', self::PUBLIC_STATES));
         }
         if ($detail) {
+            if ($staff) {
+                $q->selectRaw("EXISTS (SELECT 1 FROM preorder_allocations a JOIN preorder_campaign_variants v ON v.id=a.campaign_variant_id WHERE v.campaign_id=c.id AND a.status IN ('RESERVED','CONFIRMED')) AS has_open_allocations");
+            }
             $extra = $staff ? ",'quota',v.quota,'reserved_qty',v.reserved_qty,'confirmed_qty',v.confirmed_qty" : '';
             $variants = DB::table('preorder_campaign_variants as v')->join('product_variants as p', 'p.id', '=', 'v.variant_id')
                 ->join('products as prod', 'prod.id', '=', 'p.product_id')->whereColumn('v.campaign_id', 'c.id')

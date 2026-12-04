@@ -16,6 +16,12 @@ const row = computed(() => data.value?.data)
 const allocPage = ref(1)
 const { data: allocations, status: allocStatus } = useFetch<AllocPage>(`${base}/allocations`, { ...inventoryFetch, query: { page: allocPage } })
 
+const customerPage = ref(1)
+type Customers = paths['/admin/preorder-campaigns/{number}/customers']['get']['responses'][200]['content']['application/json']
+const { data: customers, status: customerStatus, refresh: reloadCustomers } = useFetch<Customers>(`${base}/customers`, {
+  ...inventoryFetch, immediate: can('orders.order.view'), query: { page: customerPage }
+})
+
 const steps: Step[] = [
   { action: 'SCHEDULE', from: ['DRAFT'], label: 'Jadwalkan', icon: 'i-lucide-calendar-clock' },
   { action: 'OPEN', from: ['SCHEDULED'], label: 'Buka', icon: 'i-lucide-door-open' },
@@ -31,7 +37,7 @@ function ready(action: string) {
   const reserved = total('reserved_qty')
   const confirmed = total('confirmed_qty')
   if (action === 'START_PROCUREMENT') return reserved === 0 && confirmed > 0
-  if (action === 'COMPLETE') return reserved === 0
+  if (action === 'COMPLETE') return row.value.has_open_allocations === false
   if (action === 'CANCEL') return confirmed === 0 || row.value.status === 'IN_PROCUREMENT'
   return true
 }
@@ -134,6 +140,13 @@ const allocColumns = [
       Memuat kampanye…
     </p>
     <template v-else>
+      <UAlert
+        v-if="row.status === 'FULFILLING' && row.has_open_allocations"
+        color="info"
+        variant="subtle"
+        title="Pemenuhan pesanan masih berjalan"
+        description="Kampanye dapat diselesaikan setelah seluruh alokasi pesanan selesai atau dilepas."
+      />
       <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
           <UCard>
@@ -172,6 +185,70 @@ const allocColumns = [
                 </span>
               </template>
             </UTable>
+          </UCard>
+          <UCard v-if="can('orders.order.view')">
+            <template #header>
+              <h2 class="font-semibold">
+                Rekap pelanggan
+              </h2>
+            </template>
+            <p
+              v-if="customerStatus === 'pending'"
+              role="status"
+            >
+              Memuat pelanggan...
+            </p>
+            <UButton
+              v-else-if="customerStatus === 'error'"
+              label="Coba muat ulang rekap"
+              @click="reloadCustomers()"
+            />
+            <p
+              v-else-if="!customers?.data.length"
+              class="text-muted"
+            >
+              Belum ada pelanggan yang checkout.
+            </p>
+            <article
+              v-for="(customer, index) in customers?.data"
+              :key="index"
+              class="space-y-3 border-b border-default py-4"
+            >
+              <h3 class="font-semibold">
+                {{ customer.name || 'Pelanggan tanpa nama profil' }}
+              </h3>
+              <div
+                v-for="order in customer.orders"
+                :key="order.number"
+                class="space-y-2 rounded-lg bg-elevated p-3"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <NuxtLink
+                    :to="`/orders/${order.number}`"
+                    class="text-primary"
+                  >{{ order.number }}</NuxtLink>
+                  <span class="text-xs">Pembayaran <StatusBadge :value="order.payment_status" /></span>
+                </div>
+                <div
+                  v-for="(item, n) in order.items"
+                  :key="n"
+                  class="flex items-center justify-between gap-3 text-sm"
+                >
+                  <div>
+                    {{ item.name }}<p class="text-xs text-muted">
+                      {{ [item.variant, item.sku].filter(Boolean).join(' / ') }}
+                    </p>
+                  </div>
+                  <span class="shrink-0">{{ item.qty }} unit</span>
+                </div>
+              </div>
+            </article>
+            <UPagination
+              v-if="customers && customers.meta.last_page > 1"
+              v-model:page="customerPage"
+              :total="customers.meta.total"
+              :items-per-page="customers.meta.per_page"
+            />
           </UCard>
           <UCard>
             <template #header>

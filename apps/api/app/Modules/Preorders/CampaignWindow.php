@@ -37,7 +37,7 @@ final class CampaignWindow
             $action === 'FULFILL' && $c->status === 'IN_PROCUREMENT' && $c->first_received_at !== null => 'FULFILLING',
             $action === 'COMPLETE' && $c->status === 'FULFILLING' && ! (clone $allocations)->whereIn('a.status', ['RESERVED', 'CONFIRMED'])->exists() => 'COMPLETED',
             $action === 'CANCEL' && ! in_array($c->status, ['COMPLETED', 'CANCELLED'], true) => 'CANCELLED',
-            default => throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Campaign cannot make this transition.'),
+            default => throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', $action === 'COMPLETE' && $c->status === 'FULFILLING' ? 'Masih ada alokasi pesanan yang belum selesai. Selesaikan pemenuhan pesanan terlebih dahulu.' : 'Perubahan belum tersedia pada kondisi kampanye saat ini.'),
         };
         $reason = isset($input['reason_code']) ? DB::table('reason_codes')->where(['code' => $input['reason_code'], 'domain' => 'orders', 'active' => true])
             ->sharedLock()->value('id') ?? throw ValidationException::withMessages(['reason_code' => 'Select an active order reason.']) : null;

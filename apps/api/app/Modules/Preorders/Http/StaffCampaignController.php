@@ -78,6 +78,26 @@ final class StaffCampaignController
         return Data::page($q, $filters, 'a.id');
     }
 
+    #[Response(200, 'Customers by campaign', type: 'array{success:bool,message:string,data:list<array{name:string|null,orders:list<array{number:string,payment_status:string,items:list<array{name:string|null,variant:string|null,sku:string|null,qty:int}>}>}>,meta:array{request_id:string,page:int,per_page:int,last_page:int,total:int}}')]
+    public function customers(Request $request, string $number): JsonResponse
+    {
+        $filters = $request->validate(ApiInput::PAGE);
+        ApiInput::fields($request, $filters);
+        $campaign = DB::table('preorder_campaigns')->where('number', $number)->firstOrFail(['id']);
+        $orders = DB::table('orders as o')->join('order_items as i', 'i.order_id', '=', 'o.id')
+            ->where('o.campaign_id', $campaign->id)->groupBy('o.id')->select('o.user_id', 'o.number', 'o.payment_status')
+            ->selectRaw("json_agg(json_build_object('name',i.product_snapshot,'variant',i.variant_snapshot,'sku',i.sku_snapshot,'qty',i.qty) ORDER BY i.id) as items");
+        $page = DB::query()->fromSub($orders, 'o')->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')
+            ->groupBy('o.user_id', 'cp.display_name')->orderBy('cp.display_name')->orderBy('o.user_id')->select('cp.display_name as name')
+            ->selectRaw("json_agg(json_build_object('number',o.number,'payment_status',o.payment_status,'items',o.items) ORDER BY o.number DESC) as orders")
+            ->paginate($filters['per_page'] ?? 20);
+        foreach ($page as $customer) {
+            $customer->orders = json_decode($customer->orders, flags: JSON_THROW_ON_ERROR);
+        }
+
+        return ApiResponse::success($page->items(), meta: ['page' => $page->currentPage(), 'per_page' => $page->perPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()])->header('Cache-Control', 'private, no-store');
+    }
+
     #[HeaderParameter('Idempotency-Key', required: true, type: 'string')]
     #[HeaderParameter('X-XSRF-TOKEN', required: true, type: 'string')]
     #[IgnoreResponse(200)]
