@@ -28,12 +28,19 @@ final class Packages
     /** @return array<string,mixed> */
     public static function detail(string $number, ?int $owner = null): array
     {
-        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))->first(['s.id', 's.number', 'o.number as order_number', 'cp.display_name as customer_name', 'o.selling_method as method', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.created_at', 's.provider', 's.provider_order_no', 's.provider_awb', 's.provider_order_state']) ?? abort(404);
+        $s = DB::table('shipments as s')->join('orders as o', 'o.id', '=', 's.order_id')->leftJoin('customer_profiles as cp', 'cp.user_id', '=', 'o.user_id')
+            ->join('warehouses as w', 'w.id', '=', 's.warehouse_id')->where('s.number', $number)->when($owner !== null, fn ($q) => $q->where('o.user_id', $owner))
+            ->first(['s.id', 's.number', 'o.number as order_number', 'cp.display_name as customer_name', 'o.selling_method as method', 'o.shipping_at_checkout', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.created_at', 's.provider', 's.provider_order_no', 's.provider_awb', 's.provider_order_state', 's.warehouse_id', 'w.name as warehouse_name', 's.weight_g']) ?? abort(404);
+        if ($owner !== null) {
+            unset($s->warehouse_id, $s->warehouse_name, $s->weight_g);
+        }
         $id = $s->id;
         unset($s->id);
         $s->shipped_at = $s->shipped_at ? Carbon::parse($s->shipped_at)->toISOString() : null;
         $s->created_at = Carbon::parse($s->created_at)->toISOString();
-        $s->items = DB::table('shipment_items as l')->join('order_items as i', 'i.id', '=', 'l.order_item_id')->where('l.shipment_id', $id)->get(['l.public_id as id', 'i.public_id as order_item_id', 'l.qty', 'i.product_snapshot as name']);
+        $s->items = DB::table('shipment_items as l')->join('order_items as i', 'i.id', '=', 'l.order_item_id')
+            ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')->where('l.shipment_id', $id)
+            ->get(['l.public_id as id', 'i.public_id as order_item_id', 'l.qty', 'i.product_snapshot as name', 'i.sku_snapshot as sku', DB::raw('coalesce(i.weight_g,v.weight_g) as unit_weight_g')]);
         $s->tracking = DB::table('tracking_events')->where('shipment_id', $id)->where('applied', true)->orderBy('occurred_at')->orderBy('id')->get(['normalized_status as status', 'occurred_at'])->map(fn ($e) => ['status' => $e->status, 'occurred_at' => Carbon::parse($e->occurred_at)->toISOString()]);
 
         return (array) $s;
@@ -88,14 +95,19 @@ final class Packages
             if ($remaining > 0) {
                 throw self::quantity();
             }
-            if (! $rts && ! isset($d['measured_weight_g']) && (! $i->weight_g || $i->weight_g < 1)) {
-                throw self::quantity();
+            $unitWeight = $i->weight_g ?? DB::table('product_variants')->where('id', $i->variant_id)->value('weight_g');
+            if (! isset($d['measured_weight_g']) && (! $unitWeight || $unitWeight < 1)) {
+                throw new ApiProblem(409, 'PACKAGE_WEIGHT_REQUIRED', 'Berat SKU belum tersedia. Lengkapi berat varian atau isi berat paket hasil timbangan.');
             }
-            $weight += $qty * $i->weight_g;
+            $weight += $qty * (int) $unitWeight;
         }
-        $selected = $rts ? DB::table('shipping_quotes as q')->join('checkouts as c', 'c.cart_id', '=', 'q.cart_id')->where('c.id', $o->checkout_id)->whereNotNull('q.used_at')->first(['q.*']) : null;
+        $prepaidFreight = $rts || $o->shipping_at_checkout;
+        $selected = $prepaidFreight ? DB::table('shipping_quotes as q')->join('checkouts as c', 'c.cart_id', '=', 'q.cart_id')->where('c.id', $o->checkout_id)->whereNotNull('q.used_at')->first(['q.*']) : null;
         $grams = $d['measured_weight_g'] ?? $weight;
-        if ($rts) {
+        if ($grams < 1 || $grams > 2147483647) {
+            throw self::quantity();
+        }
+        if ($prepaidFreight) {
             if (isset($d['rate_key']) || ! $selected || $selected->service_code_snapshot !== $d['service_code']) {
                 throw new ApiProblem(409, 'NO_SHIPPING_RATE', 'Select the service from checkout.');
             }
@@ -104,7 +116,7 @@ final class Packages
                 ? DB::table('provider_freights')->where('id', $selected->provider_freight_id)->value('provider')
                 : 'MANUAL';
             $source = ['rate_id' => $selected->rate_id, 'provider_freight_id' => $selected->provider_freight_id, 'provider' => $provider];
-            $amount = self::checkoutFreightShare($o->id, $selected->amount, $rows);
+            $amount = self::checkoutFreightShare($o->id, $o->shipping_amount, $rows);
         } else {
             $key = $d['rate_key'] ?? null;
             $matches = PackageRates::available($o, $warehouse, $grams, $lookup && $key === null)
@@ -166,7 +178,7 @@ final class Packages
     {
         [$o,$s] = self::lock($number);
         abort_unless($o->number === $order, 404);
-        if ($o->selling_method === 'READY_TO_SHIP' || $s->shipping_amount === 0 || DB::table('shipping_quotes')->where('shipment_id', $s->id)->whereNotNull('used_at')->exists()) {
+        if ($o->shipping_at_checkout || $o->selling_method === 'READY_TO_SHIP' || $s->shipping_amount === 0 || DB::table('shipping_quotes')->where('shipment_id', $s->id)->whereNotNull('used_at')->exists()) {
             throw self::invalid();
         }
         $q = DB::table('shipping_quotes')->where('shipment_id', $s->id)->whereRaw('expires_at>clock_timestamp()')->first();
@@ -214,6 +226,10 @@ final class Packages
         if (! $tracking || $s->service_code !== $d['service_code']) {
             throw self::invalid();
         }
+        if ($s->provider === 'KOMERCE' && $s->provider_order_no !== null
+            && (! $s->provider_awb || $tracking !== mb_strtoupper(trim($s->provider_awb)))) {
+            throw new ApiProblem(409, 'PROVIDER_AWB_REQUIRED', 'Gunakan AWB yang diterbitkan Komerce setelah penjadwalan pickup untuk mencatat serah terima.');
+        }
         DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?,0))', ["tracking:$s->carrier_id:$tracking"]);
         if (DB::table('shipments')->where(['carrier_id' => $s->carrier_id, 'tracking_number' => $tracking])->exists()) {
             throw self::invalid();
@@ -239,6 +255,9 @@ final class Packages
             DB::table('order_items')->where('id', $i->id)->increment('shipped_qty', $l->qty);
         }
         DB::table('shipments')->where('id', $s->id)->update(['status' => 'PICKED_UP', 'tracking_number' => $tracking, 'shipped_at' => now()]);
+        if ($s->provider === 'KOMERCE' && $s->provider_order_no !== null) {
+            DB::table('shipments')->where('id', $s->id)->update(['provider_order_state' => 'PICKED_UP']);
+        }
         DB::table('tracking_events')->insert(['shipment_id' => $s->id, 'event_key' => 'dispatch', 'normalized_status' => 'PICKED_UP']);
         self::record($s->id, 'status', 'PENDING', 'PICKED_UP', 'ShipmentStatusUpdated', $actor);
         if ($s->replacement_return_id !== null) {
@@ -321,6 +340,9 @@ final class Packages
 
     public static function requireDispatchReady(object $order, object $shipment): bool
     {
+        if (! app(\App\Modules\Invoicing\OrderInvoices::class)->fullyPaid($order)) {
+            throw new ApiProblem(409, 'ORDER_NOT_FULLY_PAID', 'Pengiriman baru dapat diproses setelah seluruh tagihan pesanan lunas.');
+        }
         $rts = $order->selling_method === 'READY_TO_SHIP';
         if ($shipment->packing_status !== 'READY_FOR_DISPATCH' || DB::table('order_transition_holds')->where('order_id', $order->id)
             ->when($shipment->replacement_return_id, fn ($q) => $q->where(fn ($hold) => $hold->where('kind', '!=', 'DISPUTE')
@@ -340,7 +362,7 @@ final class Packages
                 }
             }
         }
-        if (! $rts && $shipment->shipping_amount > 0) {
+        if (! $rts && ! $order->shipping_at_checkout && $shipment->shipping_amount > 0) {
             $invoice = DB::table('order_charge_consents as c')->join('shipping_quotes as q', 'q.id', '=', 'c.quote_id')
                 ->where(['q.shipment_id' => $shipment->id, 'c.status' => 'ACCEPTED'])->value('c.invoice_id');
             if (! $invoice || self::currentInvoiceStatus($invoice) !== 'PAID') {

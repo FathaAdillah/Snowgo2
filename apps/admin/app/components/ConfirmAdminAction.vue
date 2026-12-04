@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { ApiError } from '@snowego/api-types'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   action: { url: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body?: Record<string, unknown>, label: string }
-}>()
+  successMessage?: string | false
+}>(), { successMessage: 'Perubahan tersimpan' })
 const emit = defineEmits<{ saved: [response: unknown], cancel: [], failed: [error: unknown] }>()
 const { stepUp, csrf } = useAdminAuth()
 const toast = useToast()
@@ -37,7 +38,7 @@ async function submit() {
       method: props.action.method, body: props.action.body,
       headers: { 'Accept': 'application/json', 'X-XSRF-TOKEN': await csrf(), 'Idempotency-Key': key }
     })
-    toast.add({ title: 'Perubahan tersimpan', color: 'success' })
+    if (props.successMessage !== false) toast.add({ title: props.successMessage ?? 'Perubahan tersimpan', color: 'success' })
     emit('saved', response)
   } catch (err) {
     emit('failed', err)

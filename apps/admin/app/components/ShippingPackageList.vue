@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
 import type { InventoryAction } from '~/composables/useInventory'
-import type { RemoteChoice } from '~/utils/labels'
 import { statusMeta } from '~/utils/status'
-import { formatDateTime, formatRupiah, localInputToIso } from '~/utils/format'
+import { formatDateTime, formatNumber, formatRupiah, localInputToIso } from '~/utils/format'
 
 type Page = paths['/admin/shipments']['get']['responses'][200]['content']['application/json']
 type Package = Page['data'][number]
-type OrderRow = paths['/admin/orders']['get']['responses'][200]['content']['application/json']['data'][number]
-type OrderItem = OrderRow['items'][number]
-type RateOption = paths['/admin/shipment-rate-options']['get']['responses'][200]['content']['application/json']['data'][number]
-type WarehouseRow = { id: number, code: string, name: string }
+type PickupResult = { shipment_number: string, status: 'SCHEDULED' | 'FAILED' | 'UNCERTAIN', message?: string, tracking_number?: string }
 
 const { trackingView = false } = defineProps<{ trackingView?: boolean }>()
 const { can, csrf } = useAdminAuth()
@@ -28,6 +24,7 @@ const columns = computed(() => [
   { id: 'order', header: 'Pesanan' },
   { accessorKey: 'customer_name', header: 'Pelanggan' },
   { id: 'courier', header: 'Kurir & layanan' },
+  { id: 'weight', header: 'Berat', meta: right },
   { accessorKey: 'packing_status', header: 'Packing' },
   { accessorKey: 'status', header: 'Status' },
   { accessorKey: 'tracking_number', header: 'Resi' },
@@ -35,99 +32,10 @@ const columns = computed(() => [
   { id: 'actions', header: 'Aksi' }
 ])
 
-// --- Perencanaan paket (slideover): staf memilih pesanan, gudang, dan layanan dengan nama — tanpa mengetik ID.
 const planning = ref(false)
-const order = ref<RemoteChoice>()
-const orderRows = ref<OrderRow>()
-const orderLoading = ref(false)
-const orderProblem = ref('')
-const orderChoice = (row: OrderRow): RemoteChoice => ({
-  value: row.number,
-  label: row.number,
-  description: `${statusMeta(row.method).label} · ${statusMeta(row.fulfillment_status).label}`
-})
-const warehouse = ref<RemoteChoice>()
-const warehouseChoice = (w: WarehouseRow): RemoteChoice => ({ value: w.id, label: `${w.code} — ${w.name}` })
-const weight = ref<number>()
-const lines = ref<{ order_item_id: string, qty: number, max: number, label: string }[]>([])
-const checkoutService = ref('')
-const isRts = computed(() => orderRows.value?.method === 'READY_TO_SHIP')
-watch(order, async (next) => {
-  orderRows.value = undefined
-  lines.value = []
-  checkoutService.value = ''
-  rates.value = []
-  chosenRate.value = undefined
-  rateProblem.value = ''
-  if (!next) return
-  orderLoading.value = true
-  orderProblem.value = ''
-  try {
-    const detail = await $fetch<{ data: OrderRow }>(`${inventoryApi}/orders/${encodeURIComponent(String(next.value))}`)
-    orderRows.value = detail.data
-    checkoutService.value = detail.data.checkout_shipping?.service_code ?? ''
-    lines.value = detail.data.items
-      .map((item: OrderItem) => {
-        const max = Math.max(0, Math.min(item.qty - item.cancelled_qty, detail.data.method === 'READY_TO_SHIP' ? item.qty : item.received_qty) - item.shipped_qty)
-        return { order_item_id: String(item.id), qty: max, max, label: `${item.name}${item.variant ? ` · ${item.variant}` : ''}` }
-      })
-      .filter(line => line.max > 0 && line.order_item_id !== 'null')
-    if (!lines.value.length) orderProblem.value = 'Semua item pesanan ini sudah masuk paket.'
-  } catch (error) {
-    orderProblem.value = authErrorMessage(error)
-  } finally {
-    orderLoading.value = false
-  }
-})
-const rates = ref<RateOption[]>([])
-const chosenRate = ref<RateOption>()
-const rateProblem = ref('')
-const loadingRates = ref(false)
-watch([warehouse, weight], () => {
-  rates.value = []
-  chosenRate.value = undefined
-})
-async function lookupRates() {
-  if (!order.value || !warehouse.value || !weight.value) return
-  const query = { order_number: String(order.value.value), warehouse_id: Number(warehouse.value.value), measured_weight_g: weight.value }
-  loadingRates.value = true
-  rates.value = []
-  rateProblem.value = ''
-  try {
-    const result = await $fetch<{ data: RateOption[] }>(`${inventoryApi}/shipment-rate-options`, { query })
-    if (order.value?.value === query.order_number) rates.value = result.data
-  } catch (error) {
-    rateProblem.value = authErrorMessage(error)
-  } finally {
-    loadingRates.value = false
-  }
-}
-const planValid = computed(() => Boolean(order.value && warehouse.value && lines.value.length
-  && lines.value.every(line => line.qty >= 1 && line.qty <= line.max)
-  && (isRts.value ? checkoutService.value : chosenRate.value)))
 const action = ref<InventoryAction>()
-function plan() {
-  if (!order.value || !warehouse.value) return
-  action.value = {
-    url: `${inventoryApi}/shipments`,
-    method: 'POST',
-    body: {
-      order_number: String(order.value.value),
-      warehouse_id: Number(warehouse.value.value),
-      service_code: isRts.value ? checkoutService.value : chosenRate.value?.service_code,
-      ...(chosenRate.value ? { service_id: chosenRate.value.service_id, rate_key: chosenRate.value.rate_key } : {}),
-      ...(weight.value ? { measured_weight_g: weight.value } : {}),
-      items: lines.value.filter(line => line.qty > 0).map(line => ({ order_item_id: line.order_item_id, qty: line.qty }))
-    },
-    label: `Buat paket untuk pesanan ${order.value.value}`
-  }
-}
 async function planSaved() {
-  action.value = undefined
   planning.value = false
-  order.value = warehouse.value = undefined
-  orderRows.value = undefined
-  lines.value = []
   await refresh()
 }
 
@@ -143,6 +51,37 @@ const pickupDate = ref('')
 const pickupTime = ref('09:00')
 const pickupVehicle = ref<'Motor' | 'Mobil' | 'Truk'>('Motor')
 const pickupSelection = ref<string[]>([])
+const pickupResults = ref<PickupResult[]>([])
+const pickupRows = ref<Record<string, Package>>({})
+const pickupPackages = computed(() => pickupSelection.value.map(number => pickupRows.value[number]).filter((row): row is Package => !!row))
+const pickupWeight = computed(() => pickupPackages.value.reduce((sum, row) => sum + (row.weight_g ?? 0), 0))
+const pickupWarehouse = computed(() => pickupPackages.value[0]?.warehouse_id)
+const readyForPickup = (row: Package) => row.status === 'PENDING' && row.packing_status === 'READY_FOR_DISPATCH'
+  && row.provider === 'KOMERCE' && row.provider_order_state === 'CREATED'
+const pickupCandidates = computed(() => rows.value.filter(readyForPickup))
+const vehicleProblem = computed(() => pickupWeight.value >= 10000 && pickupVehicle.value !== 'Truk'
+  ? 'Total berat 10 kg atau lebih memerlukan Truk.'
+  : pickupVehicle.value === 'Motor' && pickupPackages.value.some(row => (row.weight_g ?? 0) > 5000)
+    ? 'Motor hanya untuk paket dengan berat masing-masing maksimal 5 kg.'
+    : '')
+function choosePickup(row: Package, checked: boolean) {
+  if (!checked) {
+    pickupSelection.value = pickupSelection.value.filter(number => number !== row.number)
+    return
+  }
+  if (!readyForPickup(row) || pickupSelection.value.length >= 50
+    || (pickupSelection.value.length > 0 && row.warehouse_id !== pickupWarehouse.value)) return
+  pickupRows.value[row.number] = row
+  pickupSelection.value = [...new Set([...pickupSelection.value, row.number])]
+}
+function choosePickupPage() {
+  for (const row of pickupCandidates.value) choosePickup(row, true)
+}
+function schedulePackage(row: Package) {
+  pickupSelection.value = []
+  choosePickup(row, true)
+  selected.value = undefined
+}
 const trackingOptions: Record<string, string[]> = {
   PICKED_UP: ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED', 'RETURNED'],
   IN_TRANSIT: ['OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED', 'RETURNED'],
@@ -219,18 +158,42 @@ async function showQuote(row: Package) {
   } catch (error) { if (selected.value?.number === row.number) quote.value = authErrorMessage(error) }
 }
 async function printLabel(row: Package) {
+  const preview = window.open('about:blank', '_blank')
+  if (preview) preview.opener = null
   try {
     const response = await fetch(`${inventoryApi}/shipment-labels?numbers[]=${encodeURIComponent(row.number)}&page=page_1`, { credentials: 'include' })
-    if (!response.ok) throw new Error('Label tidak dapat diunduh.')
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({ message: 'Label tidak dapat diunduh.' }))
+      throw { data }
+    }
     const url = URL.createObjectURL(await response.blob())
-    window.open(url, '_blank', 'noopener')
+    if (preview) preview.location.replace(url)
+    else {
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${row.number}-label.pdf`
+      link.click()
+    }
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   } catch (error) {
+    preview?.close()
     toast.add({ title: authErrorMessage(error), color: 'error' })
   }
 }
-async function saved() {
-  if (action.value?.url.includes('/komerce-pickups')) pickupSelection.value = []
+async function saved(response?: unknown) {
+  if (action.value?.url.includes('/komerce-pickups')) {
+    const received = (response as { data?: PickupResult[] } | undefined)?.data
+    const results = Array.isArray(received) ? received : []
+    pickupResults.value = pickupSelection.value.map(number => results.find(row => row?.shipment_number === number
+      && ['SCHEDULED', 'FAILED', 'UNCERTAIN'].includes(row.status))
+    ?? { shipment_number: number, status: 'UNCERTAIN', message: 'Hasil pengajuan belum tersedia. Periksa detail order Komerce sebelum mengajukan ulang.' })
+    const scheduled = new Set(pickupResults.value.filter(row => row.status === 'SCHEDULED').map(row => row.shipment_number))
+    const uncertain = pickupResults.value.some(row => row.status === 'UNCERTAIN')
+    pickupSelection.value = pickupSelection.value.filter(number => !scheduled.has(number))
+    toast.add(pickupSelection.value.length
+      ? { title: uncertain ? 'Ada hasil pickup yang belum pasti. Periksa rincian pengajuan di halaman ini.' : `${scheduled.size} paket terjadwal; ${pickupSelection.value.length} pengajuan ditolak Komerce. Lihat rincian hasil.`, color: 'warning' }
+      : { title: 'Pickup dijadwalkan. Buka paket untuk mencetak label, lalu tunggu kurir datang sebelum konfirmasi serah terima.', color: 'success' })
+  }
   selected.value = action.value = undefined
   await refresh()
 }
@@ -241,7 +204,7 @@ async function saved() {
     :title="trackingView ? 'Tracking pengiriman' : 'Paket & Dispatch'"
     :description="trackingView
       ? 'Pantau posisi paket yang sudah diserahkan ke kurir. Antrean dibuka dari pengiriman gagal agar bisa segera ditindaklanjuti.'
-      : 'Rencanakan paket dari pesanan yang sudah dikonfirmasi, packing, lalu dispatch — yaitu mencatat nomor resi saat paket diserahkan ke kurir.'"
+      : 'Siapkan barang dan berat paket, atur pickup, cetak label, lalu catat serah terima ke kurir.'"
   >
     <template
       v-if="!trackingView && allowed('create')"
@@ -256,34 +219,108 @@ async function saved() {
     <ShippingBalanceCard v-if="!trackingView" />
     <UCard v-if="!trackingView && can('shipping.pickup.create') && pickupSelection.length">
       <h2 class="mb-3 font-semibold">
-        Pickup Komerce · {{ pickupSelection.length }} paket
+        Jadwalkan pickup · {{ pickupSelection.length }} paket
       </h2>
       <p class="mb-3 text-sm text-muted">
-        Pickup adalah permintaan agar kurir menjemput paket ke gudang pada jadwal yang dipilih.
+        Pilih waktu kurir datang ke gudang, paling cepat 90 menit dari sekarang. Setelah jadwal diterima, cetak label dan tempelkan sebelum kurir datang. Penjadwalan belum mencatat paket keluar gudang.
       </p>
-      <div class="flex flex-wrap items-end gap-3">
+      <div class="mb-4 grid gap-3 rounded-lg bg-elevated/50 p-4 sm:grid-cols-3">
+        <div>
+          <p class="text-xs text-muted">
+            Gudang pengambilan
+          </p><p class="mt-1 text-sm font-semibold">
+            {{ pickupPackages[0]?.warehouse_name }}
+          </p>
+        </div>
+        <div>
+          <p class="text-xs text-muted">
+            Paket terpilih
+          </p><p class="mt-1 text-xl font-semibold">
+            {{ pickupSelection.length }} <span class="text-sm font-normal text-muted">/ 50 paket</span>
+          </p>
+        </div>
+        <div aria-live="polite">
+          <p class="text-xs text-muted">
+            Total berat pengiriman
+          </p><p class="mt-1 text-xl font-semibold tabular-nums">
+            {{ formatNumber(pickupWeight / 1000) }} kg <span class="text-sm font-normal text-muted">({{ formatNumber(pickupWeight) }} g)</span>
+          </p>
+        </div>
+      </div>
+      <div class="mb-4 flex flex-wrap gap-2">
+        <UButton
+          v-for="number in pickupSelection"
+          :key="number"
+          :label="`${number} · ${formatNumber(pickupRows[number]?.weight_g)} g`"
+          :aria-label="`Hapus ${number} dari pilihan pickup`"
+          trailing-icon="i-lucide-x"
+          size="xs"
+          variant="soft"
+          @click="pickupSelection = pickupSelection.filter(value => value !== number)"
+        />
+        <UButton
+          label="Kosongkan pilihan"
+          variant="link"
+          size="xs"
+          @click="pickupSelection = []"
+        />
+      </div>
+      <div class="grid gap-4 border-t border-default pt-4 sm:grid-cols-3">
         <UFormField label="Tanggal pickup">
           <UInput
             v-model="pickupDate"
             type="date"
+            class="w-full"
           />
         </UFormField>
-        <UFormField label="Jam pickup">
+        <UFormField label="Jam pickup (WIB)">
           <UInput
             v-model="pickupTime"
             type="time"
+            class="w-full"
           />
         </UFormField>
-        <UFormField label="Kendaraan">
+        <UFormField
+          label="Kendaraan pickup"
+          help="Motor: tiap paket ≤5 kg. Mobil: paket sedang atau massal. Truk: total ≥10 kg."
+        >
           <USelect
             v-model="pickupVehicle"
             :items="['Motor', 'Mobil', 'Truk']"
+            class="w-full"
           />
         </UFormField>
+      </div>
+      <div class="mt-4 flex justify-end">
         <UButton
-          label="Minta pickup"
-          :disabled="!pickupDate"
-          @click="ask('komerce-pickups', { shipment_numbers: pickupSelection, pickup_date: pickupDate, pickup_time: pickupTime, pickup_vehicle: pickupVehicle }, `Pickup ${pickupSelection.length} paket pada ${pickupDate}`)"
+          label="Konfirmasi jadwal pickup"
+          :disabled="!pickupDate || !pickupTime || !!vehicleProblem"
+          @click="ask('komerce-pickups', { shipment_numbers: pickupSelection, pickup_date: pickupDate, pickup_time: pickupTime, pickup_vehicle: pickupVehicle }, `Jadwalkan kurir untuk ${pickupSelection.length} paket pada ${pickupDate} ${pickupTime} WIB. Paket belum dicatat keluar gudang.`)"
+        />
+      </div>
+      <p
+        v-if="vehicleProblem"
+        role="alert"
+        class="mt-3 text-sm text-warning"
+      >
+        {{ vehicleProblem }}
+      </p>
+    </UCard>
+    <UCard
+      v-if="pickupResults.length"
+      class="space-y-3"
+    >
+      <h2 class="mb-3 font-semibold">
+        Hasil pengajuan pickup terakhir
+      </h2>
+      <div class="space-y-3">
+        <UAlert
+          v-for="result in pickupResults"
+          :key="result.shipment_number"
+          :color="result.status === 'SCHEDULED' ? 'success' : result.status === 'FAILED' ? 'error' : 'warning'"
+          variant="subtle"
+          :title="`${result.shipment_number} · ${result.status === 'SCHEDULED' ? 'Pickup terjadwal' : result.status === 'FAILED' ? 'Ditolak provider' : 'Hasil belum pasti'}`"
+          :description="result.message"
         />
       </div>
     </UCard>
@@ -299,6 +336,12 @@ async function saved() {
       @reset="reset"
     >
       <template #filters>
+        <UButton
+          v-if="!trackingView && can('shipping.pickup.create') && pickupCandidates.length"
+          label="Pilih paket siap pickup"
+          variant="outline"
+          @click="choosePickupPage"
+        />
         <StatusSelect
           v-model="filters.status"
           :items="[{ label: 'Semua status', value: 'all' }, ...['PENDING', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'FAILED', 'DELIVERED', 'RETURNED', 'CANCELLED'].map(value => ({ value, label: statusMeta(value).label }))]"
@@ -326,18 +369,22 @@ async function saved() {
       <template #courier-cell="{ row }">
         {{ row.original.carrier_label }} · {{ row.original.service_code }}
       </template>
+      <template #weight-cell="{ row }">
+        <span class="tabular-nums">{{ formatNumber(row.original.weight_g) }} g</span>
+      </template>
       <template #tracking_number-cell="{ row }">
-        {{ row.original.tracking_number ?? '—' }}
+        {{ row.original.tracking_number ?? row.original.provider_awb ?? '—' }}
       </template>
       <template #shipped_at-cell="{ row }">
         {{ formatDateTime(row.original.shipped_at) }}
       </template>
       <template #actions="{ item }">
         <UCheckbox
-          v-if="!trackingView && item.provider === 'KOMERCE' && item.provider_order_state === 'CREATED' && can('shipping.pickup.create')"
+          v-if="!trackingView && item.status === 'PENDING' && item.packing_status === 'READY_FOR_DISPATCH' && item.provider === 'KOMERCE' && item.provider_order_state === 'CREATED' && can('shipping.pickup.create')"
           :model-value="pickupSelection.includes(item.number)"
+          :disabled="!pickupSelection.includes(item.number) && (pickupSelection.length >= 50 || (pickupSelection.length > 0 && item.warehouse_id !== pickupWarehouse))"
           :aria-label="`Pilih ${item.number} untuk pickup Komerce`"
-          @update:model-value="checked => pickupSelection = checked ? [...new Set([...pickupSelection, item.number])] : pickupSelection.filter(number => number !== item.number)"
+          @update:model-value="checked => choosePickup(item, !!checked)"
         />
         <AdminRowAction
           :label="`Lihat paket ${item.number}`"
@@ -347,142 +394,11 @@ async function saved() {
       </template>
     </InventoryListTable>
 
-    <USlideover
+    <ShippingPackagePlanner
       v-if="planning"
-      :open="true"
-      title="Rencanakan paket"
-      description="Pilih pesanan yang sudah dikonfirmasi, gudang pengirim, dan layanan kurir. Sistem menghitung ongkir dan menjaga jumlah item agar tidak melebihi sisa pesanan."
-      @update:open="open => { if (!open) planning = false }"
-    >
-      <template #body>
-        <div class="space-y-4">
-          <UFormField
-            label="Pesanan"
-            required
-            hint="Hanya pesanan berstatus dikonfirmasi yang bisa dipaketkan."
-          >
-            <RemoteSelect
-              v-model="order"
-              resource="orders"
-              :query="{ status: 'CONFIRMED' }"
-              :choice="orderChoice"
-              placeholder="Cari nomor pesanan"
-            />
-          </UFormField>
-          <UAlert
-            v-if="orderProblem"
-            color="warning"
-            variant="subtle"
-            :title="orderProblem"
-          />
-          <p
-            v-if="orderLoading"
-            role="status"
-            class="text-sm text-muted"
-          >
-            Memuat item pesanan…
-          </p>
-          <template v-if="orderRows">
-            <UFormField
-              label="Gudang pengirim"
-              required
-            >
-              <RemoteSelect
-                v-model="warehouse"
-                resource="warehouses"
-                :query="{ active: '1' }"
-                :choice="warehouseChoice"
-                placeholder="Pilih gudang"
-              />
-            </UFormField>
-            <UFormField
-              v-if="!isRts"
-              label="Berat terukur (gram)"
-              required
-              hint="Pesanan preorder/request order memakai berat timbangan aktual untuk hitung ongkir."
-            >
-              <UInput
-                v-model="weight"
-                type="number"
-                min="1"
-                class="w-full"
-              />
-            </UFormField>
-            <UFormField
-              v-if="isRts"
-              label="Layanan kurir"
-              hint="Layanan mengikuti pilihan pelanggan saat checkout dan tidak bisa diubah."
-            >
-              <UInput
-                :model-value="`${orderRows.checkout_shipping?.carrier_label ?? ''} · ${checkoutService}`"
-                disabled
-                class="w-full"
-              />
-            </UFormField>
-            <div
-              v-else-if="can('shipping.rate.view') && can('shipping.quote.create')"
-              class="space-y-2"
-            >
-              <UButton
-                label="Cek layanan & ongkir"
-                variant="outline"
-                :disabled="!warehouse || !weight"
-                :loading="loadingRates"
-                @click="lookupRates"
-              />
-              <UAlert
-                v-if="rateProblem"
-                color="error"
-                :title="rateProblem"
-              />
-              <UButton
-                v-for="rate in rates"
-                :key="`${rate.service_id}:${rate.rate_key}`"
-                block
-                :variant="chosenRate === rate ? 'soft' : 'outline'"
-                :color="chosenRate === rate ? 'primary' : 'neutral'"
-                :label="`${rate.carrier_label} · ${rate.service_code} · ${formatRupiah(rate.amount)} (RajaOngkir)`"
-                @click="chosenRate = rate"
-              />
-            </div>
-            <fieldset class="space-y-2">
-              <legend class="text-sm font-medium">
-                Item yang dipaketkan
-              </legend>
-              <div
-                v-for="(line, i) in lines"
-                :key="line.order_item_id"
-                class="flex items-center gap-3"
-              >
-                <span class="min-w-0 flex-1 truncate text-sm">{{ line.label }}</span>
-                <UFormField :label="`Jumlah (maks ${line.max})`">
-                  <UInput
-                    v-model="lines[i]!.qty"
-                    type="number"
-                    :min="0"
-                    :max="line.max"
-                    class="w-28"
-                  />
-                </UFormField>
-              </div>
-            </fieldset>
-            <div class="flex justify-end gap-2">
-              <UButton
-                label="Batal"
-                variant="outline"
-                color="neutral"
-                @click="planning = false"
-              />
-              <UButton
-                label="Tinjau paket"
-                :disabled="!planValid"
-                @click="plan"
-              />
-            </div>
-          </template>
-        </div>
-      </template>
-    </USlideover>
+      @cancel="planning = false"
+      @saved="planSaved"
+    />
 
     <USlideover
       v-if="selected"
@@ -500,13 +416,24 @@ async function saved() {
             <h3 class="mb-2 text-sm font-semibold">
               Isi paket
             </h3>
-            <p
+            <div
               v-for="line in selected.items"
               :key="line.id"
-              class="text-sm"
+              class="flex justify-between gap-4 border-b border-default py-3 text-sm"
             >
-              {{ line.name }} · {{ line.qty }} unit
-            </p>
+              <div>
+                <p class="font-medium">
+                  {{ line.name }}
+                </p><p class="mt-1 text-xs text-muted">
+                  {{ line.sku ?? 'Tanpa SKU' }} · {{ line.qty }} unit × {{ line.unit_weight_g ? `${formatNumber(line.unit_weight_g)} g` : 'berat belum tersedia' }}
+                </p>
+              </div>
+              <span class="shrink-0 tabular-nums">{{ line.unit_weight_g ? `${formatNumber(line.qty * line.unit_weight_g)} g` : '—' }}</span>
+            </div>
+            <div class="mt-3 flex justify-between rounded-lg bg-primary/5 p-3 text-sm">
+              <span>Berat paket untuk pengiriman</span>
+              <strong class="tabular-nums">{{ formatNumber(selected.weight_g) }} g</strong>
+            </div>
           </div>
           <div
             v-if="selected.status === 'PENDING'"
@@ -519,25 +446,31 @@ async function saved() {
             >
               Status order Komerce belum pasti
             </UBadge>
-            <StatusBadge
+            <UBadge
               v-else-if="selected.provider === 'KOMERCE'"
-              :value="selected.provider_order_state"
-            />
+              color="neutral"
+              variant="soft"
+            >
+              {{ selected.provider_awb ? 'AWB tersedia · cetak label sebelum kurir datang' : selected.provider_order_no ? 'Order pengiriman dibuat · jadwalkan pickup' : 'Belum ada order pengiriman' }}
+            </UBadge>
             <div class="flex flex-wrap gap-2">
               <UButton
-                v-if="selected.provider === 'KOMERCE' && can('shipping.awb.create') && ['NONE', 'FAILED'].includes(selected.provider_order_state)"
-                label="Buat AWB Komerce"
-                :disabled="selected.packing_status !== 'READY_FOR_DISPATCH'"
-                @click="ask(`shipments/${selected.number}/komerce-orders`, {}, `Buat AWB ${selected.number}`)"
+                v-if="selected.provider === 'KOMERCE' && can('shipping.awb.create') && selected.packing_status === 'READY_FOR_DISPATCH' && ['NONE', 'FAILED'].includes(selected.provider_order_state)"
+                label="Buat order pengiriman"
+                @click="ask(`shipments/${selected.number}/komerce-orders`, {}, `Buat order pengiriman ${selected.number}`)"
               />
               <UButton
-                v-if="selected.provider === 'KOMERCE' && selected.provider_order_state === 'UNCERTAIN' && can('shipping.awb.create')"
+                v-if="selected.provider === 'KOMERCE' && selected.provider_order_state === 'UNCERTAIN' && selected.packing_status === 'READY_FOR_DISPATCH' && can('shipping.awb.create')"
                 label="Coba ulang setelah pemeriksaan"
-                :disabled="selected.packing_status !== 'READY_FOR_DISPATCH'"
                 @click="retryUncertainOrder"
               />
               <UButton
-                v-if="selected.provider === 'KOMERCE' && selected.provider_order_no && can('shipping.label.print')"
+                v-if="selected.provider === 'KOMERCE' && selected.provider_order_state === 'CREATED' && selected.packing_status === 'READY_FOR_DISPATCH' && can('shipping.pickup.create')"
+                label="Jadwalkan pickup"
+                @click="schedulePackage(selected)"
+              />
+              <UButton
+                v-if="selected.provider === 'KOMERCE' && selected.provider_order_no && selected.provider_awb && can('shipping.label.print')"
                 label="Cetak label"
                 variant="outline"
                 @click="printLabel(selected)"
@@ -548,7 +481,7 @@ async function saved() {
                 @click="ask(`orders/${selected.order_number}/packing-events`, { action: stages[selected.packing_status]!.next, shipment_number: selected.number }, `Ubah packing ${selected.number}`)"
               />
               <UButton
-                v-if="can('shipping.rate.view') && can('shipping.quote.create') && selected.method !== 'READY_TO_SHIP' && selected.shipping_amount > 0"
+                v-if="can('shipping.rate.view') && can('shipping.quote.create') && !selected.shipping_at_checkout && selected.method !== 'READY_TO_SHIP' && selected.shipping_amount > 0"
                 label="Quote ongkir PO/RO"
                 variant="outline"
                 @click="showQuote(selected)"
@@ -558,7 +491,7 @@ async function saved() {
               v-if="selected.provider === 'KOMERCE' && !selected.provider_order_no && selected.packing_status !== 'READY_FOR_DISPATCH'"
               class="text-sm text-muted"
             >
-              Selesaikan packing, lalu tandai Siap dikirim untuk membuat AWB.
+              Selesaikan packing, lalu tandai Siap dikirim untuk membuat order pengiriman.
             </p>
             <p
               v-if="selected.provider === 'KOMERCE' && !selected.provider_order_no && selected.packing_status === 'READY_FOR_DISPATCH'"
@@ -578,22 +511,23 @@ async function saved() {
               {{ quote }}
             </p>
             <div
-              v-if="allowed('dispatch') && selected.packing_status === 'READY_FOR_DISPATCH'"
+              v-if="allowed('dispatch') && selected.packing_status === 'READY_FOR_DISPATCH' && (selected.provider !== 'KOMERCE' || !!selected.provider_awb)"
               class="space-y-2"
             >
               <UFormField
                 label="Nomor resi"
-                hint="Dispatch: paket dicatat keluar gudang dan diserahkan ke kurir dengan nomor resi ini."
+                hint="Pastikan label sudah ditempel. Konfirmasikan hanya ketika paket benar-benar diserahkan ke kurir; stok akan dicatat keluar."
               >
                 <UInput
                   v-model="tracking"
+                  :readonly="selected.provider === 'KOMERCE'"
                   class="w-full"
                 />
               </UFormField>
               <UButton
-                label="Dispatch paket"
+                label="Konfirmasi serah terima"
                 :disabled="!tracking.trim()"
-                @click="ask(`shipments/${selected.number}/dispatches`, { service_code: selected.service_code, tracking_number: tracking }, `Kirim ${selected.number} · ${tracking}`)"
+                @click="ask(`shipments/${selected.number}/dispatches`, { service_code: selected.service_code, tracking_number: tracking }, `Paket ${selected.number} dengan resi ${tracking} sudah benar-benar diserahkan ke kurir? Konfirmasi akan mencatat stok keluar.`)"
               />
             </div>
             <div
@@ -634,7 +568,7 @@ async function saved() {
               v-else
               class="text-sm text-muted"
             >
-              Belum ada pelacakan. Paket mulai dilacak setelah dispatch.
+              Belum ada riwayat pemindaian kurir. Ini normal sebelum paket diterima dan dipindai kurir; label dapat dicetak setelah AWB tersedia.
             </p>
           </div>
           <form
@@ -674,7 +608,8 @@ async function saved() {
     <ConfirmAdminAction
       v-if="action"
       :action="action"
-      @saved="action?.url === `${inventoryApi}/shipments` ? planSaved() : saved()"
+      :success-message="action.url.endsWith('/komerce-pickups') ? false : undefined"
+      @saved="saved"
       @cancel="action = undefined"
     />
   </AdminPage>

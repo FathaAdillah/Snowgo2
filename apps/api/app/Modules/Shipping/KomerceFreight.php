@@ -30,13 +30,14 @@ final class KomerceFreight
     }
 
     /** @return Collection<int,\stdClass> */
-    public static function offers(?int $origin, ?int $destination, int $grams, bool $lookup, ?int $selected = null, int $itemValue = 0): Collection
+    public static function offers(?int $origin, ?int $destination, int $grams, bool $lookup, ?int $selected = null, int $itemValue = 0, ?string $receiver = null): Collection
     {
         if (! filled(config('services.komerce.delivery_key')) || ! $origin || ! $destination || $grams <= 0) {
             return collect();
         }
         $ids = DB::table('komerce_destinations')->whereIn('region_id', [$origin, $destination])->pluck('destination_id', 'region_id');
-        if (! isset($ids[$origin], $ids[$destination])) {
+        $receiver ??= $ids[$destination] ?? null;
+        if (! isset($ids[$origin]) || ! $receiver) {
             return collect();
         }
         $rows = DB::table('provider_freights as f')->join('courier_services as s', 's.id', '=', 'f.service_id')
@@ -44,17 +45,18 @@ final class KomerceFreight
             ->where([
                 'f.provider' => 'KOMERCE',
                 'f.origin_code' => (string) $ids[$origin],
-                'f.destination_code' => (string) $ids[$destination],
+                'f.destination_code' => $receiver,
                 'f.weight_g' => $grams,
                 's.active' => true,
                 'c.active' => true,
-            ])->where('f.expires_at', '>', now())
+            ])->whereRaw("coalesce(f.provider_details->>'simulation', 'false') <> 'true'")
+            ->where('f.expires_at', '>', now())
             ->when($selected !== null, fn ($query) => $query->where('f.id', $selected))
             ->orderBy('f.amount')->orderBy('f.id')->sharedLock()->get([
                 'f.*', 's.id as service_id', 's.code as service_code', 'c.name as carrier_label', 'c.id as carrier_id',
             ]);
         if ($rows->isEmpty() && $lookup && $selected === null) {
-            throw new KomerceFreightLookup((int) $origin, (int) $destination, $grams, max(0, $itemValue));
+            throw new KomerceFreightLookup((int) $origin, (int) $destination, $grams, max(0, $itemValue), $receiver);
         }
 
         return $rows;
@@ -62,7 +64,7 @@ final class KomerceFreight
 
     private static function refresh(KomerceFreightLookup $lookup): void
     {
-        $key = "komerce:freight:$lookup->origin:$lookup->destination:$lookup->grams:$lookup->itemValue";
+        $key = "komerce:freight:$lookup->origin:$lookup->destination:$lookup->receiver:$lookup->grams:$lookup->itemValue";
         if (Cache::has("$key:recent")) {
             return;
         }
@@ -78,7 +80,7 @@ final class KomerceFreight
             return;
         }
         $mapping = DB::table('komerce_destinations')->whereIn('region_id', [$lookup->origin, $lookup->destination])->pluck('destination_id', 'region_id');
-        if (! isset($mapping[$lookup->origin], $mapping[$lookup->destination])) {
+        if (! isset($mapping[$lookup->origin])) {
             Cache::put("$key:recent", true, 30);
 
             return;
@@ -86,7 +88,7 @@ final class KomerceFreight
         try {
             $response = app(KomerceClient::class)->request('delivery', 'GET', '/tariff/api/v1/calculate', [
                 'shipper_destination_id' => $mapping[$lookup->origin],
-                'receiver_destination_id' => $mapping[$lookup->destination],
+                'receiver_destination_id' => $lookup->receiver,
                 'weight' => $lookup->grams / 1000,
                 'item_value' => $lookup->itemValue,
                 'cod' => 'no',
@@ -149,7 +151,7 @@ final class KomerceFreight
                     DB::table('provider_freights')->insert($fields + [
                         'provider' => 'KOMERCE',
                         'origin_code' => (string) $mapping[$lookup->origin],
-                        'destination_code' => (string) $mapping[$lookup->destination],
+                        'destination_code' => (string) $lookup->receiver,
                         'weight_g' => $lookup->grams,
                         'service_id' => $service,
                         'quote_id' => 'KOMERCE-'.(string) Str::ulid(),

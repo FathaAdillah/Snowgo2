@@ -29,7 +29,7 @@ final class ShipmentController
         ApiInput::fields($request, $d);
         $offers = KomerceFreight::withLookup(function (bool $lookup) use ($d) {
             $order = DB::table('orders')->where('number', $d['order_number'])->first() ?? abort(404);
-            if ($order->status !== 'CONFIRMED' || $order->selling_method === 'READY_TO_SHIP') {
+            if ($order->status !== 'CONFIRMED' || $order->shipping_at_checkout || $order->selling_method === 'READY_TO_SHIP') {
                 throw Packages::invalid();
             }
             $warehouse = DB::table('warehouses')->where(['id' => $d['warehouse_id'], 'active' => true])->firstOrFail();
@@ -45,7 +45,7 @@ final class ShipmentController
         return ApiResponse::success($offers->all())->header('Cache-Control', 'private, no-store');
     }
 
-    private const ROW = 'array{number:string,order_number:string,customer_name:string|null,method:string,status:string,packing_status:string,carrier_label:string,service_code:string,tracking_number:string|null,shipping_amount:int,shipped_at:string|null,created_at:string,provider:string,provider_order_no:string|null,provider_awb:string|null,provider_order_state:string,items:list<array{id:string,order_item_id:string,name:string,qty:int}>,tracking:list<array{status:string,occurred_at:string}>}';
+    private const ROW = 'array{number:string,order_number:string,customer_name:string|null,method:string,status:string,packing_status:string,carrier_label:string,service_code:string,tracking_number:string|null,shipping_at_checkout:bool,shipping_amount:int,shipped_at:string|null,created_at:string,provider:string,provider_order_no:string|null,provider_awb:string|null,provider_order_state:string,warehouse_id?:int,warehouse_name?:string,weight_g?:int,items:list<array{id:string,order_item_id:string,name:string,qty:int,sku:string|null,unit_weight_g:int|null}>,tracking:list<array{status:string,occurred_at:string}>}';
 
     private const ONE = 'array{success:bool,message:string,data:'.self::ROW.',meta:array{request_id:string}}';
 

@@ -47,7 +47,7 @@ trait PreparesCheckout
         if ($withFreight) {
             config(['services.komerce.delivery_key' => 'test-only']);
             DB::table('komerce_destinations')->insert(['region_id' => $parent, 'destination_id' => '100', 'label' => 'Fixture', 'mapped_by' => $this->buyer->id]);
-            foreach ([501, 1002] as $grams) {
+            foreach ([501, 1002, 1503] as $grams) {
                 DB::table('provider_freights')->insert(['provider' => 'KOMERCE', 'weight_g' => $grams, 'quote_id' => 'fixture-'.$grams,
                     'service_id' => $service, 'origin_code' => '100', 'destination_code' => '100', 'price' => 200, 'amount' => 200,
                     'handling_fee' => 0, 'provider_details' => '{"shipping_name":"LOCAL","shipping_type":"REG"}',

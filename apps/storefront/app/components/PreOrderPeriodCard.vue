@@ -41,7 +41,7 @@ const remaining = computed(() => {
     <p v-if="offer.ready_eta_from && offer.ready_eta_to">
       Perkiraan siap: {{ customerDate(offer.ready_eta_from) }} – {{ customerDate(offer.ready_eta_to) }}
     </p>
-    <p>Ongkir lokal dan biaya impor, jika ada, ditagihkan melalui invoice terpisah dari pembayaran barang.</p>
+    <p>Pilih layanan pengiriman saat checkout untuk melihat ongkir domestik dan total pesanan.</p>
     <details
       v-if="offer.terms"
       class="po-terms"

@@ -11,11 +11,13 @@ use App\Support\Http\ApiResponse;
 use App\Support\Providers\KomerceClient;
 use App\Support\Providers\KomerceFailure;
 use Closure;
+use Dedoc\Scramble\Attributes\Response as ApiDocumentationResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -79,6 +81,7 @@ final class KomerceShippingController
         })->header('Cache-Control', 'private, no-store');
     }
 
+    #[ApiDocumentationResponse(200, type: 'array{success:bool,message:string,data:list<array{shipment_number:string,status:string,tracking_number?:string,code?:string,message?:string}>,meta:array{request_id:string}}')]
     public function pickup(Request $request, KomerceClient $komerce, KomerceDelivery $delivery): JsonResponse
     {
         $this->requireDeliveryKey();
@@ -101,9 +104,10 @@ final class KomerceShippingController
             $shipments = DB::transaction(function () use ($data): array {
                 $rows = [];
                 $warehouse = null;
+                $grams = 0;
                 foreach (DB::table('shipments')->whereIn('number', $data['shipment_numbers'])->orderBy('id')->pluck('number') as $number) {
                     [$order, $shipment] = Packages::lock($number);
-                    if ($shipment->provider !== 'KOMERCE' || $shipment->provider_order_no === null
+                    if ($shipment->status !== 'PENDING' || $shipment->provider !== 'KOMERCE' || $shipment->provider_order_no === null
                         || ! in_array($shipment->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
                         || ($shipment->provider_order_state === 'AWB_ISSUED' && ! $shipment->provider_awb)) {
                         throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Semua paket harus memiliki order Komerce yang siap pickup.');
@@ -113,6 +117,10 @@ final class KomerceShippingController
                     }
                     $warehouse = $shipment->warehouse_id;
                     Packages::requireDispatchReady($order, $shipment);
+                    $grams += $shipment->weight_g;
+                    if ($data['pickup_vehicle'] === 'Motor' && $shipment->weight_g > 5000) {
+                        throw ValidationException::withMessages(['pickup_vehicle' => 'Motor hanya untuk paket dengan berat masing-masing maksimal 5 kg. Pilih Mobil atau Truk.']);
+                    }
                     $rows[$shipment->provider_order_no] = [
                         'id' => $shipment->id,
                         'number' => $number,
@@ -125,6 +133,9 @@ final class KomerceShippingController
                 if (count($rows) !== count($data['shipment_numbers'])) {
                     abort(404);
                 }
+                if ($grams >= 10000 && $data['pickup_vehicle'] !== 'Truk') {
+                    throw ValidationException::withMessages(['pickup_vehicle' => 'Total berat pengiriman 10 kg atau lebih memerlukan Truk.']);
+                }
 
                 return $rows;
             });
@@ -132,10 +143,7 @@ final class KomerceShippingController
             $pickupResults = [];
             if ($toRequest !== []) {
                 try {
-                    $response = $komerce->request('delivery', 'POST', '/order/api/v1/pickup/request', [
-                        'pickup_date' => $data['pickup_date'],
-                        'pickup_time' => $data['pickup_time'],
-                    ], [
+                    $response = $komerce->request('delivery', 'POST', '/order/api/v1/pickup/request', body: [
                         'pickup_date' => $data['pickup_date'],
                         'pickup_time' => $data['pickup_time'],
                         'pickup_vehicle' => $data['pickup_vehicle'],
@@ -144,6 +152,19 @@ final class KomerceShippingController
                 } catch (KomerceFailure $failure) {
                     throw $this->providerProblem($failure, 'PROVIDER_PICKUP_UNAVAILABLE');
                 }
+                Log::info('Komerce pickup result', [
+                    'environment' => config('services.komerce.env'),
+                    'meta_status' => $response['meta']['status'] ?? null,
+                    'meta_code' => $response['meta']['code'] ?? null,
+                    'data_type' => get_debug_type($response['data'] ?? null),
+                    'results' => array_map(static fn ($row) => is_array($row) ? [
+                        'fields' => array_keys($row),
+                        'order_no' => $row['order_no'] ?? null,
+                        'status' => $row['status'] ?? null,
+                        'awb_present' => filled($row['awb'] ?? null),
+                        'message' => is_string($row['message'] ?? null) ? mb_substr(strip_tags($row['message']), 0, 300) : null,
+                    ] : ['type' => get_debug_type($row)], is_array($response['data'] ?? null) ? $response['data'] : []),
+                ]);
                 foreach (is_array($response['data'] ?? null) ? $response['data'] : [] as $result) {
                     if (is_array($result) && is_string($result['order_no'] ?? null)) {
                         $pickupResults[$result['order_no']] = $result;
@@ -156,26 +177,34 @@ final class KomerceShippingController
                 $awb = $shipment['provider_awb'];
                 if ($shipment['provider_order_state'] === 'CREATED'
                     && is_array($result) && ($result['status'] ?? null) === 'success'
-                    && is_string($result['awb'] ?? null) && $result['awb'] !== '') {
-                    $awb = $result['awb'];
-                    $delivery->saveAwbIssued($shipment['id'], $awb);
+                    && is_string($result['awb'] ?? null) && preg_match('/\A[!-~]{1,120}\z/', trim($result['awb']))) {
+                    $awb = trim($result['awb']);
+                    $delivery->saveAwbIssued($shipment['id'], $awb, $actor->id, [
+                        'pickup_date' => $data['pickup_date'], 'pickup_time' => $data['pickup_time'], 'pickup_vehicle' => $data['pickup_vehicle'],
+                    ]);
                 } elseif ($shipment['provider_order_state'] === 'CREATED') {
-                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
+                    $rejected = is_array($result) && ($result['status'] ?? null) === 'failed' && blank($result['awb'] ?? null);
+                    $results[] = [
+                        'shipment_number' => $shipment['number'],
+                        'status' => $rejected ? 'FAILED' : 'UNCERTAIN',
+                        'code' => $rejected ? 'PROVIDER_PICKUP_REJECTED' : 'PROVIDER_PICKUP_UNCERTAIN',
+                        'message' => $rejected
+                            ? (filled($result['message'] ?? null)
+                                ? 'Komerce menolak pengajuan pickup tanpa menerbitkan AWB. Periksa rincian penolakan di dashboard provider; label belum tersedia.'
+                                : 'Komerce mengembalikan status failed tanpa AWB. Respons provider tidak merinci penyebabnya. Pengajuan pickup belum berhasil; label belum tersedia.')
+                            : 'Respons pickup Komerce belum memastikan hasil pengajuan. Periksa detail order di dashboard Komerce sebelum mengajukan ulang agar pickup tidak ganda.',
+                    ];
 
                     continue;
                 }
-                try {
-                    DB::transaction(function () use ($shipment, $awb, $actor) {
-                        Packages::act($shipment['number'], 'dispatch', ['service_code' => $shipment['service_code'], 'tracking_number' => $awb], $actor->id);
-                        DB::table('shipments')->where('number', $shipment['number'])->update(['provider_order_state' => 'PICKED_UP']);
-                    });
-                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'DISPATCHED', 'tracking_number' => $awb];
-                } catch (\Throwable) {
-                    $results[] = ['shipment_number' => $shipment['number'], 'status' => 'FAILED'];
-                }
+                // Scheduling produces an AWB; inventory leaves only on explicit physical handover.
+                $results[] = ['shipment_number' => $shipment['number'], 'status' => 'SCHEDULED', 'tracking_number' => $awb,
+                    'message' => 'Pickup terjadwal dan AWB tersedia. Cetak label sebelum kurir datang; konfirmasikan serah terima setelah paket benar-benar diserahkan.'];
             }
 
-            return fn () => ApiResponse::success($results);
+            $scheduled = count(array_filter($results, fn ($row) => $row['status'] === 'SCHEDULED'));
+
+            return fn () => ApiResponse::success($results, "$scheduled dari ".count($results).' paket berhasil dijadwalkan.');
         })->header('Cache-Control', 'private, no-store');
     }
 
@@ -188,9 +217,16 @@ final class KomerceShippingController
             'page' => 'required|string|in:page_1,page_2,page_4,page_5,page_6',
         ]);
         ApiInput::fields($request, $data);
-        $rows = DB::table('shipments')->whereIn('number', $data['numbers'])->where('provider', 'KOMERCE')->whereNotNull('provider_order_no')->get(['number', 'provider_order_no']);
+        $rows = DB::table('shipments')->whereIn('number', $data['numbers'])->where('provider', 'KOMERCE')->whereNotNull('provider_order_no')
+            ->get(['number', 'provider_order_no', 'provider_awb', 'status']);
         if ($rows->count() !== count($data['numbers'])) {
             abort(404);
+        }
+        if ($rows->contains(fn ($row) => $row->status === 'CANCELLED')) {
+            throw new ApiProblem(409, 'SHIPMENT_CANCELLED', 'Label paket yang sudah dibatalkan tidak dapat dicetak.');
+        }
+        if ($rows->contains(fn ($row) => blank($row->provider_awb))) {
+            throw new ApiProblem(409, 'PICKUP_REQUIRED_FOR_LABEL', 'Jadwalkan pickup terlebih dahulu agar Komerce menerbitkan AWB. Setelah itu cetak dan tempel label sebelum kurir datang.');
         }
         try {
             $response = $komerce->request('delivery', 'POST', '/order/api/v1/orders/print-label', [
@@ -202,9 +238,12 @@ final class KomerceShippingController
         }
         $encoded = $response['data']['base_64'] ?? null;
         $pdf = is_string($encoded) ? base64_decode($encoded, true) : false;
-        if (($response['meta']['status'] ?? null) !== 'success' || ! is_string($pdf)) {
+        if (($response['meta']['status'] ?? null) !== 'success' || ! is_string($pdf) || ! str_starts_with($pdf, '%PDF-')) {
             throw new ApiProblem(502, 'PROVIDER_LABEL_UNAVAILABLE', 'Komerce tidak mengembalikan PDF label yang valid.');
         }
+
+        $key = 'generated/shipment_labels/'.hash('sha256', $pdf).'.pdf';
+        Storage::disk('private')->put($key, $pdf, ['ContentType' => 'application/pdf', 'CacheControl' => 'no-store']);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',

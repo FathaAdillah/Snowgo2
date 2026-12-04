@@ -35,6 +35,7 @@ final class DomesticQuotes
             $lookup && ! $saved,
             $saved?->provider_freight_id,
             $itemValue,
+            $address['region_snapshot']['komerce_destination_id'] ?? null,
         );
         if ($external->isEmpty()) {
             throw $saved ? $this->changed() : new ApiProblem(409, 'NO_SHIPPING_RATE', 'Ongkir belum tersedia untuk rute ini.');

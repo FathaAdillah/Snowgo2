@@ -43,8 +43,8 @@ it('prices and converts mixed groups once with immutable snapshots, tax rounding
     $cart->set($this->buyer->id, $this->rts);
     $cart->set($this->buyer->id, ['cart_version' => 1] + $this->po);
     [$data,$preview] = ($this->finalQuote)(['cart_version' => 2] + $this->body);
-    expect(array_column($preview['groups'], 'due_now_amount'))->toBe([2411, 611])
-        ->and(array_column($preview['groups'], 'total_amount'))->toBe([2411, 1656]);
+    expect(array_column($preview['groups'], 'due_now_amount'))->toBe([2345, 677])
+        ->and(array_column($preview['groups'], 'total_amount'))->toBe([2345, 1722]);
     foreach (['orders', 'invoices', 'stock_reservations', 'preorder_allocations'] as $table) {
         $this->assertDatabaseCount($table, 0);
     }
@@ -59,8 +59,8 @@ it('prices and converts mixed groups once with immutable snapshots, tax rounding
     $this->assertDatabaseCount('invoices', 2);
     $this->assertDatabaseCount('stock_reservations', 1);
     $this->assertDatabaseCount('preorder_allocations', 1);
-    $this->assertDatabaseHas('invoices', ['purpose' => 'DEPOSIT', 'total_amount' => 611, 'tax_amount' => 56]);
-    $this->assertDatabaseHas('invoices', ['purpose' => 'FULL_PAYMENT', 'status' => 'ISSUED', 'total_amount' => 2411, 'shipping_amount' => 200]);
+    $this->assertDatabaseHas('invoices', ['purpose' => 'DEPOSIT', 'total_amount' => 677, 'shipping_amount' => 66, 'tax_amount' => 56]);
+    $this->assertDatabaseHas('invoices', ['purpose' => 'FULL_PAYMENT', 'status' => 'ISSUED', 'total_amount' => 2345, 'shipping_amount' => 134]);
     $this->assertDatabaseHas('carts', ['status' => 'CONVERTED']);
     expect(DB::table('outbox_events')->where('event_type', 'OrderCreated')->count())->toBe(2)
         ->and(DB::table('outbox_events')->where('event_type', 'CheckoutCompleted')->count())->toBe(1);
@@ -73,8 +73,8 @@ it('prices and converts mixed groups once with immutable snapshots, tax rounding
     $po = DB::table('orders')->where('selling_method', 'PREORDER')->first();
     $this->getJson("/api/v1/orders/$rts->number")->assertOk()->assertJsonPath('data.status', 'PENDING_PAYMENT')
         ->assertJsonPath('data.checkout_shipping', ['quote_id' => $data['shipping_quote_id'], 'carrier_label' => 'Local Courier',
-            'service_code' => 'REG', 'amount' => 200, 'estimated_days_from' => 1, 'estimated_days_to' => 3]);
-    $this->getJson("/api/v1/orders/$po->number")->assertOk()->assertJsonMissingPath('data.checkout_shipping');
+            'service_code' => 'REG', 'amount' => 134, 'estimated_days_from' => 1, 'estimated_days_to' => 3]);
+    $this->getJson("/api/v1/orders/$po->number")->assertOk()->assertJsonPath('data.checkout_shipping.amount', 66);
     expect(fn () => DB::table('shipping_quotes')->where('public_id', $data['shipping_quote_id'])->update(['used_at' => null]))->toThrow(QueryException::class);
     $this->assertDatabaseHas('order_addresses', ['line1' => 'Old address']);
     $this->assertDatabaseHas('order_items', ['product_snapshot' => 'Album']);
@@ -99,7 +99,8 @@ it('does not exceed the per-account preorder maximum across two converted carts'
     ($this->login)($this->buyer);
     app(CustomerCart::class)->set($this->buyer->id, $this->po);
     [$data,$preview] = ($this->finalQuote)($this->body);
-    expect($preview['shipping_quotes'])->toBe([]);
+    expect($preview['groups'][0]['shipping_amount'])->toBe(200)
+        ->and($preview['groups'][0]['due_now_amount'])->toBe(811);
     ($this->confirm)($data)->assertCreated();
     app(CustomerCart::class)->set($this->buyer->id, $this->po);
     ($this->preview)(['cart_version' => 2] + $this->body)->assertConflict()->assertJsonPath('code', 'OFFER_UNAVAILABLE');
@@ -255,10 +256,8 @@ it('reserves exactly the available units when independent buyers confirm competi
         app(CustomerCart::class)->set($owner, ['qty' => 1] + ($po ? $this->po : $this->rts));
         $pricing = app(CheckoutPricing::class);
         $preview = $pricing->preview($owner, $data);
-        if (! $po) {
-            $data['shipping_quote_id'] = $preview['shipping_quotes'][0]['id'];
-            $preview = $pricing->preview($owner, $data);
-        }
+        $data['shipping_quote_id'] = $preview['shipping_quotes'][0]['id'];
+        $preview = $pricing->preview($owner, $data);
         $intents[] = [$owner, $data + ['quote_hash' => $preview['quote_hash']]];
     }
     $chunks = array_chunk($intents, getenv('CHECKOUT_STRESS_100') === '1' ? 1 : max(1, intdiv($count, 10)));

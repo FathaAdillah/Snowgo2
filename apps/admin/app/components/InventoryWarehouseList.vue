@@ -15,9 +15,15 @@ const action = ref<InventoryAction>()
 const canEdit = computed(() => can('inventory.warehouse.update'))
 const canMap = computed(() => can('geography.region.view') && can('shipping.region.map'))
 const mapping = ref<Warehouse>()
+const toast = useToast()
+async function mapped() {
+  mapping.value = undefined
+  toast.add({ title: 'Asal pengiriman tersimpan', color: 'success' })
+  await refresh()
+}
 const columns = computed<TableColumn<Warehouse>[]>(() => [
-  { accessorKey: 'code', header: 'Kode' }, { accessorKey: 'name', header: 'Nama' },
-  { accessorKey: 'district_name', header: 'Kecamatan' }, { accessorKey: 'address', header: 'Alamat' },
+  { id: 'warehouse', header: 'Gudang' },
+  { id: 'location', header: 'Alamat gudang' },
   { id: 'sender', header: 'Kontak pengirim' }, { id: 'destination', header: 'Wilayah kirim' }, { id: 'status', header: 'Status' },
   ...(canEdit.value || canMap.value ? [{ id: 'actions', header: 'Aksi' }] : [])
 ])
@@ -57,6 +63,22 @@ async function saved() {
         :items="[{ label: 'Semua status', value: 'all' }, ...['1', '0'].map(value => ({ label: statusMeta(value).label, value }))]"
       />
     </template>
+    <template #warehouse-cell="{ item }">
+      <p class="font-medium">
+        {{ item.name }}
+      </p>
+      <p class="text-sm text-muted">
+        {{ item.code }}
+      </p>
+    </template>
+    <template #location-cell="{ item }">
+      <p class="max-w-64 whitespace-normal">
+        {{ item.address }}
+      </p>
+      <p class="text-sm text-muted">
+        {{ item.district_name }}
+      </p>
+    </template>
     <template #status="{ item }">
       <StatusBadge :value="item.is_default ? 'DEFAULT' : item.active ? true : 'ARCHIVED'" />
     </template>
@@ -67,7 +89,10 @@ async function saved() {
       </p>
     </template>
     <template #destination-cell="{ item }">
-      <span :class="item.komerce_destination_label ? '' : 'text-warning'">
+      <span
+        class="block max-w-48 whitespace-normal"
+        :class="item.komerce_destination_label ? '' : 'text-warning'"
+      >
         {{ item.komerce_destination_label || 'Belum dipetakan' }}
       </span>
     </template>
@@ -91,7 +116,7 @@ async function saved() {
         />
         <UButton
           v-if="canMap"
-          label="Petakan wilayah kirim"
+          :label="item.komerce_destination_label ? 'Ubah asal kirim' : 'Atur asal kirim'"
           icon="i-lucide-map-pin"
           variant="outline"
           color="neutral"
@@ -102,9 +127,10 @@ async function saved() {
   </InventoryListTable>
   <KomerceRegionMapDialog
     v-if="mapping"
+    :warehouse="mapping"
     :region="{ id: mapping.district_id, code: mapping.district_code, name: mapping.district_name, komerce_destination_label: mapping.komerce_destination_label }"
     @cancel="mapping = undefined"
-    @saved="mapping = undefined; refresh()"
+    @saved="mapped"
   />
   <ConfirmAdminAction
     v-if="action"

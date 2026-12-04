@@ -3,7 +3,7 @@ import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import { createServer } from 'vite'
-import { computed, createSSRApp, h, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, createSSRApp, h, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
 const server = await createServer({
@@ -24,6 +24,7 @@ const { statusMeta } = await server.ssrLoadModule('/app/utils/status.ts')
 const format = await server.ssrLoadModule('/app/utils/format.ts')
 const components = {}
 components.ShippingBalanceCard = await load('components/ShippingBalanceCard.vue')
+components.ShippingPackagePlanner = await load('components/ShippingPackagePlanner.vue')
 components.AdminCursorPagination = await load('components/AdminCursorPagination.vue')
 for (const name of ['AdminFormModal', 'AdminPage', 'AdminRowAction', 'CatalogResourceManager', 'CouponManager', 'DetailList', 'DirectoryTable', 'InventoryListTable', 'InventoryWarehouseList', 'InventoryAdjustmentList', 'InventoryStockForm', 'InventoryWarehouseForm', 'InventoryWarehousePicker', 'RemoteSelect', 'ReasonSelect', 'ShippingPackageList', 'StatusBadge', 'StatusSelect']) {
   components[name] = await load(`components/${name}.vue`)
@@ -156,6 +157,160 @@ test('uncertain Komerce shipments stay operable and require a confirmed acknowle
   assert.match(page.state.action.value.url, /shipments\/SHP-1\/komerce-orders$/)
 })
 
+test('package actions follow packing, order, pickup, label and physical handover stages', async () => {
+  const base = { number: 'SHP-1', order_number: 'ORD-1', method: 'READY_TO_SHIP', status: 'PENDING',
+    packing_status: 'PENDING', carrier_label: 'Komerce', service_code: 'REG', provider: 'KOMERCE',
+    provider_order_no: null, provider_awb: null, provider_order_state: 'NONE', items: [], tracking: [] }
+  const grants = ['shipping.awb.create', 'shipping.pickup.create', 'shipping.label.print', 'shipping.shipment.manage', 'shipping.shipment.dispatch', 'orders.packing.manage']
+  const workflowActions = ['Buat order pengiriman', 'Jadwalkan pickup', 'Cetak label', 'Konfirmasi serah terima']
+  const stages = [
+    [{}, []],
+    [{ packing_status: 'READY_FOR_DISPATCH' }, ['Buat order pengiriman']],
+    [{ packing_status: 'READY_FOR_DISPATCH', provider_order_no: 'KOM-1', provider_order_state: 'CREATED' }, ['Jadwalkan pickup']],
+    [{ packing_status: 'READY_FOR_DISPATCH', provider_order_no: 'KOM-1', provider_order_state: 'AWB_ISSUED', provider_awb: 'AWB-1' }, ['Cetak label', 'Konfirmasi serah terima']]
+  ]
+  for (const [overrides, expected] of stages) {
+    const shipment = { ...base, ...overrides }
+    const page = await render('components/ShippingPackageList', grants, { rows: [shipment], selected: shipment })
+    assert.deepEqual(workflowActions.filter(label => page.buttons[label]), expected)
+    if (expected.includes('Jadwalkan pickup')) {
+      page.buttons['Jadwalkan pickup'].onClick()
+      assert.deepEqual(page.state.pickupSelection.value, ['SHP-1'])
+      assert.equal(page.state.selected.value, undefined)
+    }
+  }
+  const scheduled = { ...base, ...stages[3][0] }
+  const reader = await render('components/ShippingPackageList', ['shipping.shipment.view'], { rows: [scheduled], selected: scheduled })
+  assert.deepEqual(workflowActions.filter(label => reader.buttons[label]), [])
+})
+
+test('partial pickup results retain only unsuccessful packages for follow-up', async () => {
+  const page = await render('components/ShippingPackageList', ['shipping.pickup.create'], { rows: [], prepare(state) {
+    state.action.value = { url: '/api/v1/admin/komerce-pickups', method: 'POST', label: 'Jadwalkan pickup' }
+  } })
+  page.state.pickupSelection.value = ['SHP-1', 'SHP-2']
+  assert.equal(page.confirmations[0]['success-message'] ?? page.confirmations[0].successMessage, false)
+  await page.confirmations[0].onSaved({ data: [{ shipment_number: 'SHP-1', status: 'SCHEDULED' }, { shipment_number: 'SHP-2', status: 'FAILED' }] })
+  assert.deepEqual(page.state.pickupSelection.value, ['SHP-2'])
+  assert.equal(page.state.pickupResults.value[1].status, 'FAILED')
+  assert.equal(page.toasts.length, 1)
+  assert.equal(page.toasts[0].color, 'warning')
+  assert.match(page.toasts[0].title, /1 paket terjadwal; 1 pengajuan ditolak/)
+})
+
+test('pickup confirmation suppresses the generic success toast while normal actions retain it', async () => {
+  const originalFetch = globalThis.$fetch
+  globalThis.$fetch = async () => ({ data: [{ shipment_number: 'SHP-1', status: 'FAILED' }] })
+  const action = { url: '/api/v1/admin/komerce-pickups', method: 'POST', label: 'Jadwalkan pickup' }
+  try {
+    const pickup = await render('components/ConfirmAdminAction', [], {}, { action, successMessage: false })
+    await pickup.state.submit()
+    assert.deepEqual(pickup.toasts, [])
+    const normal = await render('components/ConfirmAdminAction', [], {}, { action: { ...action, url: '/api/v1/admin/another-action' } })
+    await normal.state.submit()
+    assert.equal(normal.toasts[0].title, 'Perubahan tersimpan')
+  } finally {
+    if (originalFetch === undefined) delete globalThis.$fetch
+    else globalThis.$fetch = originalFetch
+  }
+})
+
+test('bulk pickup selects only ready packages from one warehouse and explains vehicle limits', async () => {
+  const ready = { number: 'SHP-1', status: 'PENDING', packing_status: 'READY_FOR_DISPATCH', provider: 'KOMERCE',
+    provider_order_state: 'CREATED', warehouse_id: 1, warehouse_name: 'Gudang utama', weight_g: 6000, items: [], tracking: [] }
+  const rows = [ready, { ...ready, number: 'SHP-2', weight_g: 4000 },
+    { ...ready, number: 'SHP-3', warehouse_id: 2 }, { ...ready, number: 'SHP-4', provider_order_state: 'AWB_ISSUED' },
+    { ...ready, number: 'SHP-5', status: 'CANCELLED' }]
+  const page = await render('components/ShippingPackageList', ['shipping.pickup.create'], { rows })
+  page.state.choosePickup(ready, true)
+  assert.match(page.state.vehicleProblem.value, /maksimal 5 kg/)
+  page.buttons['Pilih paket siap pickup'].onClick()
+  assert.deepEqual(page.state.pickupSelection.value, ['SHP-1', 'SHP-2'])
+  assert.equal(page.state.pickupWeight.value, 10000)
+  page.state.pickupVehicle.value = 'Mobil'
+  assert.match(page.state.vehicleProblem.value, /memerlukan Truk/)
+  page.state.pickupVehicle.value = 'Truk'
+  assert.equal(page.state.vehicleProblem.value, '')
+})
+
+test('package planning totals SKU weights for selected quantities and sends only selected items', async () => {
+  const previous = globalThis.$fetch
+  const rate = { service_id: 1, service_code: 'REG', carrier_label: 'Kurir', rate_key: 'rate-1', amount: 10000 }
+  const requestedWeights = []
+  globalThis.$fetch = async (_url, options) => {
+    requestedWeights.push(options.query.measured_weight_g)
+    return { data: [rate] }
+  }
+  try {
+    const page = await render('components/ShippingPackagePlanner', ['shipping.rate.view', 'shipping.quote.create'], { prepare(state) {
+      state.order.value = { value: 'ORD-1', label: 'ORD-1' }
+      state.orderRows.value = { status: 'CONFIRMED', method: 'PREORDER', items: [] }
+      state.warehouse.value = { value: 1, label: 'Gudang' }
+      state.lines.value = [
+        { id: 'item-a', sku: 'SKU-A', name: 'Album', variant: 'Blue', qty: 2, max: 3, weight_g: 250 },
+        { id: 'item-b', sku: 'SKU-B', name: 'Buku', variant: null, qty: 1, max: 1, weight_g: 500 }
+      ]
+    } })
+    assert.equal(page.state.weight.value, 1000)
+    assert.match(page.html, /SKU-A/)
+    assert.match(page.html, /1\.000 g/)
+    assert.equal(page.state.unitCount.value, 3)
+    page.state.lines.value[1].qty = 0
+    assert.equal(page.state.weight.value, 500)
+    await page.state.lookupRates()
+    page.state.chosenRate.value = rate
+    assert.equal(page.state.planValid.value, true)
+    page.state.plan()
+    assert.equal(page.state.action.value.body.measured_weight_g, 500)
+    assert.deepEqual(page.state.action.value.body.items, [{ order_item_id: 'item-a', qty: 2 }])
+    page.state.lines.value[0].qty = 3
+    assert.equal(page.state.weight.value, 750)
+    assert.equal(page.state.planValid.value, false, 'quantity changes invalidate the previous quote')
+    page.state.lines.value[0].qty = 4
+    assert.equal(page.state.weight.value, undefined, 'cannot exceed remaining unallocated quantities')
+    page.state.lines.value[0].qty = 1.5
+    assert.equal(page.state.weight.value, undefined, 'fractional item quantities are invalid')
+    page.state.lines.value[0].qty = 1
+    page.state.lines.value[0].weight_g = null
+    assert.equal(page.state.weight.value, undefined, 'missing SKU weight must not become zero freight')
+    page.state.measured.value = true
+    page.state.measuredWeight.value = 800
+    assert.equal(page.state.weight.value, 800)
+    await page.state.lookupRates()
+    assert.deepEqual(requestedWeights, [500, 800])
+    page.state.measuredWeight.value = 0
+    assert.equal(page.state.weight.value, undefined)
+  } finally {
+    if (previous === undefined) delete globalThis.$fetch
+    else globalThis.$fetch = previous
+  }
+})
+
+test('package planning discards a tariff response when the selection changes during lookup', async () => {
+  const previous = globalThis.$fetch
+  let resolveRate
+  globalThis.$fetch = () => new Promise((resolve) => {
+    resolveRate = resolve
+  })
+  try {
+    const page = await render('components/ShippingPackagePlanner', [], { prepare(state) {
+      state.order.value = { value: 'ORD-1', label: 'ORD-1' }
+      state.orderRows.value = { status: 'CONFIRMED', method: 'PREORDER' }
+      state.warehouse.value = { value: 1, label: 'Gudang' }
+      state.lines.value = [{ id: 'item-a', sku: 'SKU-A', name: 'Album', qty: 1, max: 2, weight_g: 250 }]
+    } })
+    const pending = page.state.lookupRates()
+    page.state.lines.value[0].qty = 2
+    resolveRate({ data: [{ rate_key: 'old-weight', amount: 10000 }] })
+    await pending
+    assert.deepEqual(page.state.rates.value, [])
+    assert.equal(page.state.planValid.value, false)
+  } finally {
+    if (previous === undefined) delete globalThis.$fetch
+    else globalThis.$fetch = previous
+  }
+})
+
 test('a taxonomy reader fetches and renders brands without requesting categories', async () => {
   const fixture = { rows: [{ id: 1, name: 'Aurora Records', slug: 'aurora-records' }] }
   const { html, requests, meta, requestUrl } = await render('pages/catalog/taxonomy', ['catalog.brand.view'], fixture)
@@ -218,6 +373,9 @@ test('preorder campaign transitions follow status and require manage plus the ac
   variant.reserved_qty = 1
   assert.equal((await show(row, 'view', 'manage', 'start_procurement')).buttons['Mulai pengadaan kampanye'], undefined)
   row.status = 'FULFILLING'
+  row.has_open_allocations = true
+  assert.equal((await show(row, 'view', 'manage', 'complete')).buttons['Selesaikan kampanye'], undefined)
+  row.has_open_allocations = false
   variant.reserved_qty = 0
   assert.deepEqual(Object.keys((await show(row, 'view', 'manage', 'complete')).buttons).filter(b => b.endsWith('kampanye')), ['Selesaikan kampanye'])
 })
@@ -362,11 +520,13 @@ async function render(path, grants, fixture = {}, props = {}) {
   const requests = []
   const buttons = {}
   const selectItems = []
+  const confirmations = []
+  const toasts = []
   let pager, retry, state, meta
   Object.assign(globalThis, inventory, procurement, requestOrders, caseActions, format, listFilters, routeTab, {
-    computed, reactive, ref, watch, useTemplateRef, useHead() {}, definePageMeta(value) { meta = value },
+    computed, reactive, ref, watch, onMounted, onUnmounted, useTemplateRef, useHead() {}, definePageMeta(value) { meta = value },
     useRoute: () => ({ query: fixture.route ?? {}, params: fixture.params ?? {} }), useRouter: () => ({ replace() {} }),
-    useToast: () => ({ add() {} }), useAdminAuth: () => ({ can: grant => grants.includes(grant) }),
+    useToast: () => ({ add: toast => toasts.push(toast) }), useAdminAuth: () => ({ can: grant => grants.includes(grant), csrf: async () => 'test-csrf' }),
     useFetch(url, options) {
       if (options.immediate !== false) requests.push({ url, query: options.query })
       return {
@@ -391,7 +551,11 @@ async function render(path, grants, fixture = {}, props = {}) {
   app.component('DashboardDateRangePicker', () => h('span'))
   app.component('DashboardFinanceTrend', () => h('svg'))
   app.component('UTooltip', (_, { attrs, slots }) => h('span', { 'data-tooltip': attrs.text }, slots.default()))
-  for (const name of ['UCard', 'UFormField', 'UBadge', 'UInput', 'USelectMenu', 'UCheckbox', 'UTextarea', 'ConfirmAdminAction', 'ShippingMasterTable', 'ProcurementCreate', 'CaseEvidence', 'CaseCreate']) {
+  app.component('ConfirmAdminAction', (_, { attrs }) => {
+    confirmations.push(attrs)
+    return h('div')
+  })
+  for (const name of ['UCard', 'UFormField', 'UBadge', 'UInput', 'USelectMenu', 'UCheckbox', 'UTextarea', 'ShippingMasterTable', 'ProcurementCreate', 'CaseEvidence', 'CaseCreate']) {
     app.component(name, (_, { attrs, slots }) => h('div', [attrs.label, slots.header?.(), slots.default?.()]))
   }
   for (const name of ['UModal', 'USlideover']) {
@@ -429,7 +593,7 @@ async function render(path, grants, fixture = {}, props = {}) {
       h('td', slots[`${id ?? accessorKey}-cell`]?.({ row: { original } }) ?? original[accessorKey])))))
   })
   const html = await renderToString(app)
-  return { html, buttons, requests, state, pager, retry, meta, selectItems, requestUrl }
+  return { html, buttons, requests, state, pager, retry, meta, selectItems, requestUrl, confirmations, toasts }
 }
 
 test('report presets use the new WIB day at the UTC month boundary', async (t) => {

@@ -102,7 +102,7 @@ const limit = computed(() => Math.min(offer.value?.available_qty ?? 0, offer.val
           v-if="offer?.campaign_slug"
           class="payment-note"
         >
-          {{ offer.ends_at ? `PO tutup ${preorderDeadline(offer.ends_at)}. ` : '' }}{{ offer.deposit_allowed && offer.deposit_unit_amount ? `DP per unit ${rupiah(offer.deposit_unit_amount)}.` : 'Bayar penuh untuk pilihan ini.' }} Ongkir lokal dan biaya impor ditagihkan terpisah.
+          {{ offer.ends_at ? `PO tutup ${preorderDeadline(offer.ends_at)}. ` : '' }}{{ offer.deposit_allowed && offer.deposit_unit_amount ? `DP per unit ${rupiah(offer.deposit_unit_amount)}.` : 'Bayar penuh untuk pilihan ini.' }} Ongkir domestik dihitung saat checkout. Biaya impor tambahan, jika ada, memerlukan persetujuan.
         </p>
       </template>
     </AddToCart>

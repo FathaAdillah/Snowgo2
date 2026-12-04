@@ -57,9 +57,10 @@ final class KomerceDelivery
         });
     }
 
-    public function saveAwbIssued(int $shipment, string $awb): void
+    /** @param array{pickup_date:string,pickup_time:string,pickup_vehicle:string} $schedule */
+    public function saveAwbIssued(int $shipment, string $awb, int $actor, array $schedule): void
     {
-        DB::transaction(function () use ($shipment, $awb) {
+        DB::transaction(function () use ($shipment, $awb, $actor, $schedule) {
             $row = DB::table('shipments')->where('id', $shipment)->lockForUpdate()->firstOrFail();
             if ($row->provider !== 'KOMERCE' || $row->status !== 'PENDING'
                 || ! in_array($row->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
@@ -70,6 +71,10 @@ final class KomerceDelivery
                 'provider_awb' => $awb,
                 'provider_order_state' => 'AWB_ISSUED',
             ]);
+            if ($row->provider_order_state === 'CREATED') {
+                app(Journal::class)->audit('KomercePickupScheduled', Subject::Shipment, $shipment, $actor,
+                    ['provider_order_state' => 'CREATED'], ['provider_order_state' => 'AWB_ISSUED', 'awb' => $awb] + $schedule);
+            }
         });
     }
 
@@ -109,7 +114,7 @@ final class KomerceDelivery
         $warehouse = DB::table('warehouses')->where('id', $shipment->warehouse_id)->firstOrFail();
         $address = DB::table('order_addresses')->where('order_id', $order->id)->firstOrFail();
         $shipperDestination = DB::table('komerce_destinations')->where('region_id', $warehouse->district_id)->value('destination_id');
-        $receiverDestination = DB::table('komerce_destinations')->where('region_id', $address->district_id)->value('destination_id');
+        $receiverDestination = json_decode($address->region_snapshot, true)['komerce_destination_id'] ?? DB::table('komerce_destinations')->where('region_id', $address->district_id)->value('destination_id');
         $phone = $warehouse->sender_phone ?: config('services.komerce.shipper_phone');
         $email = $warehouse->sender_email ?: config('services.komerce.shipper_email');
         if (! $shipperDestination) {
@@ -126,7 +131,7 @@ final class KomerceDelivery
         }
         $items = DB::table('shipment_items as l')->join('order_items as i', 'i.id', '=', 'l.order_item_id')
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')->where('l.shipment_id', $shipment->id)
-            ->orderBy('i.id')->get(['l.qty', 'i.product_snapshot', 'i.variant_snapshot', 'i.unit_amount', 'i.weight_g',
+            ->orderBy('i.id')->get(['l.qty', 'i.product_snapshot', 'i.variant_snapshot', 'i.unit_amount', DB::raw('coalesce(i.weight_g, v.weight_g) as weight_g'),
                 'v.length_mm', 'v.width_mm', 'v.height_mm']);
         $details = $items->map(fn ($item) => [
             'product_name' => $item->product_snapshot,
