@@ -4507,6 +4507,15 @@
                                                                 "id": {
                                                                     "type": "integer"
                                                                 },
+                                                                "order_item_ids": {
+                                                                    "type": [
+                                                                        "array",
+                                                                        "null"
+                                                                    ],
+                                                                    "items": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
                                                                 "courier_name": {
                                                                     "type": "string"
                                                                 },
@@ -4537,6 +4546,7 @@
                                                             },
                                                             "required": [
                                                                 "id",
+                                                                "order_item_ids",
                                                                 "courier_name",
                                                                 "tracking_number",
                                                                 "status",
@@ -4938,6 +4948,15 @@
                                                             "id": {
                                                                 "type": "integer"
                                                             },
+                                                            "order_item_ids": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
                                                             "courier_name": {
                                                                 "type": "string"
                                                             },
@@ -4968,6 +4987,7 @@
                                                         },
                                                         "required": [
                                                             "id",
+                                                            "order_item_ids",
                                                             "courier_name",
                                                             "tracking_number",
                                                             "status",
@@ -5490,6 +5510,15 @@
                                                             "id": {
                                                                 "type": "integer"
                                                             },
+                                                            "order_item_ids": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
                                                             "courier_name": {
                                                                 "type": "string"
                                                             },
@@ -5520,6 +5549,7 @@
                                                         },
                                                         "required": [
                                                             "id",
+                                                            "order_item_ids",
                                                             "courier_name",
                                                             "tracking_number",
                                                             "status",
@@ -5860,6 +5890,15 @@
                                                             "id": {
                                                                 "type": "integer"
                                                             },
+                                                            "order_item_ids": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
                                                             "courier_name": {
                                                                 "type": "string"
                                                             },
@@ -5890,6 +5929,7 @@
                                                         },
                                                         "required": [
                                                             "id",
+                                                            "order_item_ids",
                                                             "courier_name",
                                                             "tracking_number",
                                                             "status",
@@ -6386,6 +6426,15 @@
                                                             "id": {
                                                                 "type": "integer"
                                                             },
+                                                            "order_item_ids": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
                                                             "courier_name": {
                                                                 "type": "string"
                                                             },
@@ -6416,6 +6465,7 @@
                                                         },
                                                         "required": [
                                                             "id",
+                                                            "order_item_ids",
                                                             "courier_name",
                                                             "tracking_number",
                                                             "status",
@@ -6892,6 +6942,15 @@
                                                             "id": {
                                                                 "type": "integer"
                                                             },
+                                                            "order_item_ids": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
                                                             "courier_name": {
                                                                 "type": "string"
                                                             },
@@ -6922,6 +6981,7 @@
                                                         },
                                                         "required": [
                                                             "id",
+                                                            "order_item_ids",
                                                             "courier_name",
                                                             "tracking_number",
                                                             "status",
@@ -7377,6 +7437,15 @@
                                                             "id": {
                                                                 "type": "integer"
                                                             },
+                                                            "order_item_ids": {
+                                                                "type": [
+                                                                    "array",
+                                                                    "null"
+                                                                ],
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
                                                             "courier_name": {
                                                                 "type": "string"
                                                             },
@@ -7407,6 +7476,7 @@
                                                         },
                                                         "required": [
                                                             "id",
+                                                            "order_item_ids",
                                                             "courier_name",
                                                             "tracking_number",
                                                             "status",
@@ -9097,6 +9167,24 @@
                                                             "sku": {
                                                                 "type": "string"
                                                             },
+                                                            "product_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variant_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "image_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "campaign_slug": {
                                                                 "type": "string"
                                                             },
@@ -9125,6 +9213,9 @@
                                                         "required": [
                                                             "id",
                                                             "sku",
+                                                            "product_name",
+                                                            "variant_name",
+                                                            "image_url",
                                                             "qty",
                                                             "term",
                                                             "display_unit_amount",
@@ -9341,6 +9432,24 @@
                                                             "sku": {
                                                                 "type": "string"
                                                             },
+                                                            "product_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variant_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "image_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "campaign_slug": {
                                                                 "type": "string"
                                                             },
@@ -9369,6 +9478,9 @@
                                                         "required": [
                                                             "id",
                                                             "sku",
+                                                            "product_name",
+                                                            "variant_name",
+                                                            "image_url",
                                                             "qty",
                                                             "term",
                                                             "display_unit_amount",
@@ -9627,6 +9739,24 @@
                                                             "sku": {
                                                                 "type": "string"
                                                             },
+                                                            "product_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variant_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "image_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "campaign_slug": {
                                                                 "type": "string"
                                                             },
@@ -9655,6 +9785,9 @@
                                                         "required": [
                                                             "id",
                                                             "sku",
+                                                            "product_name",
+                                                            "variant_name",
+                                                            "image_url",
                                                             "qty",
                                                             "term",
                                                             "display_unit_amount",
@@ -9925,6 +10058,24 @@
                                                             "sku": {
                                                                 "type": "string"
                                                             },
+                                                            "product_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "variant_name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "image_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "campaign_slug": {
                                                                 "type": "string"
                                                             },
@@ -9953,6 +10104,9 @@
                                                         "required": [
                                                             "id",
                                                             "sku",
+                                                            "product_name",
+                                                            "variant_name",
+                                                            "image_url",
                                                             "qty",
                                                             "term",
                                                             "display_unit_amount",
@@ -13872,6 +14026,21 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "number": {
                                                     "type": "string"
                                                 },
@@ -16381,6 +16550,118 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/admin/content/images": {
+            "get": {
+                "operationId": "content.images",
+                "tags": [
+                    "Content"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Published catalog images",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "string"
+                                                    },
+                                                    "label": {
+                                                        "type": "string"
+                                                    },
+                                                    "url": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "id",
+                                                    "label",
+                                                    "url"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                },
+                                                "page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id",
+                                                "page",
+                                                "last_page"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -20016,6 +20297,21 @@
                                             "items": {
                                                 "type": "object",
                                                 "properties": {
+                                                    "balance_preview": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "billable": {
+                                                                "type": "integer"
+                                                            },
+                                                            "unbilled": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "billable",
+                                                            "unbilled"
+                                                        ]
+                                                    },
                                                     "number": {
                                                         "type": "string"
                                                     },
@@ -20303,6 +20599,21 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "number": {
                                                     "type": "string"
                                                 },
@@ -20851,6 +21162,21 @@
                                             "items": {
                                                 "type": "object",
                                                 "properties": {
+                                                    "balance_preview": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "billable": {
+                                                                "type": "integer"
+                                                            },
+                                                            "unbilled": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "billable",
+                                                            "unbilled"
+                                                        ]
+                                                    },
                                                     "number": {
                                                         "type": "string"
                                                     },
@@ -21138,6 +21464,21 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "number": {
                                                     "type": "string"
                                                 },
@@ -21665,6 +22006,21 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "number": {
                                                     "type": "string"
                                                 },
@@ -22082,6 +22438,21 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "number": {
                                                     "type": "string"
                                                 },
@@ -22504,6 +22875,21 @@
                                         "data": {
                                             "type": "object",
                                             "properties": {
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "number": {
                                                     "type": "string"
                                                 },
@@ -23921,7 +24307,60 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "type": "object"
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "shipment_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "status": {
+                                                        "type": "string"
+                                                    },
+                                                    "tracking_number": {
+                                                        "type": "string"
+                                                    },
+                                                    "code": {
+                                                        "type": "string"
+                                                    },
+                                                    "message": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "shipment_number",
+                                                    "status"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
                                 }
                             }
                         }
@@ -24001,6 +24440,16 @@
                                 "schema": {
                                     "type": "string",
                                     "const": "private, no-store"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
                                 }
                             }
                         }
@@ -24927,6 +25376,21 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "customer_name": {
                                                     "type": [
                                                         "string",
@@ -25014,6 +25478,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "image_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "qty": {
                                                                 "type": "integer"
                                                             },
@@ -25031,6 +25501,15 @@
                                                             },
                                                             "cancelled_qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "packable_qty": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -25038,11 +25517,14 @@
                                                             "sku",
                                                             "name",
                                                             "variant",
+                                                            "image_url",
                                                             "qty",
                                                             "unit_amount",
                                                             "received_qty",
                                                             "shipped_qty",
-                                                            "cancelled_qty"
+                                                            "cancelled_qty",
+                                                            "weight_g",
+                                                            "packable_qty"
                                                         ]
                                                     }
                                                 },
@@ -26409,6 +26891,28 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "pending_proof": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "status": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "status"
+                                                        ]
+                                                    },
                                                     "latest_reconciliation_status": {
                                                         "type": [
                                                             "string",
@@ -26712,6 +27216,28 @@
                                                         "type": "string"
                                                     }
                                                 },
+                                                "pending_proof": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "status"
+                                                    ]
+                                                },
                                                 "latest_reconciliation_status": {
                                                     "type": [
                                                         "string",
@@ -26961,6 +27487,28 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "pending_proof": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "status"
+                                                    ]
                                                 },
                                                 "latest_reconciliation_status": {
                                                     "type": [
@@ -27232,6 +27780,28 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "pending_proof": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "status"
+                                                    ]
                                                 },
                                                 "latest_reconciliation_status": {
                                                     "type": [
@@ -27530,6 +28100,28 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "pending_proof": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "status"
+                                                    ]
                                                 },
                                                 "latest_reconciliation_status": {
                                                     "type": [
@@ -27838,6 +28430,28 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "pending_proof": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "status": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name",
+                                                            "status"
+                                                        ]
+                                                    },
                                                     "latest_reconciliation_status": {
                                                         "type": [
                                                             "string",
@@ -28097,6 +28711,28 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "pending_proof": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "status"
+                                                    ]
                                                 },
                                                 "latest_reconciliation_status": {
                                                     "type": [
@@ -28375,6 +29011,28 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "pending_proof": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "status"
+                                                    ]
                                                 },
                                                 "latest_reconciliation_status": {
                                                     "type": [
@@ -28668,6 +29326,28 @@
                                                     "items": {
                                                         "type": "string"
                                                     }
+                                                },
+                                                "pending_proof": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
+                                                        },
+                                                        "status": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "id",
+                                                        "name",
+                                                        "status"
+                                                    ]
                                                 },
                                                 "latest_reconciliation_status": {
                                                     "type": [
@@ -47909,6 +48589,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
                                                 "shipping_amount": {
                                                     "type": "integer"
                                                 },
@@ -47939,6 +48622,15 @@
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -47955,13 +48647,27 @@
                                                             },
                                                             "qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
                                                             "id",
                                                             "order_item_id",
                                                             "name",
-                                                            "qty"
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
                                                         ]
                                                     }
                                                 },
@@ -47994,6 +48700,7 @@
                                                 "carrier_label",
                                                 "service_code",
                                                 "tracking_number",
+                                                "shipping_at_checkout",
                                                 "shipping_amount",
                                                 "shipped_at",
                                                 "created_at",
@@ -48293,6 +49000,9 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "shipping_at_checkout": {
+                                                        "type": "boolean"
+                                                    },
                                                     "shipping_amount": {
                                                         "type": "integer"
                                                     },
@@ -48323,6 +49033,15 @@
                                                     "provider_order_state": {
                                                         "type": "string"
                                                     },
+                                                    "warehouse_id": {
+                                                        "type": "integer"
+                                                    },
+                                                    "warehouse_name": {
+                                                        "type": "string"
+                                                    },
+                                                    "weight_g": {
+                                                        "type": "integer"
+                                                    },
                                                     "items": {
                                                         "type": "array",
                                                         "items": {
@@ -48339,13 +49058,27 @@
                                                                 },
                                                                 "qty": {
                                                                     "type": "integer"
+                                                                },
+                                                                "sku": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "unit_weight_g": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
                                                                 }
                                                             },
                                                             "required": [
                                                                 "id",
                                                                 "order_item_id",
                                                                 "name",
-                                                                "qty"
+                                                                "qty",
+                                                                "sku",
+                                                                "unit_weight_g"
                                                             ]
                                                         }
                                                     },
@@ -48378,6 +49111,7 @@
                                                     "carrier_label",
                                                     "service_code",
                                                     "tracking_number",
+                                                    "shipping_at_checkout",
                                                     "shipping_amount",
                                                     "shipped_at",
                                                     "created_at",
@@ -48580,6 +49314,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
                                                 "shipping_amount": {
                                                     "type": "integer"
                                                 },
@@ -48610,6 +49347,15 @@
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -48626,13 +49372,27 @@
                                                             },
                                                             "qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
                                                             "id",
                                                             "order_item_id",
                                                             "name",
-                                                            "qty"
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
                                                         ]
                                                     }
                                                 },
@@ -48665,6 +49425,7 @@
                                                 "carrier_label",
                                                 "service_code",
                                                 "tracking_number",
+                                                "shipping_at_checkout",
                                                 "shipping_amount",
                                                 "shipped_at",
                                                 "created_at",
@@ -48777,6 +49538,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
                                                 "shipping_amount": {
                                                     "type": "integer"
                                                 },
@@ -48807,6 +49571,15 @@
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -48823,13 +49596,27 @@
                                                             },
                                                             "qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
                                                             "id",
                                                             "order_item_id",
                                                             "name",
-                                                            "qty"
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
                                                         ]
                                                     }
                                                 },
@@ -48862,6 +49649,7 @@
                                                 "carrier_label",
                                                 "service_code",
                                                 "tracking_number",
+                                                "shipping_at_checkout",
                                                 "shipping_amount",
                                                 "shipped_at",
                                                 "created_at",
@@ -49024,6 +49812,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
                                                 "shipping_amount": {
                                                     "type": "integer"
                                                 },
@@ -49054,6 +49845,15 @@
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -49070,13 +49870,27 @@
                                                             },
                                                             "qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
                                                             "id",
                                                             "order_item_id",
                                                             "name",
-                                                            "qty"
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
                                                         ]
                                                     }
                                                 },
@@ -49109,6 +49923,7 @@
                                                 "carrier_label",
                                                 "service_code",
                                                 "tracking_number",
+                                                "shipping_at_checkout",
                                                 "shipping_amount",
                                                 "shipped_at",
                                                 "created_at",
@@ -49261,6 +50076,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
                                                 "shipping_amount": {
                                                     "type": "integer"
                                                 },
@@ -49291,6 +50109,15 @@
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -49307,13 +50134,27 @@
                                                             },
                                                             "qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
                                                             "id",
                                                             "order_item_id",
                                                             "name",
-                                                            "qty"
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
                                                         ]
                                                     }
                                                 },
@@ -49346,6 +50187,7 @@
                                                 "carrier_label",
                                                 "service_code",
                                                 "tracking_number",
+                                                "shipping_at_checkout",
                                                 "shipping_amount",
                                                 "shipped_at",
                                                 "created_at",
@@ -49493,6 +50335,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
                                                 "shipping_amount": {
                                                     "type": "integer"
                                                 },
@@ -49523,6 +50368,15 @@
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -49539,13 +50393,27 @@
                                                             },
                                                             "qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
                                                             "id",
                                                             "order_item_id",
                                                             "name",
-                                                            "qty"
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
                                                         ]
                                                     }
                                                 },
@@ -49578,6 +50446,7 @@
                                                 "carrier_label",
                                                 "service_code",
                                                 "tracking_number",
+                                                "shipping_at_checkout",
                                                 "shipping_amount",
                                                 "shipped_at",
                                                 "created_at",
@@ -49734,6 +50603,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
                                                 "shipping_amount": {
                                                     "type": "integer"
                                                 },
@@ -49764,6 +50636,15 @@
                                                 "provider_order_state": {
                                                     "type": "string"
                                                 },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -49780,13 +50661,27 @@
                                                             },
                                                             "qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
                                                             }
                                                         },
                                                         "required": [
                                                             "id",
                                                             "order_item_id",
                                                             "name",
-                                                            "qty"
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
                                                         ]
                                                     }
                                                 },
@@ -49819,6 +50714,7 @@
                                                 "carrier_label",
                                                 "service_code",
                                                 "tracking_number",
+                                                "shipping_at_checkout",
                                                 "shipping_amount",
                                                 "shipped_at",
                                                 "created_at",
@@ -53304,6 +54200,9 @@
                                                                 "confirmed_qty"
                                                             ]
                                                         }
+                                                    },
+                                                    "has_open_allocations": {
+                                                        "type": "boolean"
                                                     }
                                                 },
                                                 "required": [
@@ -53323,7 +54222,8 @@
                                                     "transport_estimate",
                                                     "import_estimate",
                                                     "terms",
-                                                    "variants"
+                                                    "variants",
+                                                    "has_open_allocations"
                                                 ]
                                             }
                                         },
@@ -53745,6 +54645,9 @@
                                                             "confirmed_qty"
                                                         ]
                                                     }
+                                                },
+                                                "has_open_allocations": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -53764,7 +54667,8 @@
                                                 "transport_estimate",
                                                 "import_estimate",
                                                 "terms",
-                                                "variants"
+                                                "variants",
+                                                "has_open_allocations"
                                             ]
                                         },
                                         "meta": {
@@ -54063,6 +54967,9 @@
                                                             "confirmed_qty"
                                                         ]
                                                     }
+                                                },
+                                                "has_open_allocations": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -54082,7 +54989,8 @@
                                                 "transport_estimate",
                                                 "import_estimate",
                                                 "terms",
-                                                "variants"
+                                                "variants",
+                                                "has_open_allocations"
                                             ]
                                         },
                                         "meta": {
@@ -54457,6 +55365,9 @@
                                                             "confirmed_qty"
                                                         ]
                                                     }
+                                                },
+                                                "has_open_allocations": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -54476,7 +55387,8 @@
                                                 "transport_estimate",
                                                 "import_estimate",
                                                 "terms",
-                                                "variants"
+                                                "variants",
+                                                "has_open_allocations"
                                             ]
                                         },
                                         "meta": {
@@ -54675,6 +55587,177 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/admin/preorder-campaigns/{number}/customers": {
+            "get": {
+                "operationId": "preorders.staff.customers",
+                "tags": [
+                    "StaffCampaign"
+                ],
+                "parameters": [
+                    {
+                        "name": "number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Customers by campaign",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "name": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "orders": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "number": {
+                                                                    "type": "string"
+                                                                },
+                                                                "payment_status": {
+                                                                    "type": "string"
+                                                                },
+                                                                "items": {
+                                                                    "type": "array",
+                                                                    "items": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "name": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "variant": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "sku": {
+                                                                                "type": [
+                                                                                    "string",
+                                                                                    "null"
+                                                                                ]
+                                                                            },
+                                                                            "qty": {
+                                                                                "type": "integer"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "name",
+                                                                            "variant",
+                                                                            "sku",
+                                                                            "qty"
+                                                                        ]
+                                                                    }
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "number",
+                                                                "payment_status",
+                                                                "items"
+                                                            ]
+                                                        }
+                                                    }
+                                                },
+                                                "required": [
+                                                    "name",
+                                                    "orders"
+                                                ]
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                },
+                                                "page": {
+                                                    "type": "integer"
+                                                },
+                                                "per_page": {
+                                                    "type": "integer"
+                                                },
+                                                "last_page": {
+                                                    "type": "integer"
+                                                },
+                                                "total": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id",
+                                                "page",
+                                                "per_page",
+                                                "last_page",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 }
             }
@@ -55072,6 +56155,9 @@
                                                             "confirmed_qty"
                                                         ]
                                                     }
+                                                },
+                                                "has_open_allocations": {
+                                                    "type": "boolean"
                                                 }
                                             },
                                             "required": [
@@ -55091,7 +56177,8 @@
                                                 "transport_estimate",
                                                 "import_estimate",
                                                 "terms",
-                                                "variants"
+                                                "variants",
+                                                "has_open_allocations"
                                             ]
                                         },
                                         "meta": {
@@ -57118,6 +58205,21 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "balance_preview": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "billable": {
+                                                                "type": "integer"
+                                                            },
+                                                            "unbilled": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "billable",
+                                                            "unbilled"
+                                                        ]
+                                                    },
                                                     "customer_name": {
                                                         "type": [
                                                             "string",
@@ -57205,6 +58307,12 @@
                                                                         "null"
                                                                     ]
                                                                 },
+                                                                "image_url": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                },
                                                                 "qty": {
                                                                     "type": "integer"
                                                                 },
@@ -57222,6 +58330,15 @@
                                                                 },
                                                                 "cancelled_qty": {
                                                                     "type": "integer"
+                                                                },
+                                                                "weight_g": {
+                                                                    "type": [
+                                                                        "integer",
+                                                                        "null"
+                                                                    ]
+                                                                },
+                                                                "packable_qty": {
+                                                                    "type": "integer"
                                                                 }
                                                             },
                                                             "required": [
@@ -57229,11 +58346,14 @@
                                                                 "sku",
                                                                 "name",
                                                                 "variant",
+                                                                "image_url",
                                                                 "qty",
                                                                 "unit_amount",
                                                                 "received_qty",
                                                                 "shipped_qty",
-                                                                "cancelled_qty"
+                                                                "cancelled_qty",
+                                                                "weight_g",
+                                                                "packable_qty"
                                                             ]
                                                         }
                                                     },
@@ -57642,6 +58762,21 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "customer_name": {
                                                     "type": [
                                                         "string",
@@ -57729,6 +58864,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "image_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "qty": {
                                                                 "type": "integer"
                                                             },
@@ -57746,6 +58887,15 @@
                                                             },
                                                             "cancelled_qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "packable_qty": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -57753,11 +58903,14 @@
                                                             "sku",
                                                             "name",
                                                             "variant",
+                                                            "image_url",
                                                             "qty",
                                                             "unit_amount",
                                                             "received_qty",
                                                             "shipped_qty",
-                                                            "cancelled_qty"
+                                                            "cancelled_qty",
+                                                            "weight_g",
+                                                            "packable_qty"
                                                         ]
                                                     }
                                                 },
@@ -58233,6 +59386,21 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "balance_preview": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "billable": {
+                                                            "type": "integer"
+                                                        },
+                                                        "unbilled": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "billable",
+                                                        "unbilled"
+                                                    ]
+                                                },
                                                 "customer_name": {
                                                     "type": [
                                                         "string",
@@ -58320,6 +59488,12 @@
                                                                     "null"
                                                                 ]
                                                             },
+                                                            "image_url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
                                                             "qty": {
                                                                 "type": "integer"
                                                             },
@@ -58337,6 +59511,15 @@
                                                             },
                                                             "cancelled_qty": {
                                                                 "type": "integer"
+                                                            },
+                                                            "weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "packable_qty": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -58344,11 +59527,14 @@
                                                             "sku",
                                                             "name",
                                                             "variant",
+                                                            "image_url",
                                                             "qty",
                                                             "unit_amount",
                                                             "received_qty",
                                                             "shipped_qty",
-                                                            "cancelled_qty"
+                                                            "cancelled_qty",
+                                                            "weight_g",
+                                                            "packable_qty"
                                                         ]
                                                     }
                                                 },
@@ -59532,6 +60718,18 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "variant": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "thumbnail_url": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "warehouse_name": {
                                                         "type": "string"
                                                     },
@@ -59550,6 +60748,8 @@
                                                     "order_number",
                                                     "name",
                                                     "sku",
+                                                    "variant",
+                                                    "thumbnail_url",
                                                     "warehouse_name",
                                                     "received_qty",
                                                     "shipped_qty",
@@ -67007,6 +68207,16 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "order_item_ids": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "maxLength": 64
+                                        },
+                                        "minItems": 1,
+                                        "maxItems": 200,
+                                        "uniqueItems": true
+                                    },
                                     "courier_name": {
                                         "type": "string",
                                         "maxLength": 80
