@@ -20,8 +20,12 @@ const { action, ask, finish } = useCaseAction(base, async () => {
   edit.value = undefined
   await refresh()
 })
-function open(row?: Entry) {
-  edit.value = row ? { ...row } : { id: 0, version: 0, title: '', slug: '', type: 'PAGE', body: '', status: 'DRAFT', sort_order: 0, publish_at: null, media_id: null }
+const editorHeading = ref<HTMLElement>()
+async function open(row?: Entry, type: Entry['type'] = 'PAGE') {
+  preview.value = undefined
+  edit.value = row ? { ...row } : { id: 0, version: 0, title: '', slug: '', type, body: '', status: 'DRAFT', sort_order: 0, publish_at: null, media_id: null }
+  await nextTick()
+  editorHeading.value?.focus()
 }
 function save() {
   if (!edit.value) return
@@ -35,6 +39,24 @@ function save() {
     <h1 class="text-2xl font-bold">
       Konten Storefront
     </h1>
+    <UCard>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h2 class="font-semibold">
+            Banner beranda
+          </h2>
+          <p class="max-w-prose text-sm text-muted">
+            Banner terbit tampil di bagian atas beranda. Pelanggan dapat membuka gambar untuk membaca isi konten. Angka urutan terkecil tampil lebih dulu.
+          </p>
+        </div>
+        <UButton
+          v-if="can('content.entry.create')"
+          label="Buat banner"
+          icon="i-lucide-image-plus"
+          @click="open(undefined, 'BANNER')"
+        />
+      </div>
+    </UCard>
     <InventoryListTable
       title="Halaman, FAQ dan banner"
       :rows="data?.data ?? []"
@@ -60,7 +82,7 @@ function save() {
         <AdminRowAction
           :label="`Pratinjau ${item.title}`"
           icon="i-lucide-eye"
-          @click="preview = item"
+          @click="preview = item; edit = undefined"
         />
         <AdminRowAction
           v-if="can('content.entry.update')"
@@ -71,6 +93,12 @@ function save() {
       </template>
     </InventoryListTable>
     <UCard v-if="preview">
+      <ContentBannerPreview
+        v-if="preview.type === 'BANNER' && preview.media_id"
+        :key="preview.media_id"
+        :media="preview.media_id"
+        :title="preview.title"
+      />
       <h2>{{ preview.title }}</h2>
       <div v-html="preview.body" />
       <UButton
@@ -80,9 +108,16 @@ function save() {
     </UCard>
     <form
       v-if="edit"
-      class="grid gap-3"
+      class="grid gap-4 rounded-lg border border-default p-5"
       @submit.prevent="save"
     >
+      <h2
+        ref="editorHeading"
+        tabindex="-1"
+        class="font-semibold"
+      >
+        {{ edit.type === 'BANNER' ? 'Editor banner beranda' : 'Editor konten' }}
+      </h2>
       <UFormField label="Judul">
         <UInput
           v-model="edit.title"
@@ -111,12 +146,7 @@ function save() {
           :rows="7"
         />
       </UFormField>
-      <UFormField label="ID gambar katalog terbit">
-        <UInput
-          :model-value="edit.media_id ?? undefined"
-          @update:model-value="edit.media_id = String($event)"
-        />
-      </UFormField>
+      <ContentImagePicker v-model="edit.media_id" />
       <UFormField label="Urutan">
         <UInput
           v-model="edit.sort_order"
@@ -139,8 +169,15 @@ function save() {
           @update:model-value="edit.publish_at = String($event)"
         />
       </UFormField>
+      <p
+        v-if="edit.type === 'BANNER' && edit.status === 'PUBLISHED' && !edit.media_id"
+        class="text-sm"
+      >
+        Pilih gambar untuk menerbitkan banner.
+      </p>
       <div class="flex gap-2">
         <UButton
+          :disabled="edit.type === 'BANNER' && edit.status === 'PUBLISHED' && !edit.media_id"
           type="submit"
           label="Simpan"
         /><UButton

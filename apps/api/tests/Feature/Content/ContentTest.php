@@ -43,3 +43,13 @@ it('keeps drafts and scheduled changes private and archives the effective page',
     $api('PATCH', "content/$id", ['version' => 4, 'status' => 'ARCHIVED'])->assertOk();
     $live()->assertNotFound();
 });
+
+it('requires a published image to publish a homepage banner', function () {
+    $api = $this->api;
+    $api('GET', 'content/images')->assertForbidden();
+    $this->actor->assignRole('content_manager');
+    $api('GET', 'content/images')->assertOk()->assertJsonCount(0, 'data');
+    $id = $api('POST', 'content', ['slug' => 'banner', 'title' => 'Banner', 'type' => 'BANNER', 'body' => 'Isi banner'])->assertCreated()->json('data.id');
+    $api('PATCH', "content/$id", ['version' => 1, 'status' => 'PUBLISHED'])->assertUnprocessable();
+    $this->getJson('/api/v1/content/banner')->assertNotFound();
+});

@@ -41,6 +41,9 @@ final class ContentEntries
             throw ValidationException::withMessages(['slug' => 'Slug tersimpan tidak dapat diubah.']);
         }
         $media = array_key_exists('media_id', $data) ? $data['media_id'] : ($old->media_id ?? null);
+        if (($data['type'] ?? $old->type ?? null) === 'BANNER' && $status === 'PUBLISHED' && $media === null) {
+            throw ValidationException::withMessages(['media_id' => 'Pilih gambar sebelum menerbitkan banner beranda.']);
+        }
         if ($media !== null && self::mediaUrl($media) === null && ($status === 'PUBLISHED' || isset($data['media_id']))) {
             throw ValidationException::withMessages(['media_id' => 'Pilih gambar katalog yang sudah terbit.']);
         }

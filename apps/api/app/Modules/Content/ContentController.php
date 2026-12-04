@@ -3,6 +3,7 @@
 namespace App\Modules\Content;
 
 use App\Modules\Catalog\CatalogAdmin;
+use App\Modules\Catalog\ProductDirectory;
 use App\Modules\Foundation\Http\CaseResponses;
 use App\Support\Http\ApiInput;
 use App\Support\Http\ApiResponse;
@@ -10,6 +11,7 @@ use Dedoc\Scramble\Attributes\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 final class ContentController
 {
@@ -20,6 +22,22 @@ final class ContentController
     public const LIST = 'array{success:bool,message:string,data:list<'.self::ENTRY.'>,meta:array{request_id:string,page:int,last_page:int,total:int,per_page:int}}';
 
     public const RULES = ['slug' => 'sometimes|required|string|max:160|'.CatalogAdmin::SLUG, 'type' => 'sometimes|required|string|in:PAGE,FAQ,BANNER,FEATURED', 'title' => 'sometimes|required|string|max:160', 'body' => 'sometimes|required|string|max:20000', 'status' => 'sometimes|required|string|in:DRAFT,PUBLISHED,ARCHIVED', 'sort_order' => 'sometimes|integer|min:0|max:100000', 'publish_at' => 'nullable|date', 'media_id' => 'nullable|string|ulid'];
+
+    #[Response(200, 'Published catalog images', type: 'array{success:bool,message:string,data:list<array{id:string,label:string,url:string}>,meta:array{request_id:string,page:int,last_page:int}}')]
+    public function images(Request $request): JsonResponse
+    {
+        $filters = $request->validate([...ApiInput::PAGE, 'id' => 'sometimes|required|string|ulid']);
+        ApiInput::fields($request, $filters);
+        $page = ProductDirectory::publicMedia()->join('products as p', 'p.id', '=', 'm.product_id')
+            ->when(isset($filters['id']), fn ($query) => $query->where('f.public_id', $filters['id']))
+            ->select('f.public_id', 'p.name', 'm.alt', 'm.published_key')->paginate($filters['per_page'] ?? 12);
+        $images = $page->getCollection()->map(fn ($row) => [
+            'id' => $row->public_id, 'label' => $row->alt ?: $row->name,
+            'url' => Storage::disk('catalog')->url($row->published_key),
+        ]);
+
+        return ApiResponse::success($images, meta: ['page' => $page->currentPage(), 'last_page' => $page->lastPage()]);
+    }
 
     #[Response(200, 'Published navigation and homepage entries', type: 'array{success:bool,message:string,data:list<array{slug:string,type:string,title:string,media_url:string|null}>,meta:array{request_id:string,page:int,last_page:int}}')]
     public function directory(Request $request): JsonResponse
