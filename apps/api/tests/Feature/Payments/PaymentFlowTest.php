@@ -1070,6 +1070,7 @@ it('uses the review timeout without shortening the original order and stock dead
 });
 
 it('keeps submitted proofs reviewable without a deadline by default', function () {
+    DB::statement("SET TIME ZONE 'Asia/Jakarta'");
     $number = ($this->open)();
     ($this->write)("payments/$number/proofs", ['file_id' => ($this->file)($number)])->assertOk();
     expect(DB::table('payments')->value('expires_at'))->toStartWith('9999-12-31');

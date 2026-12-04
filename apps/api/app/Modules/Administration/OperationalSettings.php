@@ -13,7 +13,7 @@ final class OperationalSettings
     }
 
     /** Kept separate from the hold hours so an older release still reads a bounded hold. */
-    public const UNLIMITED_UNTIL = '9999-12-31T23:59:59Z';
+    public const UNLIMITED_UNTIL = '9999-12-31T00:00:00Z';
 
     public static function verificationDeadline(Carbon $from): string
     {
