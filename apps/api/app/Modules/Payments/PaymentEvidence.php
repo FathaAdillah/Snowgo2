@@ -13,9 +13,15 @@ final class PaymentEvidence implements FileOwnerPolicy
         if ($staff || $collection !== 'payment_proof') {
             return null;
         }
-        $query = DB::table('payments')->where(['number' => $reference, 'user_id' => $actor->id])->whereIn('status', ['UNPAID', 'WAITING_CONFIRMATION'])->whereRaw('expires_at > clock_timestamp()');
+        $query = DB::table('payments')->where(['number' => $reference, 'user_id' => $actor->id])->where(['status' => 'UNPAID', 'provider' => 'MANUAL'])->whereRaw('expires_at > clock_timestamp()');
 
-        return (DB::transactionLevel() ? $query->sharedLock() : $query)->value('id');
+        $id = (DB::transactionLevel() ? $query->lockForUpdate() : $query)->value('id');
+        if ($id && DB::table('stored_files')->where(['owner_type' => 'payment', 'owner_id' => $id, 'collection' => $collection])
+            ->whereIn('status', ['QUARANTINED', 'SCANNING', 'READY'])->exists()) {
+            throw new \App\Support\Http\ApiProblem(409, 'PROOF_ALREADY_UPLOADED', 'Bukti sudah diunggah. Muat ulang halaman untuk melihat statusnya.');
+        }
+
+        return $id;
     }
 
     public function canView(User $actor, bool $staff, int $ownerId, string $collection): bool

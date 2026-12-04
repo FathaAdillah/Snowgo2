@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 final class PaymentData
 {
-    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,order_numbers:list<string>,customer_name:string|null,created_at:string,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,latest_reconciliation_status?:string|null,history?:list<array{from_status:string|null,to_status:string,occurred_at:string,actor_name:string|null,reason_code:string|null}>,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string,provider_expires_at?:string|null';
+    public const FIELDS = 'number:string,status:string,amount:int,currency:string,provider:string,channel:string|null,external_ref:string|null,invoice_numbers:list<string>,order_numbers:list<string>,customer_name:string|null,created_at:string,expires_at:string,submitted_at:string|null,verified_at:string|null,claim_until:string|null,claimed_by_me:bool,reason_code:string|null,proof_ids:list<string>,pending_proof?:array{id:string,name:string|null,status:string},latest_reconciliation_status?:string|null,history?:list<array{from_status:string|null,to_status:string,occurred_at:string,actor_name:string|null,reason_code:string|null}>,bank_code?:string,holder_name?:string,account_number?:string,payment_id?:string,qr_string?:string,payment_url?:string,provider_expires_at?:string|null';
 
     public const ONE = 'array{success:bool,message:string,data:array{'.self::FIELDS.'},meta:array{request_id:string}}';
 
@@ -57,6 +57,16 @@ final class PaymentData
         $p = self::rows($staff ? null : $actor->id)->where('p.number', $number)->first() ?? abort(404);
 
         $data = self::present($p, $actor->id, ! $staff, ! $staff || $actor->can('payments.proof.view'));
+        if (! $staff && $p->provider === 'MANUAL' && in_array($p->status, ['UNPAID', 'WAITING_CONFIRMATION'], true)) {
+            $pending = DB::table('stored_files')->where(['owner_type' => 'payment', 'owner_id' => $p->id,
+                'collection' => 'payment_proof', 'uploaded_by' => $actor->id])
+                ->whereIn('status', ['QUARANTINED', 'SCANNING', 'READY'])
+                ->whereNotIn('id', DB::table('payment_proofs')->where('payment_id', $p->id)->select('file_id'))
+                ->orderByDesc('id')->first(['public_id as id', 'original_name as name', 'status']);
+            if ($pending) {
+                $data['pending_proof'] = $pending;
+            }
+        }
         if ($staff && $p->provider === 'KOMERCE' && $actor->can('payments.reconciliation.view')) {
             $data['latest_reconciliation_status'] = DB::table('payment_reconciliations')->where('payment_id', $p->id)->orderByDesc('id')->value('status');
         }

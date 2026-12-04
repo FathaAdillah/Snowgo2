@@ -186,13 +186,10 @@ final class PaymentFlow
         if (DB::table('payment_proofs')->where('file_id', $ready->id)->exists()) {
             return;
         }
-        $proof = DB::table('payment_proofs')->insertGetId(['payment_id' => $p->id, 'file_id' => $ready->id, 'submitted_by' => $actor]);
-        if ($p->submitted_at !== null) {
-            app(Journal::class)->audit('PaymentProofAdded', Subject::Payment, $p->id, $actor);
-            app(Outbox::class)->record('PaymentProofAdded', 'payment', $p->id, ['proof_id' => $proof]);
-
-            return;
+        if ($p->status !== 'UNPAID' || $p->submitted_at !== null) {
+            throw self::invalid();
         }
+        $proof = DB::table('payment_proofs')->insertGetId(['payment_id' => $p->id, 'file_id' => $ready->id, 'submitted_by' => $actor]);
         $submitted = now();
         $newDue = OperationalSettings::verificationDeadline($submitted);
         $deadline = $newDue;

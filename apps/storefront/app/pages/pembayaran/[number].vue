@@ -58,7 +58,7 @@ async function cancel() {
 </script>
 
 <template>
-  <section class="stack">
+  <section class="stack payment-page">
     <StoreHeading
       section="Pusat pembayaran"
       title="Instruksi pembayaran"
@@ -69,10 +69,12 @@ async function cancel() {
       @retry="refresh()"
     >
       <template v-if="payment">
-        <div class="panel stack">
+        <div class="panel stack payment-details">
           <h2>{{ payment.number }}</h2>
-          <p><OrderStatusBadge :value="payment.status" /> · Batas waktu {{ paymentDeadline?.startsWith('9999') ? 'tanpa batas' : paymentDeadline }}</p>
-          <strong>{{ rupiah(payment.amount) }}</strong>
+          <p><OrderStatusBadge :value="payment.status" /> · Batas waktu {{ paymentDeadline?.startsWith('9999') ? 'tanpa batas' : paymentDeadline ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(paymentDeadline)) + ' WIB' : 'Belum tersedia' }}</p>
+          <div class="payment-amount">
+            <small>Nominal pembayaran</small><strong>{{ rupiah(payment.amount) }}</strong>
+          </div>
           <div
             v-if="payment.provider === 'KOMERCE'"
             class="stack"
@@ -123,11 +125,15 @@ async function cancel() {
           />
         </section>
         <section
-          v-else-if="manualPayment && ['UNPAID', 'WAITING_CONFIRMATION'].includes(payment.status)"
+          v-else-if="manualPayment && payment.status === 'UNPAID'"
           class="panel stack"
         >
           <h2>Bukti transfer</h2>
           <PrivateEvidence
+            :key="payment.number + ':' + (payment.proof_ids?.length ?? 0)"
+            :initial="payment.pending_proof"
+            :locked="busy"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
             owner="payment"
             :number="payment.number"
             collection="payment_proof"
@@ -137,23 +143,45 @@ async function cancel() {
             :disabled="busy || !proof"
             @click="run(submit, 'Bukti dikirim untuk diperiksa finance.')"
           >
-            Kirim bukti yang sudah diperiksa
+            {{ busy && proof ? 'Mengirim bukti...' : 'Kirim bukti pembayaran' }}
           </button>
         </section>
-        <button
-          v-if="payment.status === 'UNPAID'"
-          class="subtle"
-          :disabled="busy"
-          @click="cancel"
+        <section
+          v-else-if="manualPayment && ['WAITING_CONFIRMATION', 'UNDER_REVIEW', 'PAID', 'REJECTED'].includes(payment.status)"
+          class="panel stack"
         >
-          Batalkan instruksi
-        </button>
-        <button
-          class="subtle"
-          @click="refresh()"
-        >
-          Perbarui status
-        </button>
+          <h2>Bukti transfer</h2>
+          <div role="status">
+            <strong v-if="payment.status === 'PAID'">Bukti pembayaran terverifikasi</strong>
+            <strong v-else-if="payment.status === 'REJECTED'">Bukti pembayaran ditolak</strong>
+            <strong v-else-if="payment.status === 'UNDER_REVIEW'">Bukti sedang diperiksa oleh Finance</strong>
+            <strong v-else>Bukti sudah diterima dan menunggu pemeriksaan Finance</strong>
+          </div>
+          <template v-if="payment.status === 'REJECTED'">
+            <p>Buka tagihan untuk membuat instruksi pembayaran baru dan mengunggah bukti pengganti.</p>
+            <NuxtLink
+              v-for="invoice in payment.invoice_numbers"
+              :key="invoice"
+              :to="'/invoice/' + invoice"
+            >Kirim ulang bukti untuk {{ invoice }}</NuxtLink>
+          </template>
+        </section>
+        <div class="actions">
+          <button
+            v-if="payment.status === 'UNPAID'"
+            class="subtle"
+            :disabled="busy"
+            @click="cancel"
+          >
+            Batalkan instruksi
+          </button>
+          <button
+            class="subtle"
+            @click="refresh()"
+          >
+            Perbarui status
+          </button>
+        </div>
       </template>
     </StoreResult>
     <p
@@ -170,3 +198,10 @@ async function cancel() {
     </p>
   </section>
 </template>
+
+<style scoped>
+.payment-page { max-width:60rem; margin-inline:auto; }
+.payment-details h2 { font-size:1.1rem; overflow-wrap:anywhere; }
+.payment-amount { display:grid; gap:var(--s1); padding-block:var(--s4); border-block:1px solid var(--edge); }
+.payment-amount strong { font:600 clamp(1.6rem,4vw,2.1rem)/1.2 var(--display); }
+</style>
