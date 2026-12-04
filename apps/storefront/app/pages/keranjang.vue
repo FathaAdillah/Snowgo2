@@ -118,11 +118,10 @@ async function checkout(event: MouseEvent) {
 
 <template>
   <section class="stack checkout-page">
-    <StoreHeading
-      section="Belanja / Checkout"
-      title="Keranjang"
-      description="Periksa varian, jumlah, dan pembayaran sebelum mengonfirmasi pesanan."
-    />
+    <header class="cart-header">
+      <h1>Keranjang belanja</h1>
+      <NuxtLink to="/shop">Lanjut belanja</NuxtLink>
+    </header>
     <p
       ref="errorSummary"
       :class="{ 'sr-only': !problem }"
@@ -159,60 +158,90 @@ async function checkout(event: MouseEvent) {
       empty-label="Keranjang masih kosong."
       @retry="refresh()"
     >
-      <template v-if="data">
-        <article
-          v-for="item in data.data.items"
-          :key="item.id"
-          class="list-row"
-        >
-          <div>
-            <h3>{{ item.sku }}</h3>
-            <small>{{ item.campaign_slug ? 'Preorder' : 'Siap kirim' }} · {{ item.term === 'DEPOSIT' ? 'DP' : 'Penuh' }}</small>
-            <p>{{ rupiah(item.display_unit_amount) }}</p>
-            <p v-if="item.availability !== 'AVAILABLE'">
-              {{ item.availability === 'PRICE_CHANGED' ? 'Harga berubah. Periksa harga di pratinjau checkout.' : 'Penawaran tidak tersedia.' }}
-            </p>
-          </div>
-          <form
-            class="filters"
-            @submit.prevent="change(item.id, false)"
+      <div
+        v-if="data"
+        class="checkout-layout"
+      >
+        <section class="panel cart-items">
+          <h2>Produk pesanan</h2>
+          <article
+            v-for="item in data.data.items"
+            :key="item.id"
+            class="cart-item"
           >
-            <label>Jumlah<input
-              v-model.number="quantities[item.id]"
-              :aria-describedby="'qty-hint-' + item.id"
-              required
-              type="number"
-              min="1"
-              max="10000"
+            <div class="cart-product">
+              <img
+                v-if="item.image_url"
+                :src="item.image_url"
+                alt=""
+                width="80"
+                height="80"
+                class="cart-photo"
+                loading="lazy"
+              >
+              <div>
+                <h3>{{ item.product_name || item.sku }}</h3>
+                <p
+                  v-if="item.variant_name"
+                  class="variant"
+                >
+                  {{ item.variant_name }}
+                </p>
+                <small>{{ item.campaign_slug ? 'Preorder' : 'Siap kirim' }} · {{ item.term === 'DEPOSIT' ? 'DP' : 'Penuh' }}</small>
+                <p class="unit-price">
+                  {{ rupiah(item.display_unit_amount) }} <small>/ unit</small>
+                </p>
+                <p v-if="item.availability !== 'AVAILABLE'">
+                  {{ item.availability === 'PRICE_CHANGED' ? 'Harga berubah. Periksa harga di pratinjau checkout.' : 'Penawaran tidak tersedia.' }}
+                </p>
+              </div>
+            </div>
+            <form
+              class="item-actions"
+              @submit.prevent="change(item.id, false)"
             >
-              <small :id="'qty-hint-' + item.id">Masukkan 1–10.000 unit untuk {{ item.sku }}.</small>
-            </label>
-            <button :disabled="busy">
-              Simpan
-            </button>
-            <button
-              type="button"
-              class="subtle"
-              :disabled="busy"
-              @click="change(item.id, true)"
-            >
-              Hapus
-            </button>
-          </form>
-        </article>
+              <label>Jumlah<input
+                v-model.number="quantities[item.id]"
+                :aria-label="'Jumlah untuk ' + (item.product_name || item.sku)"
+                required
+                type="number"
+                min="1"
+                max="10000"
+              >
+              </label>
+              <button
+                class="save-qty"
+                :disabled="busy || quantities[item.id] === item.qty"
+              >
+                Simpan
+              </button>
+              <button
+                type="button"
+                class="subtle"
+                :disabled="busy"
+                @click="change(item.id, true)"
+              >
+                Hapus
+              </button>
+            </form>
+          </article>
+        </section>
         <div
           ref="checkoutPanel"
-          class="panel stack"
+          class="panel stack checkout-summary"
         >
-          <h2>Checkout</h2>
-          <p>Perkiraan harga produk {{ rupiah(data.data.estimated_total_amount) }}</p>
+          <h2>Ringkasan pesanan</h2>
+          <div class="amount-row">
+            <span>Estimasi subtotal produk</span><strong>{{ rupiah(data.data.estimated_total_amount) }}</strong>
+          </div>
           <AddressSelect
             v-model="address"
             :error="fieldErrors.address_id?.join(' ')"
           />
-          <div>
+          <div v-if="!activeQuote?.quote_hash">
             <button
               ref="initialQuoteButton"
+              class="quote-button"
               type="button"
               :aria-disabled="busy || !address"
               @click="quote()"
@@ -244,24 +273,36 @@ async function checkout(event: MouseEvent) {
             <article
               v-for="g in preview.groups"
               :key="g.campaign_slug || g.method"
-              class="list-row"
+              class="quote-group"
             >
               <div>
                 <h3>{{ g.campaign_slug ? 'Preorder' : 'Siap kirim' }}</h3>
-                <small>Barang {{ rupiah(g.subtotal_amount) }} · Diskon {{ rupiah(g.discount_amount) }} · Pajak {{ rupiah(g.tax_amount) }}</small>
-                <p v-if="g.method === 'READY_TO_SHIP'">
-                  Ongkir {{ rupiah(g.shipping_amount) }} sudah termasuk dalam tagihan ini.
-                </p>
-                <p v-else>
-                  Ongkir lokal preorder ditagihkan terpisah setelah kamu menyetujui biaya pengiriman.
-                </p>
+                <dl class="charge-lines">
+                  <div><dt>Produk</dt><dd>{{ rupiah(g.subtotal_amount) }}</dd></div>
+                  <div v-if="g.discount_amount">
+                    <dt>Diskon</dt><dd>-{{ rupiah(g.discount_amount) }}</dd>
+                  </div>
+                  <div v-if="g.tax_amount">
+                    <dt>Pajak</dt><dd>{{ rupiah(g.tax_amount) }}</dd>
+                  </div>
+                </dl>
+                <div class="amount-row">
+                  <span>Ongkir domestik</span>
+                  <strong>{{ activeQuote?.quote_hash ? rupiah(g.shipping_amount) : 'Pilih layanan pengiriman' }}</strong>
+                </div>
               </div>
-              <div>
-                {{ rupiah(g.total_amount) }}<small>Bayar sekarang {{ rupiah(g.due_now_amount) }}</small>
+              <div class="amount-row">
+                <span>{{ activeQuote?.quote_hash ? 'Total' : 'Subtotal sebelum ongkir' }}</span><strong>{{ rupiah(g.total_amount) }}</strong>
+              </div>
+              <div
+                v-if="activeQuote?.quote_hash"
+                class="amount-row due-now"
+              >
+                <span>Bayar sekarang</span><strong>{{ rupiah(g.due_now_amount) }}</strong>
               </div>
             </article>
             <template v-if="activeQuote?.quote_hash">
-              <p>Penawaran berlaku sampai {{ activeQuote.expires_at }}</p>
+              <p>Penawaran berlaku sampai {{ new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(activeQuote.expires_at)) }} WIB</p>
               <label>Catatan pesanan<textarea
                 v-model="notes"
                 :aria-invalid="fieldErrors.notes ? true : undefined"
@@ -282,13 +323,40 @@ async function checkout(event: MouseEvent) {
             </template>
           </template>
         </div>
-      </template>
+      </div>
     </StoreResult>
-    <NuxtLink to="/shop">Lanjut belanja →</NuxtLink>
   </section>
 </template>
 
 <style scoped>
+.cart-header, .amount-row, .charge-lines div { display:flex; align-items:baseline; justify-content:space-between; gap:var(--s4); }
+.cart-header { flex-wrap:wrap; }
+.cart-header a { color:var(--action); }
+.checkout-layout { display:grid; align-items:start; gap:var(--s5); }
+.checkout-layout > * { min-width:0; }
+.cart-items, .checkout-summary { padding:clamp(16px, 2.2vw, 32px); }
+.cart-items h2, .checkout-summary h2 { font-size:1.35rem; }
+.cart-item { border-top:1px solid var(--edge); padding-top:var(--s5); margin-top:var(--s5); display:grid; gap:var(--s3); overflow-wrap:anywhere; }
+.cart-product { display:flex; align-items:flex-start; gap:var(--s3); min-width:0; }
+.cart-photo { width:clamp(56px, 8vw, 80px); height:auto; aspect-ratio:1; flex:none; object-fit:contain; background:var(--wash); border-radius:var(--radius-input); }
+.variant, .cart-item small, .charge-lines { color:var(--muted); }
+.unit-price, .due-now strong { color:var(--pink); font-weight:700; }
+.item-actions { display:flex; flex-wrap:wrap; gap:var(--s2); align-items:end; }
+.item-actions input { width:5.5rem; }
+.item-actions button { min-height:44px; padding-inline:var(--s4); }
+.save-qty { color:var(--action); background:var(--ice); }
+.amount-row { flex-wrap:wrap; }
+.checkout-summary > .amount-row { border-block:1px solid var(--edge); padding-block:var(--s4); }
+.quote-button { width:100%; }
+.quote-group { display:grid; gap:var(--s3); border-top:1px solid var(--edge); padding-top:var(--s4); }
+.quote-group p { font-size:.9rem; color:var(--muted); }
+.charge-lines { margin:var(--s2) 0; }
+.charge-lines dd { margin:0; }
+.due-now { font-weight:700; padding:var(--s3); background:var(--blush); border-radius:var(--radius-sm); }
+@media (min-width: 56rem) {
+  .checkout-layout { grid-template-columns:minmax(0, 1.4fr) minmax(22rem, 1fr); }
+  .cart-item { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+}
 .stack, :deep(label:has(select)) {
   grid-template-columns: minmax(0, 1fr);
 }

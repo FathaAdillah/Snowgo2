@@ -45,7 +45,7 @@ const columns = computed(() => [
 
 <template>
   <AdminPage
-    title="Pesanan"
+    title="Semua Order"
     description="Semua pesanan pelanggan: siap kirim (RTS), preorder, dan request order. Batas kirim adalah tenggat agar paket diserahkan ke kurir sesuai SLA."
   >
     <InventoryListTable

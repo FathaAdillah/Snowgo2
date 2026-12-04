@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 final class CartController
 {
-    private const CART = "array{success:bool,message:string,data:array{version:int,items:list<array{id:string,sku:string,campaign_slug?:string,qty:int,term:'FULL'|'DEPOSIT',display_unit_amount:int,availability:'AVAILABLE'|'PRICE_CHANGED'|'UNAVAILABLE'}>,estimated_total_amount:int},meta:array{request_id:string}}";
+    private const CART = "array{success:bool,message:string,data:array{version:int,items:list<array{id:string,sku:string,product_name:string|null,variant_name:string|null,image_url:string|null,campaign_slug?:string,qty:int,term:'FULL'|'DEPOSIT',display_unit_amount:int,availability:'AVAILABLE'|'PRICE_CHANGED'|'UNAVAILABLE'}>,estimated_total_amount:int},meta:array{request_id:string}}";
 
     private const OFFER_CONFLICT = "array{success:false,code:'VERSION_CONFLICT'|'OFFER_UNAVAILABLE',message:string,meta:array{request_id:string}}";
 

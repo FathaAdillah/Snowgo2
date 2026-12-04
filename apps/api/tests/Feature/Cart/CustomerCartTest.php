@@ -166,3 +166,18 @@ it('allows one winner for concurrent first writes and edits from the same versio
     $this->assertDatabaseHas('carts', ['version' => 2]);
     $this->assertDatabaseCount('inventory_movements', 1);
 });
+
+it('prefers the selected variant photo over the shared catalog cover', function () {
+    ($this->login)($this->customer);
+    $product = DB::table('product_variants')->where('id', $this->variant)->value('product_id');
+    foreach (['shared', 'variant'] as $position => $key) {
+        $file = DB::table('stored_files')->insertGetId(['public_id' => (string) Illuminate\Support\Str::ulid(),
+            'owner_type' => 'product', 'owner_id' => $product, 'collection' => 'catalog_media', 'uploaded_by' => $this->customer->id,
+            'status' => 'READY', 'object_key' => $key, 'mime' => 'image/png', 'size_bytes' => 5, 'sha256' => str_repeat('a', 64)]);
+        DB::table('product_media')->insert(['product_id' => $product, 'variant_id' => $key === 'variant' ? $this->variant : null,
+            'file_id' => $file, 'alt' => $key, 'position' => $position, 'published_key' => $key.'.png']);
+    }
+    $this->postJson($this->items, $this->intent)->assertCreated()->assertJsonPath('data.items.0.image_url', Illuminate\Support\Facades\Storage::disk('catalog')->url('variant.png'));
+    DB::table('product_media')->where('variant_id', $this->variant)->update(['active' => false]);
+    $this->getJson($this->cart)->assertOk()->assertJsonPath('data.items.0.image_url', Illuminate\Support\Facades\Storage::disk('catalog')->url('shared.png'));
+});

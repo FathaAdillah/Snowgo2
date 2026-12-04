@@ -12,6 +12,7 @@ const { can } = useAdminAuth()
 const number = String(useRoute().params.number)
 const base = '/api/v1/admin/orders/' + encodeURIComponent(number)
 const { data, status, refresh } = useFetch<Detail>(base, inventoryFetch)
+const billingRevision = ref(0)
 const row = computed(() => data.value?.data)
 
 const timeline = computed(() => (row.value?.history ?? []).map(entry => ({
@@ -23,6 +24,9 @@ const dimensionLabel = (d: string) => ({ status: 'Status', payment_status: 'Pemb
 
 const canCancel = computed(() => !!row.value && can('orders.order.manage') && can('orders.order.cancel') && row.value.status === 'PENDING_PAYMENT')
 const canComplete = computed(() => !!row.value && can('orders.order.manage') && can('orders.order.complete') && row.value.status === 'CONFIRMED' && row.value.fulfillment_status === 'DELIVERED')
+const balanceDue = ref('')
+const balanceDueIso = computed(() => Date.parse(balanceDue.value) > Date.now() ? new Date(balanceDue.value).toISOString() : '')
+const canIssueBalance = computed(() => can('invoicing.invoice.view') && can('invoicing.invoice.manage') && can('invoicing.invoice.issue'))
 const canCharge = computed(() => !!row.value && row.value.status === 'CONFIRMED' && can('orders.order.manage') && can('orders.charge.propose'))
 
 const action = ref<InventoryAction>()
@@ -72,6 +76,7 @@ function submit() {
 async function saved() {
   action.value = undefined
   modal.value = undefined
+  billingRevision.value++
   await refresh()
 }
 
@@ -233,6 +238,48 @@ const itemRows = computed(() => (row.value?.items ?? []).map((i, n) => ({ ...i, 
           </UCard>
         </div>
         <div class="space-y-6">
+          <UCard v-if="row.balance_preview">
+            <template #header>
+              <h2 class="font-semibold">
+                Pelunasan setelah DP
+              </h2>
+            </template>
+            <div class="space-y-3">
+              <p class="text-sm">
+                Sisa yang belum ditagih <strong>{{ formatRupiah(row.balance_preview.unbilled) }}</strong>
+              </p>
+              <div class="rounded-lg bg-elevated p-3">
+                <p class="text-sm">
+                  Dapat ditagih sekarang
+                </p>
+                <strong class="text-xl">{{ formatRupiah(row.balance_preview.billable) }}</strong>
+              </div>
+              <p class="text-sm text-muted">
+                <template v-if="row.balance_preview.unbilled > 0 && row.balance_preview.billable === 0">
+                  Menunggu penerimaan barang. Sisa pelunasan dapat ditagihkan setelah gudang mencatat penerimaan unit yang belum ditagih.
+                </template>
+                <template v-else>
+                  Nominal dihitung dari unit yang diterima gudang, setelah memperhitungkan DP, diskon, pajak, dan pelunasan yang sudah ditagihkan.
+                </template>
+              </p>
+              <UFormField
+                v-if="canIssueBalance && row.balance_preview.billable"
+                label="Jatuh tempo pelunasan"
+              >
+                <UInput
+                  v-model="balanceDue"
+                  type="datetime-local"
+                />
+              </UFormField>
+              <UButton
+                v-if="canIssueBalance"
+                label="Terbitkan invoice pelunasan"
+                :disabled="!balanceDueIso || !row.balance_preview?.billable"
+                @click="action = { method: 'POST', url: `${base}/invoices`, body: { purpose: 'BALANCE', due_at: balanceDueIso }, label: `Terbitkan pelunasan sebesar ${formatRupiah(row.balance_preview.billable)}?` }"
+              />
+            </div>
+          </UCard>
+
           <UCard>
             <template #header>
               <h2 class="font-semibold">
@@ -273,24 +320,18 @@ const itemRows = computed(() => (row.value?.items ?? []).map((i, n) => ({ ...i, 
                 { label: 'Total', value: formatRupiah(row.total_amount) }
               ]"
             />
-            <div class="mt-3 flex flex-wrap gap-2">
-              <UButton
-                v-for="invoice in can('invoicing.invoice.view') ? row.invoice_numbers : []"
-                :key="invoice"
-                :label="invoice"
-                size="xs"
-                variant="outline"
-                :to="`/invoices/${invoice}`"
-              />
-              <UButton
-                v-for="payment in can('payments.payment.view') ? row.payment_numbers : []"
-                :key="payment"
-                :label="payment"
-                size="xs"
-                variant="outline"
-                :to="`/finance/payments/${payment}`"
-              />
-            </div>
+            <OrderBillingRecords
+              v-if="can('invoicing.invoice.view')"
+              kind="invoices"
+              :order="number"
+              :revision="billingRevision"
+            />
+            <OrderBillingRecords
+              v-if="can('payments.payment.view')"
+              kind="payments"
+              :order="number"
+              :revision="billingRevision"
+            />
           </UCard>
           <UCard v-if="row.checkout_shipping || row.shipment_numbers.length">
             <template #header>

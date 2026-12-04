@@ -58,7 +58,7 @@ export const adminNavigation: NavEntry[] = [
     label: 'Commerce',
     icon: 'i-lucide-shopping-bag',
     children: [
-      { label: 'Pesanan & RTS', icon: 'i-lucide-package', to: '/orders', permission: 'orders.order.view' },
+      { label: 'Semua Order', icon: 'i-lucide-package', to: '/orders', permission: 'orders.order.view' },
       { label: 'Kampanye Preorder', icon: 'i-lucide-calendar-clock', to: '/preorders', permission: 'preorders.campaign.view' },
       { label: 'Batch Pengadaan', icon: 'i-lucide-boxes', to: '/procurement', permission: 'procurement.batch.view' },
       { label: 'Vendor', icon: 'i-lucide-factory', to: '/procurement/vendors', permission: 'procurement.supplier.view' },

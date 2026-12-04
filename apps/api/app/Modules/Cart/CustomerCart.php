@@ -2,12 +2,14 @@
 
 namespace App\Modules\Cart;
 
+use App\Modules\Catalog\ProductDirectory;
 use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
 use App\Support\Http\ApiProblem;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 final class CustomerCart
@@ -40,12 +42,21 @@ final class CustomerCart
     /** @return array<string,mixed> */
     public function read(int $owner): array
     {
+        $image = ProductDirectory::publicMedia()
+            ->whereColumn('m.product_id', 'p.id')
+            ->where(fn ($query) => $query->whereColumn('m.variant_id', 'i.variant_id')->orWhereNull('m.variant_id'))
+            ->reorder()->orderByRaw('m.variant_id IS NULL')->orderBy('m.position')->orderBy('m.id')
+            ->select('m.published_key')->limit(1);
+
         // One statement snapshot: a concurrent edit must never pair the previous version with newer quantities.
         $rows = DB::table('carts as c')->where(['c.user_id' => $owner, 'c.status' => 'ACTIVE'])
             ->leftJoin('cart_items as i', 'i.cart_id', '=', 'c.id')
             ->leftJoinSub($this->provider->offers(), 'o', fn (JoinClause $join) => $join->on('o.variant_id', '=', 'i.variant_id')
                 ->whereRaw('o.campaign_variant_id IS NOT DISTINCT FROM i.campaign_variant_id'))
-            ->orderBy('i.id')->get(['c.version', 'i.public_id', 'i.qty', 'i.term', 'i.display_unit_amount', 'i.sku', 'i.campaign_slug',
+            ->leftJoin('product_variants as v', 'v.id', '=', 'o.variant_id')
+            ->leftJoin('products as p', 'p.id', '=', 'v.product_id')
+            ->leftJoinLateral($image, 'image')
+            ->orderBy('i.id')->get(['image.published_key', 'p.name as product_name', 'v.name as variant_name', 'c.version', 'i.public_id', 'i.qty', 'i.term', 'i.display_unit_amount', 'i.sku', 'i.campaign_slug',
                 'o.sku as live_sku', 'o.campaign_slug as live_slug', 'o.unit_amount', 'o.min_qty', 'o.max_qty', 'o.full_allowed', 'o.deposit_allowed']);
         $items = [];
         $total = 0;
@@ -57,6 +68,8 @@ final class CustomerCart
             $amount = $row->unit_amount ?? $row->display_unit_amount;
             $slug = $row->live_slug ?? $row->campaign_slug;
             $items[] = ['id' => $row->public_id, 'sku' => $row->live_sku ?? $row->sku, ...($slug !== null ? ['campaign_slug' => $slug] : []),
+                'product_name' => $row->product_name, 'variant_name' => $row->variant_name,
+                'image_url' => $row->published_key ? Storage::disk('catalog')->url($row->published_key) : null,
                 'qty' => $row->qty, 'term' => $row->term, 'display_unit_amount' => $amount,
                 'availability' => ! $available ? 'UNAVAILABLE' : ($amount === $row->display_unit_amount ? 'AVAILABLE' : 'PRICE_CHANGED')];
             if ($available) {
