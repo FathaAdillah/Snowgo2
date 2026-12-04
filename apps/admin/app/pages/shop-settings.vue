@@ -26,8 +26,22 @@ const { action, ask, finish } = useCaseAction(base, async () => {
   edit.value = undefined
   await refresh()
 })
-const labels: Record<string, string> = { 'inventory.reservation_ttl_minutes': 'Durasi reservasi RTS (menit)', 'payment.verification_unlimited': 'Pemeriksaan pembayaran tanpa batas (1 = ya, 0 = pakai durasi)', 'payment.verification_hold_hours': 'Durasi pemeriksaan pembayaran (jam)', 'payment.late_review_days': 'Batas review pembayaran terlambat (hari, 0 = tanpa batas)', 'orders.dispatch_sla_hours': 'SLA kirim setelah lunas (jam)', 'returns.window_hours': 'Jendela pengajuan retur (jam)', 'orders.auto_complete_hours': 'Penundaan pesanan selesai (jam)' }
-const columns = [{ accessorKey: 'label', header: 'Pengaturan' }, { accessorKey: 'value', header: 'Nilai' }, { accessorKey: 'minimum', header: 'Minimum' }, { accessorKey: 'maximum', header: 'Maksimum' }, { id: 'actions', header: 'Aksi' }]
+const reviewModeKey = 'payment.verification_unlimited'
+const rules: Record<string, { title: string, description: string, unit?: string }> = {
+  'inventory.reservation_ttl_minutes': { title: 'Reservasi stok siap kirim', description: 'Berapa lama stok Ready to Ship ditahan untuk pembeli yang belum menyelesaikan pembayaran.', unit: 'menit' },
+  'payment.verification_unlimited': { title: 'Mode pemeriksaan pembayaran', description: 'Tentukan apakah Finance memiliki tenggat untuk memeriksa bukti pembayaran.' },
+  'payment.verification_hold_hours': { title: 'Durasi pemeriksaan', description: 'Waktu yang tersedia bagi Finance untuk memeriksa pembayaran saat mode pemeriksaan memakai tenggat.', unit: 'jam' },
+  'payment.late_review_days': { title: 'Peninjauan pembayaran terlambat', description: 'Berapa lama setelah pembayaran kedaluwarsa Finance masih dapat memproses pemulihan dana masuk. Isi 0 untuk mengizinkan peninjauan kapan saja.', unit: 'hari' },
+  'orders.dispatch_sla_hours': { title: 'Target pengiriman setelah lunas', description: 'Patokan bagi dispatcher untuk memantau pesanan lunas yang sudah melewati target pengiriman.', unit: 'jam' },
+  'returns.window_hours': { title: 'Batas pengajuan retur', description: 'Waktu yang tersedia bagi pembeli untuk mengajukan retur setelah paket diterima.', unit: 'jam' },
+  'orders.auto_complete_hours': { title: 'Penyelesaian pesanan otomatis', description: 'Waktu tunggu setelah paket diterima sebelum sistem menyelesaikan pesanan. Sistem juga menunggu masa pengajuan retur berakhir.', unit: 'jam' }
+}
+const reviewModes = [{ label: 'Tanpa tenggat', value: 1 }, { label: 'Gunakan durasi pemeriksaan', value: 0 }]
+function displayValue(row: Row) {
+  if (row.key === reviewModeKey) return reviewModes.find(mode => mode.value === row.value)?.label
+  if (row.key === 'payment.late_review_days' && row.value === 0) return 'Tanpa batas waktu'
+  return [row.value, rules[row.key]?.unit].filter(part => part !== undefined).join(' ')
+}
 function chooseMode(area: 'payment', option: ModeOption) {
   const current = providerModes.value?.data[area]
   if (!can('admin.setting.manage') || !current || !option.ready || current.value === option.value) return
@@ -148,45 +162,113 @@ async function savedMode() {
               </div>
             </div>
           </UCard>
-          <InventoryListTable
-            title="Batas waktu operasional"
-            :columns="columns"
-            :rows="(data?.data ?? []).map(r => ({ ...r, id: r.key, label: labels[r.key] }))"
-            :status="status"
-            @retry="refresh()"
+          <section
+            aria-labelledby="operational-rules"
+            class="space-y-3"
           >
-            <template #actions="{ item }">
-              <AdminRowAction
-                v-if="can('admin.setting.manage')"
-                :label="`Ubah ${item.label ?? item.key}`"
-                icon="i-lucide-pencil"
-                @click="edit = item; value = item.value"
+            <h2
+              id="operational-rules"
+              class="font-semibold"
+            >
+              Aturan operasional
+            </h2>
+            <p
+              v-if="status === 'pending'"
+              role="status"
+            >
+              Memuat aturan operasional...
+            </p>
+            <div
+              v-else-if="status === 'error'"
+              role="alert"
+            >
+              Gagal memuat aturan operasional.
+              <UButton
+                label="Coba lagi"
+                variant="outline"
+                @click="refresh()"
               />
-            </template>
-          </InventoryListTable>
-          <form
-            v-if="edit && can('admin.setting.manage')"
-            class="flex items-end gap-2"
-            @submit.prevent="ask('/' + edit.key, { value, revision: edit.revision }, 'Simpan ' + labels[edit.key], 'PUT')"
-          >
-            <UFormField :label="labels[edit.key]">
-              <UInput
-                v-model="value"
-                required
-                type="number"
-                :min="edit.minimum"
-                :max="edit.maximum"
-              />
-            </UFormField>
-            <UButton
-              label="Simpan"
-              type="submit"
-            /><UButton
-              variant="outline"
-              label="Batal"
-              @click="edit = undefined; refresh()"
-            />
-          </form>
+            </div>
+            <p v-else-if="!data?.data.length">
+              Belum ada aturan operasional.
+            </p>
+            <div
+              v-else
+              class="grid gap-4 lg:grid-cols-2"
+            >
+              <UCard
+                v-for="row in data.data"
+                :key="row.key"
+              >
+                <div class="space-y-3">
+                  <h3 class="font-semibold">
+                    {{ rules[row.key]?.title ?? row.key }}
+                  </h3>
+                  <p
+                    v-if="rules[row.key]"
+                    class="text-sm text-muted"
+                  >
+                    {{ rules[row.key]?.description }}
+                  </p>
+                  <form
+                    v-if="edit?.key === row.key && can('admin.setting.manage')"
+                    class="space-y-3"
+                    @submit.prevent="ask('/' + row.key, { value, revision: edit.revision }, 'Simpan ' + (rules[row.key]?.title ?? row.key), 'PUT')"
+                  >
+                    <UFormField
+                      v-if="row.key === reviewModeKey"
+                      label="Mode pemeriksaan"
+                    >
+                      <USelect
+                        v-model="value"
+                        :items="reviewModes"
+                        class="w-full"
+                      />
+                    </UFormField>
+                    <UFormField
+                      v-else
+                      :label="rules[row.key]?.unit ?? 'Nilai'"
+                      :hint="`Rentang ${row.minimum} sampai ${row.maximum}`"
+                    >
+                      <UInput
+                        v-model="value"
+                        type="number"
+                        required
+                        :min="row.minimum"
+                        :max="row.maximum"
+                      />
+                    </UFormField>
+                    <div class="flex gap-2">
+                      <UButton
+                        label="Simpan"
+                        type="submit"
+                      />
+                      <UButton
+                        label="Batal"
+                        variant="outline"
+                        @click="edit = undefined"
+                      />
+                    </div>
+                  </form>
+                  <div
+                    v-else
+                    class="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span class="font-medium">{{ displayValue(row) }}</span>
+                    <UButton
+                      v-if="can('admin.setting.manage')"
+                      label="Ubah"
+                      :aria-label="`Ubah ${rules[row.key]?.title ?? row.key}`"
+                      variant="outline"
+                      color="neutral"
+                      icon="i-lucide-pencil"
+                      @click="edit = row; value = row.value"
+                    />
+                  </div>
+                </div>
+              </UCard>
+            </div>
+          </section>
           <ConfirmAdminAction
             v-if="action"
             :action="action"
