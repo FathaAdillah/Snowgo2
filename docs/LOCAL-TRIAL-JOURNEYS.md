@@ -48,7 +48,32 @@ Ini akun baru khusus perjalanan pengiriman; akun yang sudah ada tidak diambil al
 - Biaya impor Rp20.000 adalah fixture. Ongkir berasal dari respons API sandbox yang
   disimpan di `provider_freights`, bukan tarif manual. Nilai dapat berubah pada seed baru.
 - Dua paket berhenti pada `packing_status=PENDING`. Staf dapat melanjutkan Mulai packing
-  → Selesai packing → Siap dikirim → Buat AWB. Seeder tidak memanggil order/store,
+  → Selesai packing → Siap dikirim → Buat order pengiriman → Jadwalkan pickup
+  → Cetak dan tempel label → Konfirmasi serah terima saat kurir datang.
+  Penjadwalan pickup menerbitkan AWB, tetapi paket tetap di gudang dan stok belum
+  dikeluarkan. Label tidak memerlukan riwayat pemindaian/tracking.
+  Saat merencanakan paket, pilih SKU dan jumlah barang: berat otomatis dihitung
+  dari berat per unit pada pesanan × jumlah terpilih. Jika snapshot berat belum
+  tersedia, sistem memakai berat master Varian & SKU. Barang yang sudah masuk
+  paket aktif tidak bisa dipilih lagi. Untuk PO/RO, hasil timbangan seluruh paket
+  termasuk kemasan dapat mengganti estimasi; cek tarif ulang setelah perubahan.
+  Berat paket yang telah dibuat tetap tersimpan untuk pickup dan tidak berubah
+  hanya karena master SKU kemudian diedit.
+  Pickup dapat dipilih massal dari halaman Paket & Dispatch, maksimal 50 paket
+  siap pickup dari satu gudang per pengajuan. Jadwal dan kendaraan berlaku untuk
+  semua paket terpilih; hasil berhasil/gagal dipertahankan per paket.
+  Pilihan kendaraan mengikuti API: Motor (setiap paket maksimal 5 kg), Mobil
+  (paket sedang atau massal), Truk (total pengiriman 10 kg atau lebih).
+  Jadwalkan minimal 90 menit dari waktu pengajuan; order provider sudah harus
+  berhasil dibuat sebelum pengajuan. Jangan menganggap penjadwalan sebagai
+  kedatangan kurir atau pemindaian pertama.
+  Respons pickup diperiksa per paket: `meta.status=success` tidak berarti semua
+  order berhasil. Baris `status=failed` dengan AWB kosong berarti provider menolak
+  pengajuan. Jika provider tidak memberi alasan, aplikasi menyatakan keterbatasan
+  itu dan tidak menebak penyebabnya. Respons tanpa hasil yang lengkap ditandai
+  belum pasti, sehingga detail order provider perlu diperiksa sebelum mencoba
+  ulang. Hasil per paket ditampilkan di halaman tanpa toast sukses umum.
+  Seeder tidak memanggil order/store,
   pickup, atau dispatch provider. Penerima dan alamat pelanggan adalah simulasi.
 - Jalankan ulang aman: marker audit mempertahankan progres dan mencegah pesanan ganda.
 - Jangan beralih ke production untuk mengirim paket latihan. Paket historis yang masih
