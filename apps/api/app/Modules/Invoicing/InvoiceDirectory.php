@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 final class InvoiceDirectory
 {
-    private const INVOICE = "array{number:string,order_number:string,order_status:string,replaces_invoice_number:string|null,replaced_by_invoice_number:string|null,purpose:'FULL_PAYMENT'|'DEPOSIT'|'BALANCE'|'ADDITIONAL_CHARGE',status:'ISSUED'|'PAID'|'VOID',currency:string,subtotal_amount:int,discount_amount:int,tax_amount:int,shipping_amount:int,total_amount:int,issued_at:string,due_at:string,paid_at:string|null,items:list<array{order_item_id:string|null,covered_qty:int|null,type:string,description:string,qty:int,unit_amount:int,amount:int}>,pdf_ready:bool,pdf_status:'PENDING'|'RENDERING'|'FAILED'|'READY'}";
+    private const INVOICE = "array{balance_preview?:array{billable:int,unbilled:int},number:string,order_number:string,order_status:string,replaces_invoice_number:string|null,replaced_by_invoice_number:string|null,purpose:'FULL_PAYMENT'|'DEPOSIT'|'BALANCE'|'ADDITIONAL_CHARGE',status:'ISSUED'|'PAID'|'VOID',currency:string,subtotal_amount:int,discount_amount:int,tax_amount:int,shipping_amount:int,total_amount:int,issued_at:string,due_at:string,paid_at:string|null,items:list<array{order_item_id:string|null,covered_qty:int|null,type:string,description:string,qty:int,unit_amount:int,amount:int}>,pdf_ready:bool,pdf_status:'PENDING'|'RENDERING'|'FAILED'|'READY'}";
 
     public const PAGE = 'array{success:bool,message:string,data:list<'.self::INVOICE.'>,meta:array{request_id:string,page:int,last_page:int,per_page:int,total:int,summary?:array{total:int,issued:int,paid:int}}}';
 

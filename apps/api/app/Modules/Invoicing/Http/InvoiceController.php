@@ -67,9 +67,16 @@ final class InvoiceController
 
     public static function one(string $number, ?int $owner): JsonResponse
     {
-        $row = InvoiceDirectory::rows($owner)->where('i.number', $number)->first() ?? abort(404);
+        $row = InvoiceDirectory::rows($owner)->addSelect('i.order_id')->where('i.number', $number)->first() ?? abort(404);
 
-        return ApiResponse::success(InvoiceDirectory::data($row))->header('Cache-Control', 'private, no-store');
+        $orderId = $row->order_id;
+        unset($row->order_id);
+        $data = InvoiceDirectory::data($row);
+        if ($owner === null && $row->purpose === 'DEPOSIT' && $row->status === 'PAID' && $row->order_status === 'CONFIRMED') {
+            $data['balance_preview'] = \App\Modules\Invoicing\BalanceInvoices::preview($orderId);
+        }
+
+        return ApiResponse::success($data)->header('Cache-Control', 'private, no-store');
     }
 
     #[Response(200, 'Five-minute private URL', type: InvoiceDirectory::DOWNLOAD)]

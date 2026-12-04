@@ -18,17 +18,11 @@ const canIssue = computed(() => mutable.value && invoice.value?.status === 'VOID
 const canRevise = computed(() => invoice.value?.order_status === 'CONFIRMED' && invoice.value.status === 'ISSUED' && Date.parse(invoice.value.due_at) < Date.now() && may('revise_due'))
 const reason = ref('')
 const itemRef = ref('')
-const chargeType = ref('IMPORT_TAX')
-const qty = ref(1)
-const fee = ref<number>()
-const description = ref('')
-const quote = ref('')
 const due = ref('')
 const dueIso = computed(() => due.value && Number.isFinite(Date.parse(due.value)) ? new Date(due.value).toISOString() : '')
 const error = ref('')
 const action = ref<{ method: 'POST', url: string, label: string, body?: Record<string, unknown> }>()
-const chargeLabels: Record<string, string> = { IMPORT_TAX: 'Pajak impor', INTERNATIONAL_SHIPPING: 'Ongkir internasional', SERVICE_FEE: 'Biaya layanan', DOMESTIC_SHIPPING: 'Ongkir domestik' }
-const chargePreview = computed(() => chargeType.value === 'DOMESTIC_SHIPPING' ? undefined : (qty.value > 0 && fee.value ? formatRupiah(qty.value * fee.value) : undefined))
+const purposeLabel = computed(() => invoice.value ? invoicePurpose[invoice.value.purpose] : '')
 async function download() {
   error.value = ''
   try {
@@ -41,6 +35,15 @@ async function saved() {
   reason.value = due.value = ''
   await refresh()
 }
+const whatsappLink = computed(() => {
+  const bill = invoice.value
+  if (!bill) return
+  const summary = `Invoice ${bill.number} (${invoicePurpose[bill.purpose]}) untuk pesanan ${bill.order_number} sebesar ${invoiceMoney(bill.total_amount)}`
+  const message = bill.status === 'PAID'
+    ? `${summary} sudah lunas. Terima kasih. Bukti pembayaran tersedia di menu Tagihan pada akun Snowe GO Anda.`
+    : `${summary} sudah terbit. Silakan buka menu Tagihan pada akun Snowe GO Anda dan lakukan pembayaran sebelum ${formatDateTime(bill.due_at)}.`
+  return 'https://wa.me/?text=' + encodeURIComponent(message)
+})
 const right = { class: { th: 'text-right', td: 'text-right' } }
 const itemColumns = [
   { accessorKey: 'description', header: 'Uraian' },
@@ -56,6 +59,18 @@ const itemColumns = [
     description="Invoice void tidak dihapus: terbitkan invoice pengganti agar riwayat tagihan tetap tercatat."
   >
     <template
+      v-if="invoice && ['ISSUED', 'PAID'].includes(invoice.status) && can('orders.order.manage')"
+      #actions
+    >
+      <UButton
+        label="Bagikan invoice via WhatsApp"
+        icon="i-lucide-message-circle"
+        :to="whatsappLink"
+        target="_blank"
+        rel="noopener noreferrer"
+      />
+    </template>
+    <template
       v-if="invoice"
       #badges
     >
@@ -64,7 +79,7 @@ const itemColumns = [
         variant="subtle"
         color="neutral"
       >
-        {{ invoicePurpose[invoice.purpose] }}
+        {{ purposeLabel }}
       </UBadge>
     </template>
     <UAlert
@@ -220,31 +235,13 @@ const itemColumns = [
           </UCard>
         </div>
         <div class="space-y-6">
-          <UCard v-if="invoice.order_status === 'CONFIRMED' && (may('issue') || may('credit_adjust') || (can('orders.order.view') && can('orders.order.manage') && can('orders.charge.propose')))">
+          <UCard v-if="invoice.order_status === 'CONFIRMED' && invoice.status === 'ISSUED' && invoice.purpose === 'BALANCE' && may('credit_adjust')">
             <template #header>
               <h2 class="font-semibold">
-                Termin dan biaya tambahan
+                Koreksi invoice pelunasan
               </h2>
             </template>
-            <p class="mb-3 text-sm text-muted">
-              Biaya tambahan diajukan sebagai persetujuan biaya: pelanggan menyetujui dulu, lalu tagihan baru terbit otomatis.
-            </p>
-            <div class="flex flex-col gap-3">
-              <UFormField
-                label="Batas waktu persetujuan"
-                hint="Batas waktu pelanggan merespons usulan biaya (waktu perangkat)."
-              >
-                <UInput
-                  v-model="due"
-                  type="datetime-local"
-                />
-              </UFormField>
-              <UButton
-                v-if="invoice.purpose === 'DEPOSIT' && invoice.status === 'PAID' && may('issue')"
-                label="Tagih saldo barang diterima"
-                :disabled="!dueIso"
-                @click="action = { method: 'POST', url: `/api/v1/admin/orders/${invoice.order_number}/invoices`, body: { purpose: 'BALANCE', due_at: dueIso }, label: 'Hitung sisa setelah DP untuk unit diterima yang belum ditagih' }"
-              />
+            <div class="space-y-3">
               <UFormField label="Item pesanan">
                 <USelect
                   v-model="itemRef"
@@ -263,51 +260,6 @@ const itemColumns = [
                   label="Koreksi shortage"
                   :disabled="!itemRef || !reason"
                   @click="action = { method: 'POST', url: `/api/v1/admin/orders/${invoice.order_number}/credit-adjustments`, body: { invoice_number: invoice.number, order_item_id: itemRef, reason_code: reason }, label: 'Batalkan dan hitung ulang cakupan invoice akibat shortage' }"
-                />
-              </template>
-              <template v-if="can('orders.order.view') && can('orders.order.manage') && can('orders.charge.propose')">
-                <UFormField label="Jenis biaya">
-                  <USelect
-                    v-model="chargeType"
-                    :items="Object.entries(chargeLabels).map(([value, label]) => ({ label, value }))"
-                    class="w-full"
-                  />
-                </UFormField>
-                <UFormField
-                  v-if="chargeType === 'DOMESTIC_SHIPPING'"
-                  label="ID quote paket"
-                >
-                  <UInput v-model="quote" />
-                </UFormField>
-                <template v-else>
-                  <UFormField label="Jumlah unit">
-                    <UInput
-                      v-model.number="qty"
-                      type="number"
-                      min="1"
-                    />
-                  </UFormField>
-                  <UFormField label="Biaya per unit (IDR)">
-                    <UInput
-                      v-model.number="fee"
-                      type="number"
-                      min="1"
-                    />
-                  </UFormField>
-                  <UFormField label="Rincian biaya">
-                    <UInput v-model="description" />
-                  </UFormField>
-                  <p
-                    v-if="chargePreview"
-                    class="text-sm text-muted"
-                  >
-                    Perkiraan total: {{ chargePreview }} (pratinjau; server menghitung ulang)
-                  </p>
-                </template>
-                <UButton
-                  label="Ajukan biaya ke pelanggan"
-                  :disabled="!dueIso || (chargeType === 'DOMESTIC_SHIPPING' ? !quote : !itemRef || !fee || !description || qty < 1)"
-                  @click="action = { method: 'POST', url: `/api/v1/admin/orders/${invoice.order_number}/charge-consents`, body: { type: chargeType, expires_at: dueIso, ...(chargeType === 'DOMESTIC_SHIPPING' ? { quote_id: quote } : { order_item_id: itemRef, qty, unit_amount: fee, description }) }, label: 'Kirim usulan; tagihan baru terbit setelah diterima pelanggan' }"
                 />
               </template>
             </div>

@@ -33,10 +33,31 @@ final class BalanceInvoices
             || ! DB::table('invoices')->where(['order_id' => $order->id, 'purpose' => 'DEPOSIT', 'status' => 'PAID'])->exists()) {
             throw self::invalid();
         }
+        $items = DB::table('order_items')->where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
+        [$lines, $subtotal, $tax] = self::calculate($items, true, $original);
+        if (! $lines || $subtotal + $tax <= 0) {
+            return null;
+        }
+
+        return app(InvoiceIssuer::class)->issue($order->id, $actor, 'balance:'.Str::ulid(), 'BALANCE', $due, ['subtotal_amount' => $subtotal, 'tax_amount' => $tax, 'shipping_amount' => 0, 'total_amount' => $subtotal + $tax], $lines, $original?->id);
+    }
+
+    public static function preview(int $orderId): array
+    {
+        $items = DB::table('order_items')->where('order_id', $orderId)->orderBy('id')->get();
+        [, $goods, $tax] = self::calculate($items, true);
+        [, $allGoods, $allTax] = self::calculate($items, false);
+
+        return ['billable' => $goods + $tax, 'unbilled' => $allGoods + $allTax];
+    }
+
+    private static function calculate(iterable $items, bool $receivedOnly, ?object $original = null): array
+    {
         $lines = [];
         $subtotal = $tax = 0;
-        foreach (DB::table('order_items')->where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get() as $item) {
-            $end = min($item->received_qty, $item->qty - $item->cancelled_qty);
+        foreach ($items as $item) {
+            $remaining = $item->qty - $item->cancelled_qty;
+            $end = $receivedOnly ? min($item->received_qty, $remaining) : $remaining;
             $covered = DB::table('invoice_items as l')->join('invoices as v', 'v.id', '=', 'l.invoice_id')->where(['l.order_item_id' => $item->id, 'v.purpose' => 'BALANCE'])
                 ->whereIn('v.status', ['ISSUED', 'PAID'])->whereNotNull('l.coverage_start')->orderBy('l.coverage_start')->get(['l.coverage_start', 'l.covered_qty']);
             $ranges = $original ? DB::table('invoice_items')->where(['invoice_id' => $original->id, 'order_item_id' => $item->id])->whereNotNull('coverage_start')->orderBy('coverage_start')->get()
@@ -74,11 +95,7 @@ final class BalanceInvoices
                 }
             }
         }
-        if (! $lines || $subtotal + $tax <= 0) {
-            return null;
-        }
-
-        return app(InvoiceIssuer::class)->issue($order->id, $actor, 'balance:'.Str::ulid(), 'BALANCE', $due, ['subtotal_amount' => $subtotal, 'tax_amount' => $tax, 'shipping_amount' => 0, 'total_amount' => $subtotal + $tax], $lines, $original?->id);
+        return [$lines, $subtotal, $tax];
     }
 
     public static function prefix(int $sum, int $qty, int $n): int
