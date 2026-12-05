@@ -4,6 +4,7 @@ const route = useRoute()
 const token = ref('')
 const email = ref('')
 const password = ref('')
+const confirmation = ref('')
 const done = ref(false)
 const { busy, problem, notice, run } = useCustomerAction()
 onMounted(() => {
@@ -13,11 +14,15 @@ onMounted(() => {
 })
 async function submit() {
   await run(async () => {
+    if (props.reset && password.value !== confirmation.value) {
+      throw { data: { message: 'Konfirmasi password harus sama dengan password baru.' } }
+    }
     if (props.reset) await customerWrite('/auth/password-resets', 'POST', { email: email.value, token: token.value, password: password.value })
     else await customerWrite('/auth/email-verifications', 'POST', { token: token.value })
     password.value = ''
+    confirmation.value = ''
     done.value = true
-  }, props.reset ? 'Password baru tersimpan.' : 'Alamat email berhasil diverifikasi.')
+  }, props.reset ? 'Password baru tersimpan. Masuk kembali dengan password baru di perangkatmu.' : 'Alamat email berhasil diverifikasi.')
 }
 </script>
 
@@ -28,7 +33,7 @@ async function submit() {
       :title="reset ? 'Atur ulang password' : 'Verifikasi email'"
     />
     <form
-      v-if="!done && (token || reset)"
+      v-if="!done && token"
       @submit.prevent="submit"
     >
       <template v-if="reset">
@@ -43,6 +48,14 @@ async function submit() {
           v-model="password"
           required
           minlength="12"
+          maxlength="128"
+          type="password"
+          autocomplete="new-password"
+        >
+        </label>
+        <label>Konfirmasi password baru<input
+          v-model="confirmation"
+          required
           type="password"
           autocomplete="new-password"
         >
@@ -52,6 +65,9 @@ async function submit() {
         {{ reset ? 'Simpan password' : 'Verifikasi alamat email' }}
       </button>
     </form>
+    <p v-else-if="!done && reset">
+      Buka tautan reset dari email. Jika tautannya tidak tersedia, pilih Lupa password di halaman masuk untuk meminta tautan baru.
+    </p>
     <template v-else-if="!done">
       <p>Buka tautan verifikasi dalam email untuk mengaktifkan akun.</p>
       <button

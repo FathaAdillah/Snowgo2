@@ -53,4 +53,18 @@ final class SessionsController
 
         return ApiResponse::success(null, 'Session revoked');
     }
+
+    #[HeaderParameter('X-XSRF-TOKEN', required: true, type: 'string')]
+    #[Response(200, 'All customer sessions revoked', type: AuthController::ACK)]
+    #[Response(401, 'Unauthenticated', type: AuthController::ERROR)]
+    #[Response(403, 'Customer session required', type: AuthController::ERROR)]
+    public function destroyAll(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        assert($user instanceof User);
+        $this->sessions->revokeAll($user->id);
+        $this->sessions->end($request);
+
+        return ApiResponse::success(null, 'All sessions revoked');
+    }
 }

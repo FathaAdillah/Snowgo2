@@ -171,6 +171,21 @@ it('lists and revokes only the account own devices by opaque reference', functio
     ($this->browser)('GET', 'auth/me', session: $stranger)->assertOk();
 });
 
+it('signs the customer out on all devices without revoking another account', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $phone = ($this->login)($user->email);
+    $laptop = ($this->login)($user->email);
+    $stranger = ($this->login)($other->email);
+
+    ($this->browser)('POST', 'auth/logout-all')->assertUnauthorized();
+    ($this->browser)('POST', 'auth/logout-all', session: $laptop)->assertOk();
+    ($this->browser)('GET', 'auth/me', session: $laptop)->assertUnauthorized();
+    ($this->browser)('GET', 'auth/me', session: $phone)->assertUnauthorized();
+    ($this->browser)('GET', 'auth/me', session: $stranger)->assertOk();
+    $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
+});
+
 it('ends sessions of an account disabled after sign-in and rehashes outdated Argon2id parameters', function () {
     $user = User::factory()->create();
     $outdated = password_hash(UserFactory::PASSWORD, PASSWORD_ARGON2ID, ['memory_cost' => 2048, 'time_cost' => 2, 'threads' => 1]);

@@ -52,6 +52,8 @@ Route::prefix('auth')->name('identity.')->group(function () {
     Route::post('email-verification-requests', [ChallengesController::class, 'requestVerification'])
         ->middleware(['auth:web', EnsureIdentity::class.':customer-unverified', 'throttle:identity-resend'])
         ->name('email-verification-requests');
+    Route::post('logout-all', [SessionsController::class, 'destroyAll'])
+        ->middleware(['auth:web', EnsureIdentity::class.':customer-unverified'])->block()->name('sessions.destroy-all');
 
     Route::middleware(['auth:web', EnsureIdentity::class.':session'])->group(function () {
         Route::get('me', [AuthController::class, 'me'])->name('me');
