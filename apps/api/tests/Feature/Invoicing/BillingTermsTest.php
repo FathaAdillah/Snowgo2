@@ -16,8 +16,19 @@ uses(DatabaseTruncation::class, PreparesCheckout::class);
 beforeEach(function () {
     $this->prepareCheckout();
     $this->order = DB::transaction(function () {
-        $group = ['method' => 'REQUEST_ORDER', 'term' => 'DEPOSIT', 'subtotal_amount' => 300, 'total_amount' => 300, 'shipping_amount' => 0, 'tax_amount' => 0, 'discount_amount' => 0, 'due_now_amount' => 100, 'initial_tax' => 0, 'campaign_terms' => null,
-            'lines' => [['product_snapshot' => 'Box', 'term' => 'DEPOSIT', 'qty' => 3, 'unit_amount' => 100, 'initial_unit_amount' => 33, 'initial_line_amount' => 100, 'tax_amount' => 0, 'initial_tax' => 0, 'received_qty' => 1, 'weight_g' => 600]]];
+        $group = [
+            'method' => 'REQUEST_ORDER',
+            'term' => 'DEPOSIT',
+            'subtotal_amount' => 300,
+            'total_amount' => 300,
+            'shipping_amount' => 0,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'due_now_amount' => 100,
+            'initial_tax' => 0,
+            'campaign_terms' => null,
+            'lines' => [['product_snapshot' => 'Box', 'sku_snapshot' => 'BOX-3', 'term' => 'DEPOSIT', 'qty' => 3, 'unit_amount' => 100, 'initial_unit_amount' => 33, 'initial_line_amount' => 100, 'tax_amount' => 0, 'initial_tax' => 0, 'received_qty' => 1, 'weight_g' => 600]],
+        ];
         $address = ['district_id' => $this->district, 'line1' => 'Street', 'recipient' => 'Buyer', 'phone' => '090', 'postal_code' => '12345', 'region_snapshot' => []];
         $due = now()->addDays(1)->toISOString();
         $o = app(CheckoutOrders::class)->create(null, $this->buyer->id, $group, $address, $due, null);
@@ -45,6 +56,26 @@ it('allocates the remainder rupiah to the first unit and never bills a receipt t
     DB::table('order_items')->where('id', $this->item->id)->update(['received_qty' => 3]);
     ($this->write)($url, $this->balance)->assertOk()->assertJsonPath('data.total_amount', 134);
     expect((int) DB::table('invoices')->where('purpose', 'BALANCE')->sum('total_amount'))->toBe(200);
+});
+it('points staff at the procurement batch still holding the unbilled units', function () {
+    DB::table('order_items')->update(['received_qty' => 0]);
+    $detail = fn () => $this->getJson("/api/v1/admin/orders/$this->order")->assertOk();
+    $detail()->assertJsonPath('data.balance_preview.billable', 0)->assertJsonPath('data.balance_preview.unbilled', 200)
+        ->assertJsonPath('data.balance_preview.pending_receipts.0.sku', 'BOX-3')
+        ->assertJsonPath('data.balance_preview.pending_receipts.0.outstanding_qty', 3)
+        ->assertJsonPath('data.balance_preview.pending_receipts.0.batch_number', null);
+    $request = DB::table('request_orders')->insertGetId(['number' => 'RO-DIAG', 'user_id' => $this->buyer->id, 'title' => 'Box', 'description' => 'Three boxes']);
+    $batch = fn (string $number, string $stage) => DB::table('procurement_batches')->insertGetId(['number' => $number, 'request_order_id' => $request, 'status' => 'IN_PROGRESS', 'stage' => $stage]);
+    $line = fn (int $id, int $received) => DB::table('procurement_batch_items')->insert(['batch_id' => $id, 'order_item_id' => $this->item->id, 'qty' => 3, 'received_qty' => $received]);
+    $line($batch('BAT-SETTLED', 'RECEIVED'), 3);
+    $line($batch('BAT-WAITING', 'AT_ORIGIN_WAREHOUSE'), 0);
+    $detail()->assertJsonPath('data.balance_preview.pending_receipts.0.batch_number', 'BAT-WAITING')
+        ->assertJsonPath('data.balance_preview.pending_receipts.0.batch_stage', 'AT_ORIGIN_WAREHOUSE');
+    $deposit = DB::table('invoices')->where('purpose', 'DEPOSIT')->value('number');
+    $this->getJson("/api/v1/admin/invoices/$deposit")->assertOk()
+        ->assertJsonPath('data.balance_preview.pending_receipts.0.batch_number', 'BAT-WAITING');
+    DB::table('order_items')->update(['received_qty' => 3]);
+    $detail()->assertJsonPath('data.balance_preview.billable', 200)->assertJsonMissingPath('data.balance_preview.pending_receipts');
 });
 it('freezes a fee revision, rejects foreign decisions and issues once only after acceptance', function () {
     $url = "admin/orders/$this->order/charge-consents";
@@ -126,10 +157,20 @@ it('packs a paid unit before units held by an item fee or an outstanding balance
             DB::table('invoices')->where('number', $invoice)->update(['status' => 'PAID']);
         }
     }
-    ($this->write)("admin/orders/$this->order/charge-consents", ['type' => 'IMPORT_TAX', 'description' => 'Duty', 'order_item_id' => $this->item->public_id,
-        'qty' => 1, 'unit_amount' => 10, 'expires_at' => now()->addDay()->toISOString()])->assertOk()->assertJsonPath('data.lines.0.start', 0);
-    $package = ['order_number' => $this->order, 'warehouse_id' => DB::table('warehouses')->sole()->id, 'service_code' => 'REG',
-        'items' => [['order_item_id' => $this->item->public_id, 'qty' => 1]]];
+    ($this->write)("admin/orders/$this->order/charge-consents", [
+        'type' => 'IMPORT_TAX',
+        'description' => 'Duty',
+        'order_item_id' => $this->item->public_id,
+        'qty' => 1,
+        'unit_amount' => 10,
+        'expires_at' => now()->addDay()->toISOString(),
+    ])->assertOk()->assertJsonPath('data.lines.0.start', 0);
+    $package = [
+        'order_number' => $this->order,
+        'warehouse_id' => DB::table('warehouses')->sole()->id,
+        'service_code' => 'REG',
+        'items' => [['order_item_id' => $this->item->public_id, 'qty' => 1]],
+    ];
     $pack = function () use ($package) {
         $number = ($this->write)('admin/shipments', $package)->assertOk()->json('data.number');
         foreach (['PACK_START', 'PACK_FINISH', 'READY_FOR_DISPATCH'] as $stage) {
@@ -195,8 +236,15 @@ it('attributes a captured deposit and a first-unit balance to the returned unit 
     ($this->write)("admin/orders/$this->order/invoices", $this->balance)->assertOk();
     $bank = DB::transaction(fn () => BankAccounts::save(null, ['code' => 'MAIN', 'bank_code' => 'BANK', 'account_number' => '123456789', 'holder_name' => 'Shop', 'active' => true], $this->staff->id));
     foreach (DB::table('invoices')->orderBy('id')->get() as $invoice) {
-        $payment = DB::table('payments')->insertGetId(['number' => 'PAY-'.$invoice->id, 'user_id' => $this->buyer->id, 'bank_account_id' => $bank->id, 'amount' => $invoice->total_amount,
-            'status' => 'PAID', 'instruction_snapshot_ciphertext' => 'test', 'expires_at' => now()]);
+        $payment = DB::table('payments')->insertGetId([
+            'number' => 'PAY-'.$invoice->id,
+            'user_id' => $this->buyer->id,
+            'bank_account_id' => $bank->id,
+            'amount' => $invoice->total_amount,
+            'status' => 'PAID',
+            'instruction_snapshot_ciphertext' => 'test',
+            'expires_at' => now(),
+        ]);
         DB::table('payment_allocations')->insert(['payment_id' => $payment, 'invoice_id' => $invoice->id, 'amount' => $invoice->total_amount, 'applied_at' => now()]);
     }
     expect(Refunds::paidForRange($this->item, 0, 1))->toBe(100)

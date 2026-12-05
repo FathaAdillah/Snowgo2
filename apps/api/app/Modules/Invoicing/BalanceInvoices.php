@@ -29,8 +29,10 @@ final class BalanceInvoices
 
     private static function issueEligible(object $order, int $actor, string $due, ?object $original): ?string
     {
-        if ($order->status !== 'CONFIRMED' || $order->term !== 'DEPOSIT' || $order->selling_method === 'READY_TO_SHIP' || Carbon::parse($due)->lte(now())
-            || ! DB::table('invoices')->where(['order_id' => $order->id, 'purpose' => 'DEPOSIT', 'status' => 'PAID'])->exists()) {
+        if (
+            $order->status !== 'CONFIRMED' || $order->term !== 'DEPOSIT' || $order->selling_method === 'READY_TO_SHIP' || Carbon::parse($due)->lte(now())
+            || ! DB::table('invoices')->where(['order_id' => $order->id, 'purpose' => 'DEPOSIT', 'status' => 'PAID'])->exists()
+        ) {
             throw self::invalid();
         }
         $items = DB::table('order_items')->where('order_id', $order->id)->orderBy('id')->lockForUpdate()->get();
@@ -42,15 +44,50 @@ final class BalanceInvoices
         return app(InvoiceIssuer::class)->issue($order->id, $actor, 'balance:'.Str::ulid(), 'BALANCE', $due, ['subtotal_amount' => $subtotal, 'tax_amount' => $tax, 'shipping_amount' => 0, 'total_amount' => $subtotal + $tax], $lines, $original?->id);
     }
 
+    /**
+     * Detail the pending receipt units so the UI can point staff at the covering procurement batch.
+     *
+     * @return array{billable:int,unbilled:int,pending_receipts?:list<array{sku:string|null,outstanding_qty:int,batch_number:string|null,batch_stage:string|null}>}
+     */
     public static function preview(int $orderId): array
     {
         $items = DB::table('order_items')->where('order_id', $orderId)->orderBy('id')->get();
         [, $goods, $tax] = self::calculate($items, true);
         [, $allGoods, $allTax] = self::calculate($items, false);
+        $preview = ['billable' => $goods + $tax, 'unbilled' => $allGoods + $allTax];
+        if ($preview['billable'] >= $preview['unbilled']) {
+            return $preview;
+        }
+        $pending = [];
+        foreach ($items as $item) {
+            $remaining = $item->qty - $item->cancelled_qty;
+            $outstanding = $remaining - min($item->received_qty, $remaining);
+            if ($outstanding <= 0) {
+                continue;
+            }
+            // Prefer the batch that still has units to receive, then the earliest active batch.
+            $batch = DB::table('procurement_batch_items as bi')->join('procurement_batches as b', 'b.id', '=', 'bi.batch_id')
+                ->where('bi.order_item_id', $item->id)->where('b.status', '<>', 'CANCELLED')
+                ->orderByRaw('CASE WHEN bi.qty > bi.received_qty + bi.failed_qty THEN 0 ELSE 1 END')->orderBy('b.id')
+                ->first(['b.number', 'b.stage']);
+            $pending[] = [
+                'sku' => $item->sku_snapshot,
+                'outstanding_qty' => $outstanding,
+                'batch_number' => $batch->number ?? null,
+                'batch_stage' => $batch->stage ?? null,
+            ];
+        }
+        if ($pending !== []) {
+            $preview['pending_receipts'] = $pending;
+        }
 
-        return ['billable' => $goods + $tax, 'unbilled' => $allGoods + $allTax];
+        return $preview;
     }
 
+    /**
+     * @param  iterable<mixed>  $items
+     * @return array{0:list<array<string,mixed>>,1:int,2:int}
+     */
     private static function calculate(iterable $items, bool $receivedOnly, ?object $original = null): array
     {
         $lines = [];
@@ -95,6 +132,7 @@ final class BalanceInvoices
                 }
             }
         }
+
         return [$lines, $subtotal, $tax];
     }
 
@@ -119,9 +157,11 @@ final class BalanceInvoices
         $v = DB::table('invoices')->where(['order_id' => $order->id, 'number' => $input['invoice_number']])->lockForUpdate()->first() ?? abort(404);
         $item = DB::table('order_items')->where(['order_id' => $order->id, 'public_id' => $input['order_item_id']])->lockForUpdate()->first() ?? abort(404);
         $reason = DB::table('reason_codes')->where(['domain' => 'invoicing', 'active' => true, 'code' => $input['reason_code']])->sharedLock()->value('id') ?? throw self::invalid();
-        if ($v->status !== 'ISSUED' || $v->purpose !== 'BALANCE' || ! $item->cancelled_qty || ! DB::table('invoice_items')->where(['invoice_id' => $v->id, 'order_item_id' => $item->id])
-            ->whereRaw('coverage_start+covered_qty > ?', [min($item->received_qty, $item->qty - $item->cancelled_qty)])->exists()
-            || DB::table('payment_allocations as a')->join('payments as p', 'p.id', '=', 'a.payment_id')->where('a.invoice_id', $v->id)->where(fn ($q) => $q->whereIn('p.status', PaymentFlow::LIVE)->orWhereNotNull('a.applied_at'))->exists()) {
+        if (
+            $v->status !== 'ISSUED' || $v->purpose !== 'BALANCE' || ! $item->cancelled_qty || ! DB::table('invoice_items')->where(['invoice_id' => $v->id, 'order_item_id' => $item->id])
+                ->whereRaw('coverage_start+covered_qty > ?', [min($item->received_qty, $item->qty - $item->cancelled_qty)])->exists()
+            || DB::table('payment_allocations as a')->join('payments as p', 'p.id', '=', 'a.payment_id')->where('a.invoice_id', $v->id)->where(fn ($q) => $q->whereIn('p.status', PaymentFlow::LIVE)->orWhereNotNull('a.applied_at'))->exists()
+        ) {
             throw self::invalid();
         }
         DB::table('invoices')->where('id', $v->id)->update(['status' => 'VOID']);

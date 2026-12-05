@@ -21,6 +21,12 @@ const timeline = computed(() => (row.value?.history ?? []).map(entry => ({
   icon: 'i-lucide-circle-dot'
 })))
 const dimensionLabel = (d: string) => ({ status: 'Status', payment_status: 'Pembayaran', fulfillment_status: 'Pengiriman' }[d] ?? d)
+const batchStageLabel = (stage: string) => ({
+  PENDING_PURCHASE: 'menunggu pembelian', PURCHASED: 'dibeli', SELLER_SHIPPED: 'dikirim penjual',
+  AT_ORIGIN_WAREHOUSE: 'di gudang asal', INTERNATIONAL_TRANSIT: 'transit internasional',
+  AT_DESTINATION_WAREHOUSE: 'tiba di gudang tujuan', IMPORT_FEE_ASSESSMENT: 'penilaian biaya impor',
+  RECEIVED: 'diterima', FAILED: 'gagal'
+} as Record<string, string>)[stage] ?? stage
 
 const canCancel = computed(() => !!row.value && can('orders.order.manage') && can('orders.order.cancel') && row.value.status === 'PENDING_PAYMENT')
 const canComplete = computed(() => !!row.value && can('orders.order.manage') && can('orders.order.complete') && row.value.status === 'CONFIRMED' && row.value.fulfillment_status === 'DELIVERED')
@@ -254,13 +260,41 @@ const itemRows = computed(() => (row.value?.items ?? []).map((i, n) => ({ ...i, 
                 </p>
                 <strong class="text-xl">{{ formatRupiah(row.balance_preview.billable) }}</strong>
               </div>
-              <p class="text-sm text-muted">
-                <template v-if="row.balance_preview.unbilled > 0 && row.balance_preview.billable === 0">
-                  Menunggu penerimaan barang. Sisa pelunasan dapat ditagihkan setelah gudang mencatat penerimaan unit yang belum ditagih.
-                </template>
-                <template v-else>
-                  Nominal dihitung dari unit yang diterima gudang, setelah memperhitungkan DP, diskon, pajak, dan pelunasan yang sudah ditagihkan.
-                </template>
+              <div
+                v-if="row.balance_preview.unbilled > 0 && row.balance_preview.billable === 0"
+                class="space-y-2 text-sm text-muted"
+              >
+                <p>
+                  Pelunasan menunggu penerimaan unit lewat <strong>Batch Pengadaan</strong>. Penerimaan di menu Inventori tidak dihitung untuk order preorder.
+                </p>
+                <ul
+                  v-if="row.balance_preview.pending_receipts?.length"
+                  class="list-disc space-y-1 pl-5"
+                >
+                  <li
+                    v-for="pending in row.balance_preview.pending_receipts"
+                    :key="`${pending.sku}-${pending.batch_number ?? 'none'}`"
+                  >
+                    {{ pending.sku ?? 'Item' }} — sisa {{ pending.outstanding_qty }} unit belum diterima
+                    <template v-if="pending.batch_number">
+                      ·
+                      <NuxtLink
+                        :to="`/procurement/${pending.batch_number}`"
+                        class="font-medium text-primary underline"
+                      >Batch {{ pending.batch_number }}</NuxtLink>
+                      <span v-if="pending.batch_stage"> (tahap {{ batchStageLabel(pending.batch_stage) }})</span>
+                    </template>
+                  </li>
+                </ul>
+                <p v-else>
+                  Catat kedatangan dan penerimaan di Batch Pengadaan untuk membuka pelunasan.
+                </p>
+              </div>
+              <p
+                v-else
+                class="text-sm text-muted"
+              >
+                Nominal dihitung dari unit yang diterima gudang, setelah memperhitungkan DP, diskon, pajak, dan pelunasan yang sudah ditagihkan.
               </p>
               <UFormField
                 v-if="canIssueBalance && row.balance_preview.billable"
