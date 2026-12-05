@@ -25795,7 +25795,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Published catalog */
+            /** @description Published catalog with ready-to-ship or open preorder offers */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -25913,7 +25913,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Product not published */
+            /** @description Product not published or no storefront offers */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -27599,7 +27599,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Published catalog */
+            /** @description Published catalog with ready-to-ship or open preorder offers */
             200: {
                 headers: {
                     [name: string]: unknown;

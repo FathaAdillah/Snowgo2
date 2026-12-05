@@ -167,8 +167,11 @@ it('captures fulfillment values in the order transaction, not a live pointer to 
 it('upserts only published favorites per account and excludes archived products before pagination', function () {
     ($this->asCustomer)($this->customer);
     $api = $this->api;
+    $unit = DB::table('units')->insertGetId(['code' => 'pcs', 'name' => 'Buah']);
     foreach (['kopi' => 'PUBLISHED', 'teh' => 'PUBLISHED', 'draft' => 'DRAFT'] as $slug => $status) {
-        DB::table('products')->insert(compact('slug', 'status') + ['name' => ucfirst($slug)]);
+        $product = DB::table('products')->insertGetId(compact('slug', 'status') + ['name' => ucfirst($slug)]);
+        DB::table('product_variants')->insert(['product_id' => $product, 'unit_id' => $unit, 'sku' => $slug,
+            'option_key' => 'default', 'name' => ucfirst($slug), 'weight_g' => 50, 'rts_enabled' => true, 'rts_price_amount' => 10000]);
     }
     $api('PUT', 'wishlist/unknown')->assertNotFound();
     $api('PUT', 'wishlist/draft')->assertNotFound();

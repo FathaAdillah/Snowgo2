@@ -22,7 +22,7 @@ final class PublicCatalog
 
     private const DETAIL = 'array{'.self::CARD.',description:string,seo_title:string|null,seo_description:string|null,variants:list<array{sku:string,name:string,weight_g:int,options:list<array{code:string,label:string}>,offers:list<array{method:string,unit_amount:int,campaign_slug?:string,starts_at?:string,ends_at?:string,transport_mode?:string,transport_estimate?:string|null,import_estimate?:string|null,terms?:string,ready_eta_from?:string,ready_eta_to?:string,min_qty?:int,max_qty?:int,full_allowed?:bool,deposit_allowed?:bool,deposit_unit_amount?:int|null,available_qty:int,available:bool}>}>,media:list<array{url:string,alt:string,position:int,sku:string|null}>}';
 
-    #[Response(200, 'Published catalog', type: 'array{success:bool,message:string,data:list<array{'.self::CARD.'}>,meta:'.self::META.'}')]
+    #[Response(200, 'Published catalog with ready-to-ship or open preorder offers', type: 'array{success:bool,message:string,data:list<array{'.self::CARD.'}>,meta:'.self::META.'}')]
     public function products(Request $request): JsonResponse
     {
         $filters = $request->validate([...ApiInput::PAGE, 'q' => 'sometimes|required|string|max:120',
@@ -30,7 +30,7 @@ final class PublicCatalog
             'collection' => 'sometimes|required|string|max:160|'.CatalogAdmin::SLUG, 'tag' => 'sometimes|required|string|max:120|'.CatalogAdmin::SLUG,
             'method' => 'sometimes|required|string|in:RTS,PO', 'sort' => 'sometimes|required|string|in:-published_at,name']);
         ApiInput::fields($request, $filters);
-        $q = ProductDirectory::published();
+        $q = isset($filters['method']) ? ProductDirectory::published() : ProductDirectory::storefrontProducts();
         if (isset($filters['q'])) {
             $q->whereRaw("search_vector @@ plainto_tsquery('simple', ?)", [$filters['q']]);
         }
@@ -55,7 +55,7 @@ final class PublicCatalog
     }
 
     #[Response(200, 'Published product', type: 'array{success:bool,message:string,data:'.self::DETAIL.',meta:array{request_id:string}}')]
-    #[Response(404, 'Product not published', type: ApiResponse::ERROR_SCHEMA)]
+    #[Response(404, 'Product not published or no storefront offers', type: ApiResponse::ERROR_SCHEMA)]
     public function detail(Request $request, string $slug): JsonResponse
     {
         ApiInput::fields($request, []);

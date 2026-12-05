@@ -59,6 +59,15 @@ it('requires action grants, replays creation, and hides drafts and staff counter
     $staff->givePermissionTo('preorders.campaign.manage');
     $this->postJson($this->admin, $this->input, $key)->assertForbidden();
     $staff->givePermissionTo('preorders.campaign.create', 'preorders.campaign.schedule');
+    $unit = DB::table('units')->value('id');
+    $album = DB::table('products')->where('slug', 'album')->value('id');
+    $unlisted = DB::table('products')->insertGetId(['name' => 'Coming Soon', 'slug' => 'coming-soon', 'status' => 'PUBLISHED']);
+    DB::table('product_variants')->insert([
+        ['product_id' => $album, 'unit_id' => $unit, 'sku' => 'ALBUM-NO-OFFER', 'option_key' => 'future', 'name' => 'Future Album', 'weight_g' => 50],
+        ['product_id' => $unlisted, 'unit_id' => $unit, 'sku' => 'UNLISTED', 'option_key' => 'default', 'name' => 'Coming Soon', 'weight_g' => 50],
+    ]);
+    $this->getJson('/api/v1/products?q=Coming+Soon&per_page=1')->assertOk()->assertJsonPath('meta.total', 0)->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/products/coming-soon')->assertNotFound();
     $number = $this->postJson($this->admin, $this->input, $key)->assertCreated()->assertJsonPath('data.status', 'DRAFT')
         ->assertJsonPath('data.variants.0.quota', 10)->json('data.number');
     $this->postJson($this->admin, $this->input, $key)->assertCreated()->assertJsonPath('data.number', $number);
@@ -73,6 +82,7 @@ it('requires action grants, replays creation, and hides drafts and staff counter
     expect(app(CampaignWindow::class)->advanceDue())->toBe(1);
     $this->getJson('/api/v1/products?method=PO')->assertOk()->assertJsonPath('data.0.slug', 'album');
     $this->getJson('/api/v1/products/album')->assertOk()->assertJsonFragment(['campaign_slug' => 'winter', 'method' => 'PO', 'unit_amount' => 12000, 'available' => true]);
+    $this->getJson('/api/v1/products/album')->assertOk()->assertJsonMissing(['sku' => 'ALBUM-NO-OFFER']);
     DB::table('preorder_campaigns')->where('slug', 'winter')->update(['ends_at' => now()->subMinute()]);
     expect(app(CampaignWindow::class)->advanceDue())->toBe(1)->and(app(CampaignWindow::class)->advanceDue())->toBe(0);
     $this->assertDatabaseHas('preorder_campaigns', ['slug' => 'winter', 'status' => 'CLOSED']);

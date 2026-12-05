@@ -21,7 +21,7 @@ final class WishlistController
     {
         $filters = $request->validate(ApiInput::PAGE);
         ApiInput::fields($request, $filters);
-        $page = ProductDirectory::published()->join('wishlists as w', 'w.product_id', '=', 'products.id')
+        $page = ProductDirectory::storefrontProducts()->join('wishlists as w', 'w.product_id', '=', 'products.id')
             ->where('w.user_id', $request->user()->id)->orderByDesc('w.id')
             ->paginate((int) ($filters['per_page'] ?? 20), ['products.id', 'products.slug', 'products.name', 'products.brand_id']);
 

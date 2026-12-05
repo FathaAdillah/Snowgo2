@@ -16,7 +16,7 @@ final class SitemapController
     {
         $data = $request->validate(['page' => ApiInput::PAGE['page']]);
         ApiInput::fields($request, $data);
-        $page = ProductDirectory::published()->orderBy('id')->paginate(1000, ['slug']);
+        $page = ProductDirectory::storefrontProducts()->orderBy('id')->paginate(1000, ['slug']);
 
         return ApiResponse::success($page->getCollection()->pluck('slug')->all(), meta: ['last_page' => $page->lastPage()]);
     }

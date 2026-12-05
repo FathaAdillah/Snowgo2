@@ -35177,7 +35177,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Published catalog",
+                        "description": "Published catalog with ready-to-ship or open preorder offers",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -35596,7 +35596,7 @@
                         }
                     },
                     "404": {
-                        "description": "Product not published",
+                        "description": "Product not published or no storefront offers",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -35859,7 +35859,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Published catalog",
+                        "description": "Published catalog with ready-to-ship or open preorder offers",
                         "content": {
                             "application/json": {
                                 "schema": {

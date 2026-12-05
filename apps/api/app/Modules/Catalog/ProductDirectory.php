@@ -49,6 +49,17 @@ final class ProductDirectory
         return self::variants()->whereIn('product_id', $products->select('products.id'));
     }
 
+    public static function storefrontVariants(): Builder
+    {
+        return self::offerableVariants()->where(fn (Builder $query) => $query->where('rts_enabled', true)
+            ->orWhereIn('product_variants.id', CampaignOffers::open()->select('product_variants.id')));
+    }
+
+    public static function storefrontProducts(): Builder
+    {
+        return self::published()->whereIn('products.id', self::storefrontVariants()->select('product_id'));
+    }
+
     /**
      * @param  Collection<int,\stdClass>  $products
      * @return list<array<string,mixed>>
@@ -63,7 +74,7 @@ final class ProductDirectory
             ->where('c.active', true)->whereIntegerInRaw('pc.product_id', $ids)->orderBy('c.slug')
             ->get(['pc.product_id', 'c.slug'])->groupBy('product_id');
         $brands = DB::table('brands')->where('active', true)->whereIntegerInRaw('id', $products->pluck('brand_id')->filter()->all())->pluck('slug', 'id');
-        $covers = self::publicMedia()->whereIntegerInRaw('m.product_id', $ids)->selectRaw('DISTINCT ON (m.product_id) m.product_id,m.published_key')
+        $covers = self::storefrontMedia()->whereIntegerInRaw('m.product_id', $ids)->selectRaw('DISTINCT ON (m.product_id) m.product_id,m.published_key')
             ->get()->keyBy('product_id');
         $prices = self::offerableVariants()->whereIntegerInRaw('product_id', $ids)->where('rts_enabled', true)
             ->leftJoinSub(StockAvailability::readyToShip(), 'stock', 'stock.variant_id', '=', 'product_variants.id')
@@ -93,13 +104,13 @@ final class ProductDirectory
     /** @return array<string,mixed> */
     public static function detail(string $slug): array
     {
-        $p = self::published()->where('slug', $slug)->first(['id', 'name', 'slug', 'brand_id', 'description', 'seo_title', 'seo_description']) ?? abort(404);
-        $variants = self::variants()->where('product_id', $p->id)->orderBy('id')
+        $p = self::storefrontProducts()->where('slug', $slug)->first(['id', 'name', 'slug', 'brand_id', 'description', 'seo_title', 'seo_description']) ?? abort(404);
+        $variants = self::storefrontVariants()->where('product_id', $p->id)->orderBy('id')
             ->leftJoinSub(StockAvailability::readyToShip(), 'stock', 'stock.variant_id', '=', 'product_variants.id')
             ->select('product_variants.*')->selectRaw('stock.variant_id IS NOT NULL AS available, coalesce(stock.available, 0) as available_qty')->get();
         $options = DB::table('variant_attribute_values as o')->join('attribute_values as av', 'av.id', '=', 'o.value_id')
             ->whereIntegerInRaw('o.variant_id', $variants->pluck('id')->all())->orderBy('o.attribute_id')->get(['o.variant_id', 'av.code', 'av.label'])->groupBy('variant_id');
-        $media = self::publicMedia()->where('m.product_id', $p->id)->get(['m.published_key', 'm.alt', 'm.position', 'v.sku']);
+        $media = self::storefrontMedia()->where('m.product_id', $p->id)->get(['m.published_key', 'm.alt', 'm.position', 'v.sku']);
 
         $card = self::cards(collect([$p]))[0];
         $po = CampaignOffers::open()->addSelect('cv.deposit_unit_amount', 'c.starts_at', 'c.ends_at', 'c.transport_mode', 'c.transport_estimate', 'c.import_estimate', 'c.terms', 'c.ready_eta_from', 'c.ready_eta_to')
@@ -115,5 +126,11 @@ final class ProductDirectory
                         'available_qty' => $o->available_qty, 'min_qty' => $o->min_qty, 'max_qty' => $o->max_qty, 'full_allowed' => $o->full_allowed, 'deposit_allowed' => $o->deposit_allowed, 'deposit_unit_amount' => $o->deposit_unit_amount,
                         'starts_at' => Carbon::parse($o->starts_at)->toISOString(), 'ends_at' => Carbon::parse($o->ends_at)->toISOString(), 'transport_mode' => $o->transport_mode, 'transport_estimate' => $o->transport_estimate, 'import_estimate' => $o->import_estimate, 'terms' => $o->terms, 'ready_eta_from' => $o->ready_eta_from, 'ready_eta_to' => $o->ready_eta_to])->all()],
             ])->all()];
+    }
+
+    private static function storefrontMedia(): Builder
+    {
+        return self::publicMedia()->where(fn (Builder $query) => $query->whereNull('m.variant_id')
+            ->orWhereIn('m.variant_id', self::storefrontVariants()->select('product_variants.id')));
     }
 }
