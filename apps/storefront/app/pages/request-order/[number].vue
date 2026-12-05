@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'customer', key: route => route.path })
+definePageMeta({ middleware: 'customer', accountSection: '/request-order', key: route => route.path })
 const base = '/request-orders/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/request-orders/{number}'>>('/api/v1' + base, { server: false })
 const r = computed(() => data.value?.data)

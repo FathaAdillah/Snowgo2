@@ -1,17 +1,29 @@
+<script setup lang="ts">
+defineProps<{ section: string }>()
+const links = [
+  { to: '/akun', label: 'Ringkasan' },
+  { to: '/invoice', label: 'Tagihan' },
+  { to: '/akun/profil', label: 'Profil' },
+  { to: '/akun/alamat', label: 'Alamat' },
+  { to: '/akun/notifikasi', label: 'Notifikasi' },
+  { to: '/favorit', label: 'Favorit' },
+  { to: '/pesanan', label: 'Pesanan' },
+  { to: '/request-order', label: 'Request Order' },
+  { to: '/purnajual', label: 'Refund & Retur' }
+]
+</script>
+
 <template>
   <nav
     aria-label="Akun pelanggan"
     class="account-nav"
   >
     <span class="eyebrow">Ruang pelanggan</span>
-    <NuxtLink to="/akun">Ringkasan</NuxtLink>
-    <NuxtLink to="/invoice">Tagihan</NuxtLink>
-    <NuxtLink to="/akun/profil">Profil</NuxtLink>
-    <NuxtLink to="/akun/alamat">Alamat</NuxtLink>
-    <NuxtLink to="/akun/notifikasi">Notifikasi</NuxtLink>
-    <NuxtLink to="/favorit">Favorit</NuxtLink>
-    <NuxtLink to="/pesanan">Pesanan</NuxtLink>
-    <NuxtLink to="/request-order">Request Order</NuxtLink>
-    <NuxtLink to="/purnajual">Refund & Retur</NuxtLink>
+    <NuxtLink
+      v-for="{ to, label } in links"
+      :key="to"
+      :to="to"
+      :aria-current="to === section ? ($route.path === to ? 'page' : 'location') : undefined"
+    >{{ label }}</NuxtLink>
   </nav>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'customer' })
+definePageMeta({ middleware: 'customer', accountSection: '/akun/profil' })
 const { data, error, refresh } = await useFetch<StoreRead<'/profile'>>('/api/v1/profile', { server: false })
 const { busy, problem, notice, run } = useCustomerAction()
 const profile = reactive({ display_name: '', phone: '', marketing_opt_in: false })
@@ -26,7 +26,6 @@ async function logout() {
       title="Profil saya"
       description="Perbarui nama, nomor telepon, dan preferensi kabar toko."
     />
-    <CustomerLinks />
     <div class="panel stack">
       <p
         v-if="error"

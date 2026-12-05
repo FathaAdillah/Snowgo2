@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'customer' })
+definePageMeta({ middleware: 'customer', accountSection: '/request-order' })
 const page = ref(1)
 const { data, status, refresh } = await useFetch<StoreRead<'/request-orders'>>('/api/v1/request-orders', { server: false, query: { page } })
 </script>

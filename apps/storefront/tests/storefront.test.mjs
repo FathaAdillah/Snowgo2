@@ -146,9 +146,8 @@ test('checkout validation focuses the first invalid control or summary without s
   assert.equal(document.activeElement, summary)
 })
 
-test('the account inbox shows the notification link and only offers a receipt for unread entries', async (t) => {
+test('the account inbox links to order details and only offers a receipt for unread entries', async (t) => {
   const { default: Inbox } = await server.ssrLoadModule('/app/pages/akun/notifikasi.vue')
-  const { default: CustomerLinks } = await server.ssrLoadModule('/app/components/CustomerLinks.vue')
   const sample = { body: 'Lihat detail di Snowego.', created_at: '2026-11-27T00:00:00Z' }
   const data = ref({ data: [
     { ...sample, id: '1', title: 'Pesanan dibuat', link: '/pesanan/ORD-1', read_at: null },
@@ -168,10 +167,8 @@ test('the account inbox shows the notification link and only offers a receipt fo
   })
   const app = createSSRApp(Inbox)
   app.component('StoreHeading', (await server.ssrLoadModule('/app/components/StoreHeading.vue')).default)
-  app.component('CustomerLinks', CustomerLinks)
   app.component('NuxtLink', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default()) })
   const html = await renderToString(app)
-  assert.match(html, /href="\/akun\/notifikasi"/)
   assert.match(html, /href="\/pesanan\/ORD-1"/)
   assert.match(html, /Sudah dibaca/)
   assert.match(html, /aria-label="Buka detail: Pesanan dibuat"/)

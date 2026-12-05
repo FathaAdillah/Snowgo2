@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'customer' })
+definePageMeta({ middleware: 'customer', accountSection: '/akun/alamat' })
 type Address = StoreRead<'/addresses'>['data'][number]
 const page = ref(1)
 const { data, error, refresh } = await useFetch<StoreRead<'/addresses'>>('/api/v1/addresses', { server: false, query: { page } })
@@ -43,7 +43,6 @@ async function remove(id: string) {
       title="Alamat pengiriman"
       description="Kelola alamat penerima untuk checkout berikutnya."
     />
-    <CustomerLinks />
     <p
       v-if="error"
       role="alert"

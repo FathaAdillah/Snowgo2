@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'customer' })
+definePageMeta({ middleware: 'customer', accountSection: '/purnajual' })
 const refundPage = ref(1)
 const returnPage = ref(1)
 const refunds = await useFetch<StoreRead<'/refunds'>>('/api/v1/refunds', { server: false, query: { page: refundPage } })
@@ -13,7 +13,6 @@ const returns = await useFetch<StoreRead<'/returns'>>('/api/v1/returns', { serve
       title="Refund &amp; retur"
       description="Pantau pengembalian dana dan pengembalian barangmu."
     />
-    <CustomerLinks />
     <h2>Refund</h2>
     <StoreResult
       :status="refunds.status.value"

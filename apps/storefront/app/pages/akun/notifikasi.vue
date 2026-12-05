@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { paths } from '@snowego/api-types'
 
-definePageMeta({ middleware: 'customer' })
+definePageMeta({ middleware: 'customer', accountSection: '/akun/notifikasi' })
 
 type Receipt = paths['/notifications/{id}/read-receipt']['put']['responses'][200]['content']['application/json']
 const unread = ref(false)
@@ -45,7 +45,6 @@ async function markRead(id: string, event: MouseEvent) {
       title="Notifikasi"
       description="Baca kabar terbaru tentang pesanan dan pembayaranmu."
     />
-    <CustomerLinks />
     <div class="filters">
       <button
         ref="unreadFilter"

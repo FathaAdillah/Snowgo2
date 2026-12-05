@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
 
-definePageMeta({ middleware: 'customer', key: route => route.path })
+definePageMeta({ middleware: 'customer', accountSection: '/invoice', key: route => route.path })
 const base = '/payments/' + encodeURIComponent(String(useRoute().params.number))
 const { data, status, refresh } = await useFetch<StoreRead<'/payments/{number}'>>('/api/v1' + base, { server: false })
 const { data: providerModes } = await useFetch<{ data: { payment: string, shipping: string } }>('/api/v1/provider-modes', { server: false })

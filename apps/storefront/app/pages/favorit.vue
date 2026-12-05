@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'customer' })
+definePageMeta({ middleware: 'customer', accountSection: '/favorit' })
 const page = ref(1)
 const { data, error, refresh } = await useFetch<StoreRead<'/wishlist'>>('/api/v1/wishlist', { server: false, query: { page } })
 const { busy, problem, run } = useCustomerAction()
@@ -18,7 +18,6 @@ async function remove(slug: string) {
       title="Favorit saya"
       description="Kunjungi kembali barang yang kamu simpan."
     />
-    <CustomerLinks />
     <p
       v-if="error"
       role="alert"

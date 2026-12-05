@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'customer' })
+definePageMeta({ middleware: 'customer', accountSection: '/invoice' })
 useHead({ title: 'Tagihan saya · Snowe GO' })
 const filters = [{ value: '', label: 'Semua tagihan' }, { value: 'ISSUED', label: 'Perlu dibayar' }, { value: 'PAID', label: 'Lunas' }, { value: 'VOID', label: 'Dibatalkan' }] as const
 const groups = [
@@ -27,106 +27,103 @@ const counts = computed(() => data.value?.meta.summary)
 </script>
 
 <template>
-  <div class="account-shell">
-    <CustomerLinks />
-    <section class="stack billing-center">
-      <StoreHeading
-        section="Pusat pembayaran"
-        title="Invoice &amp; tagihan"
-        description="Semua DP, pelunasan, pajak, dan biaya pengirimanmu dalam satu daftar."
-      />
-      <dl
-        class="bill-grid bill-counts"
-        aria-label="Ringkasan semua tagihan"
+  <section class="stack billing-center">
+    <StoreHeading
+      section="Pusat pembayaran"
+      title="Invoice &amp; tagihan"
+      description="Semua DP, pelunasan, pajak, dan biaya pengirimanmu dalam satu daftar."
+    />
+    <dl
+      class="bill-grid bill-counts"
+      aria-label="Ringkasan semua tagihan"
+    >
+      <div><dt>Total invoice</dt><dd>{{ counts?.total ?? '—' }}</dd></div>
+      <div><dt>Perlu dibayar</dt><dd>{{ counts?.issued ?? '—' }}</dd><NuxtLink :to="destination('', 'ISSUED')">Lihat tagihan aktif →</NuxtLink></div>
+      <div><dt>Sudah lunas</dt><dd>{{ counts?.paid ?? '—' }}</dd></div>
+      <div><dt>Halaman</dt><dd>{{ page }}</dd></div>
+    </dl>
+    <nav
+      class="bill-grid bill-groups"
+      aria-label="Jenis tagihan"
+    >
+      <NuxtLink
+        v-for="g in groups"
+        :key="g.label"
+        :to="destination(g.value)"
+        :aria-current="g.value === group ? 'true' : undefined"
       >
-        <div><dt>Total invoice</dt><dd>{{ counts?.total ?? '—' }}</dd></div>
-        <div><dt>Perlu dibayar</dt><dd>{{ counts?.issued ?? '—' }}</dd><NuxtLink :to="destination('', 'ISSUED')">Lihat tagihan aktif →</NuxtLink></div>
-        <div><dt>Sudah lunas</dt><dd>{{ counts?.paid ?? '—' }}</dd></div>
-        <div><dt>Halaman</dt><dd>{{ page }}</dd></div>
-      </dl>
-      <nav
-        class="bill-grid bill-groups"
-        aria-label="Jenis tagihan"
+        <SnowIcon :name="g.icon" /><span><strong>{{ g.label }}</strong><small>{{ g.help }}</small></span>
+      </NuxtLink>
+    </nav>
+    <form
+      class="bill-filter"
+      @submit.prevent="navigateTo(destination(group, draft))"
+    >
+      <select
+        v-model="draft"
+        aria-label="Status invoice"
       >
-        <NuxtLink
-          v-for="g in groups"
-          :key="g.label"
-          :to="destination(g.value)"
-          :aria-current="g.value === group ? 'true' : undefined"
+        <option
+          v-for="f in filters"
+          :key="f.label"
+          :value="f.value"
         >
-          <SnowIcon :name="g.icon" /><span><strong>{{ g.label }}</strong><small>{{ g.help }}</small></span>
-        </NuxtLink>
-      </nav>
-      <form
-        class="bill-filter"
-        @submit.prevent="navigateTo(destination(group, draft))"
+          {{ f.value ? f.label : 'Semua status invoice' }}
+        </option>
+      </select>
+      <button type="submit">
+        Terapkan filter
+      </button>
+    </form>
+    <StoreResult
+      :status="status"
+      :empty="!data?.data.length"
+      @retry="refresh()"
+    >
+      <template #empty>
+        <div class="panel empty-bill bill-empty">
+          <SnowIcon name="box" />
+          <h2>{{ group || active ? 'Tidak ada tagihan yang cocok' : 'Belum ada tagihan' }}</h2>
+          <p>{{ group || active ? 'Coba jenis atau status lain untuk melihat tagihanmu.' : 'Tagihan muncul saat pesanan dibuat atau sudah waktunya melunasi.' }}</p>
+          <NuxtLink
+            v-if="group || active || page > 1"
+            to="/invoice"
+          >Tampilkan semua tagihan →</NuxtLink>
+          <NuxtLink
+            v-else
+            to="/pesanan"
+          >Lihat pesanan saya →</NuxtLink>
+        </div>
+      </template>
+      <NuxtLink
+        v-for="bill in data?.data"
+        :key="bill.number"
+        class="list-row"
+        :to="'/invoice/' + bill.number"
       >
-        <select
-          v-model="draft"
-          aria-label="Status invoice"
-        >
-          <option
-            v-for="f in filters"
-            :key="f.label"
-            :value="f.value"
-          >
-            {{ f.value ? f.label : 'Semua status invoice' }}
-          </option>
-        </select>
-        <button type="submit">
-          Terapkan filter
-        </button>
-      </form>
-      <StoreResult
-        :status="status"
-        :empty="!data?.data.length"
-        @retry="refresh()"
+        <div><strong>{{ customerInvoiceTitle(bill) }}</strong><p>{{ bill.number }} · {{ invoiceState[bill.status] }}</p><small v-if="bill.status === 'ISSUED'">Jatuh tempo {{ customerDate(bill.due_at) }}</small></div>
+        <strong>{{ rupiah(bill.total_amount) }}</strong>
+      </NuxtLink>
+    </StoreResult>
+    <div
+      v-if="data && status === 'success'"
+      class="actions"
+    >
+      <NuxtLink
+        v-if="page > 1"
+        :to="destination(group, active, page - 1)"
       >
-        <template #empty>
-          <div class="panel empty-bill bill-empty">
-            <SnowIcon name="box" />
-            <h2>{{ group || active ? 'Tidak ada tagihan yang cocok' : 'Belum ada tagihan' }}</h2>
-            <p>{{ group || active ? 'Coba jenis atau status lain untuk melihat tagihanmu.' : 'Tagihan muncul saat pesanan dibuat atau sudah waktunya melunasi.' }}</p>
-            <NuxtLink
-              v-if="group || active || page > 1"
-              to="/invoice"
-            >Tampilkan semua tagihan →</NuxtLink>
-            <NuxtLink
-              v-else
-              to="/pesanan"
-            >Lihat pesanan saya →</NuxtLink>
-          </div>
-        </template>
-        <NuxtLink
-          v-for="bill in data?.data"
-          :key="bill.number"
-          class="list-row"
-          :to="'/invoice/' + bill.number"
-        >
-          <div><strong>{{ customerInvoiceTitle(bill) }}</strong><p>{{ bill.number }} · {{ invoiceState[bill.status] }}</p><small v-if="bill.status === 'ISSUED'">Jatuh tempo {{ customerDate(bill.due_at) }}</small></div>
-          <strong>{{ rupiah(bill.total_amount) }}</strong>
-        </NuxtLink>
-      </StoreResult>
-      <div
-        v-if="data && status === 'success'"
-        class="actions"
+        Sebelumnya
+      </NuxtLink>
+      <small>{{ data.data.length }} dari {{ data.meta.total }} tagihan</small>
+      <NuxtLink
+        v-if="page < data.meta.last_page"
+        :to="destination(group, active, page + 1)"
       >
-        <NuxtLink
-          v-if="page > 1"
-          :to="destination(group, active, page - 1)"
-        >
-          Sebelumnya
-        </NuxtLink>
-        <small>{{ data.data.length }} dari {{ data.meta.total }} tagihan</small>
-        <NuxtLink
-          v-if="page < data.meta.last_page"
-          :to="destination(group, active, page + 1)"
-        >
-          Berikutnya
-        </NuxtLink>
-      </div>
-    </section>
-  </div>
+        Berikutnya
+      </NuxtLink>
+    </div>
+  </section>
 </template>
 
 <style scoped>

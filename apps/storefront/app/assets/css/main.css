@@ -383,11 +383,11 @@ h3 {
 
 .eyebrow { color: var(--action-hover); font-size: .73rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 .account-shell { display: grid; grid-template-columns: minmax(145px,190px) minmax(0,1fr); gap: clamp(16px,3vw,36px); align-items: start; }
-.account-nav { display: flex; flex-wrap: wrap; gap: .35rem; padding: .8rem; border: 1px solid var(--line); border-radius: 16px; background: var(--sheet); }
-.account-shell > .account-nav { display: grid; }
-.account-nav .eyebrow { width: 100%; margin: .4rem .65rem; }
-.account-nav a { padding: .45rem .7rem; border-radius: 8px; }
-.account-nav .router-link-exact-active,.invoice-filters [aria-pressed=true] { background: var(--ice); color: var(--action-hover); box-shadow: inset 3px 0 var(--primary); }
+.account-content { min-width: 0; }
+.account-nav { display: grid; gap: .35rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius-input); background: var(--sheet); }
+.account-nav .eyebrow { grid-column: 1 / -1; margin: .4rem .65rem; }
+.account-nav a { display: flex; align-items: center; min-height: 44px; padding: .45rem .7rem; border-radius: var(--radius-input); }
+.account-nav [aria-current],.invoice-filters [aria-pressed=true] { background: var(--ice); color: var(--action-hover); box-shadow: inset 3px 0 var(--primary); }
 .welcome-card { display: flex; justify-content: space-between; align-items: center; gap: 1rem; border-radius: 26px; border: 1px solid var(--edge); padding: clamp(20px,4vw,56px); background: radial-gradient(ellipse at 95% 95%, var(--mint) 6%, transparent 50%),linear-gradient(130deg,var(--ice),var(--ice) 65%,var(--header)); }
 .welcome-card h1 { font-size: clamp(1.8rem,4vw,3.8rem); line-height: 1.1; overflow-wrap: anywhere; margin: .45em 0; }
 .welcome-card p { max-width: 42ch; margin: 0 0 1.4rem; }
@@ -410,8 +410,7 @@ h3 {
 .drop-schedule { background: linear-gradient(140deg,var(--ice),var(--sheet)); }
 @media (max-width: 720px) {
   .account-shell { grid-template-columns: minmax(0,1fr); }
-  .account-shell > .account-nav { display: flex; overflow: auto; flex-wrap: nowrap; white-space: nowrap; }
-  .account-shell > .account-nav .eyebrow { display: none; }
+  .account-nav { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 
 .panel {
