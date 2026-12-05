@@ -56,6 +56,8 @@ Untuk deployment yang mengikuti rilis otomatis, isi `SNOWEGO_API_IMAGE`, `SNOWEG
 
 Matikan **AutoDeploy** bawaan Dokploy supaya push Git tidak memicu deploy saat image masih dibangun. Di GitHub Actions, isi variabel `DOKPLOY_URL` (URL HTTPS panel), `DOKPLOY_COMPOSE_ID` (ID resource Compose), dan secret environment `production` bernama `DOKPLOY_API_KEY` dengan izin deploy untuk resource tersebut. Set variabel repository `DOKPLOY_AUTO_DEPLOY=true` untuk mengaktifkan permintaan deploy setelah ketiga image di branch `master` sukses dipublikasikan. Job GitHub melaporkan penerimaan permintaan. Periksa hasil deployment di tab **Deployments** Dokploy.
 
+Sebelum meminta deploy, workflow mengambil prefix Compose dari Dokploy dan menyimpan perintah runtime `up -d --pull always --wait`. API key memerlukan izin membaca perintah default, memperbarui resource Compose, dan meminta deployment. Volume dipertahankan.
+
 Aktifkan opsi ini hanya setelah stack produksi siap. Workflow meminta deploy runtime dan tidak menjalankan job migrasi. Untuk rilis yang membutuhkan migrasi, nonaktifkan pemicu otomatis sebelum push dan ikuti urutan rilis di bawah.
 
 ## 4. Perintah Docker dan urutan rilis di Dokploy

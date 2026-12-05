@@ -73,7 +73,7 @@ jobs:
     permissions: {}
     environment: production
     steps:
-      - name: Trigger the Compose deployment
+      - name: Configure image pulls and trigger the Compose deployment
         env:
           DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
           DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
@@ -85,8 +85,27 @@ jobs:
             https://*) ;;
             *) echo "Set DOKPLOY_URL to the HTTPS Dokploy base URL."; exit 1 ;;
           esac
-          payload=$(jq -cn --arg id "$DOKPLOY_COMPOSE_ID" '{composeId: $id}')
-          curl --silent --show-error --fail --max-time 30 --output /dev/null \
-            --header "x-api-key: $DOKPLOY_API_KEY" \
-            --header "Content-Type: application/json" \
-            --data "$payload" "${DOKPLOY_URL%/}/api/compose.deploy"
+          api="${DOKPLOY_URL%/}/api"
+          dokploy() {
+            curl --silent --show-error --fail --max-time 30 \
+              --header "x-api-key: $DOKPLOY_API_KEY" "$@"
+          }
+
+          default_command=$(dokploy --get --data-urlencode "composeId=$DOKPLOY_COMPOSE_ID" \
+            "$api/compose.getDefaultCommand" | jq -er 'select(type == "string")')
+          case "$default_command" in
+            "docker compose "*" up -d"|"docker compose "*" up -d --build --remove-orphans"|"docker compose "*" up -d --pull always --wait") ;;
+            *) echo "Dokploy returned an unexpected Compose command."; exit 1 ;;
+          esac
+          prefix=${default_command#docker }
+          prefix=${prefix% up -d --pull always --wait}
+          prefix=${prefix% up -d --build --remove-orphans}
+          prefix=${prefix% up -d}
+          payload=$(jq -cn --arg id "$DOKPLOY_COMPOSE_ID" \
+            --arg command "$prefix up -d --pull always --wait" '{composeId: $id, command: $command}')
+          dokploy --header "Content-Type: application/json" --data "$payload" \
+            --output /dev/null "$api/compose.update"
+
+          payload=$(jq -cn --arg id "$DOKPLOY_COMPOSE_ID" '{composeId: $id, freshVolumes: false}')
+          dokploy --header "Content-Type: application/json" --data "$payload" \
+            --output /dev/null "$api/compose.deploy"
