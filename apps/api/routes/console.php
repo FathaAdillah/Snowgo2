@@ -2,8 +2,8 @@
 
 use App\Modules\Foundation\Files\ScanQueue;
 use App\Modules\Foundation\Outbox\Relay;
-use App\Modules\Identity\Staff\StaffInvitations;
 use App\Modules\Identity\Staff\StaffAccess;
+use App\Modules\Identity\Staff\StaffInvitations;
 use App\Modules\Inventory\StockExpiry;
 use App\Modules\Inventory\StockReservations;
 use App\Modules\Invoicing\InvoiceDocuments;
@@ -20,6 +20,7 @@ use App\Modules\Promotions\CheckoutCoupon;
 use App\Modules\RequestOrders\QuotationLifecycle;
 use App\Modules\Shipping\KomerceTracking;
 use Database\Seeders\PermissionSeeder;
+use Database\Seeders\ReasonCodesSeeder;
 use Database\Seeders\TrialDataSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Foundation\Inspiring;
@@ -79,6 +80,10 @@ Artisan::command('release:database', function (StaffInvitations $invitations) {
         '--class' => $profile === 'tester' ? TrialDataSeeder::class : PermissionSeeder::class,
     ]);
     if ($exit !== 0) {
+        return $exit;
+    }
+
+    if ($profile === 'master' && ($exit = $this->call('db:seed', $flags + ['--class' => ReasonCodesSeeder::class])) !== 0) {
         return $exit;
     }
 

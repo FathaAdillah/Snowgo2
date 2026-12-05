@@ -851,6 +851,31 @@ test('warehouse forms send create payloads and only modified fields on edit', as
   assert.deepEqual(edit.action.value.body, { name: 'Bandung Baru', is_default: true })
 })
 
+test('preorder campaign converts a DP percentage to rounded rupiah amounts per SKU', async () => {
+  const { state } = await render('components/PreorderCampaignForm', [], {
+    prepare(form) {
+      Object.assign(form.form.value, {
+        starts_at: '2026-12-08T10:00',
+        ends_at: '2026-12-09T10:00',
+        payment_scheme: 'DEPOSIT_ONLY'
+      })
+      form.lines.value = [
+        { sku: 'A', unit_amount: 120000, deposit_unit_amount: 30000, quota: 10, min_qty: 1, max_qty: 2 },
+        { sku: 'B', unit_amount: 90001, deposit_unit_amount: 20000, quota: 10, min_qty: 1, max_qty: 2 }
+      ]
+    }
+  })
+  state.depositPercent.value = 50
+  state.submit()
+  assert.deepEqual(state.action.value.body.variants.map(line => line.deposit_unit_amount), [60000, 45001])
+  state.depositPercent.value = undefined
+  state.submit()
+  assert.deepEqual(state.action.value.body.variants.map(line => line.deposit_unit_amount), [30000, 20000])
+  state.form.value.payment_scheme = 'FULL_ONLY'
+  state.submit()
+  assert.deepEqual(state.action.value.body.variants.map(line => line.deposit_unit_amount), [null, null])
+})
+
 test('stock pagination and list states stay distinct; retries reuse the endpoint', async () => {
   const show = fixture => render('pages/inventory/stock', ['inventory.stock.view'], fixture)
   for (const total of [1, 45]) {

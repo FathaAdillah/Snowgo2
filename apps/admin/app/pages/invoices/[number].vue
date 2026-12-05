@@ -200,6 +200,7 @@ const itemColumns = [
               >
                 <ReasonSelect
                   v-model="reason"
+                  require-active
                   domain="invoicing"
                 />
               </UFormField>
@@ -253,6 +254,7 @@ const itemColumns = [
                 <UFormField label="Alasan koreksi">
                   <ReasonSelect
                     v-model="reason"
+                    require-active
                     domain="invoicing"
                   />
                 </UFormField>

@@ -12,6 +12,7 @@ use App\Modules\Notifications\LifecycleMail;
 use App\Modules\Notifications\SendNotificationEmail;
 use App\Support\Http\ApiProblem;
 use Database\Seeders\PermissionSeeder;
+use Database\Seeders\ReasonCodesSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Bus;
@@ -163,7 +164,11 @@ function invoiceReplacementWorker(string $barrier, string $order, int $actor, ar
 
 it('reissues an overdue unpaid follow-up without reopening an expired initial order', function () {
     ($this->staffLogin)();
-    $body = ['reason_code' => 'FIX', 'due_at' => now()->addDay()->toISOString()];
+    DB::table('reason_codes')->insert(['domain' => 'invoicing', 'code' => 'PRICE_CORRECTION', 'label' => 'Koreksi internal', 'active' => false]);
+    $this->seed(ReasonCodesSeeder::class);
+    $this->seed(ReasonCodesSeeder::class);
+    $this->assertDatabaseHas('reason_codes', ['domain' => 'invoicing', 'code' => 'PRICE_CORRECTION', 'label' => 'Koreksi internal', 'active' => false]);
+    $body = ['reason_code' => 'CUSTOMER_REQUEST', 'due_at' => now()->addDay()->toISOString()];
     ($this->postAction)($this->admin.'/due-date-revisions', $body)->assertConflict();
     DB::table('orders')->update(['status' => 'CONFIRMED']);
     DB::table('invoices')->update(['status' => 'PAID']);

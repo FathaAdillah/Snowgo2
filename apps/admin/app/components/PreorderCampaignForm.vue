@@ -2,7 +2,7 @@
 import type { paths } from '@snowego/api-types'
 import type { InventoryAction } from '~/composables/useInventory'
 import type { RemoteChoice } from '~/utils/labels'
-import { localInputToIso } from '~/utils/format'
+import { formatRupiah, localInputToIso } from '~/utils/format'
 
 type Campaign = paths['/admin/preorder-campaigns/{number}']['get']['responses'][200]['content']['application/json']['data']
 type VariantRow = { sku: string, name?: string | null, product_name?: string | null }
@@ -39,17 +39,34 @@ const variantChoice = (row: VariantRow): RemoteChoice => ({
   description: [row.product_name, row.name].filter(Boolean).join(' · ')
 })
 const depositAllowed = computed(() => form.value.payment_scheme !== 'FULL_ONLY')
+const depositPercent = ref<number>()
+const depositBps = computed(() => depositAllowed.value ? Math.round(Number(depositPercent.value ?? 0) * 100) : 0)
+const percentSelected = computed(() => depositAllowed.value && depositPercent.value != null && String(depositPercent.value) !== '')
+const problem = ref('')
 const action = ref<InventoryAction>()
+function depositFor(line: Line) {
+  if (!depositAllowed.value) return null
+  if (!percentSelected.value) return line.deposit_unit_amount ? Number(line.deposit_unit_amount) : null
+  const price = Number(line.unit_amount)
+  if (!Number.isSafeInteger(price) || price <= 0 || !(depositBps.value > 0 && depositBps.value < 10000)) return null
+  return Number((BigInt(price) * BigInt(depositBps.value) + 5000n) / 10000n)
+}
 function lineSku(line: Line) {
   if (line.pick) line.sku = String(line.pick.value)
 }
 function submit() {
+  problem.value = ''
   const variants = lines.value.filter(l => l.sku).map(l => ({
     sku: l.sku, unit_amount: Number(l.unit_amount), quota: Number(l.quota ?? 0),
     min_qty: Number(l.min_qty), max_qty: Number(l.max_qty),
-    ...(depositAllowed.value && l.deposit_unit_amount ? { deposit_unit_amount: Number(l.deposit_unit_amount) } : { deposit_unit_amount: null })
+    deposit_unit_amount: depositFor(l)
   }))
   if (!variants.length) return
+  if (variants.some(v => (percentSelected.value || form.value.payment_scheme === 'DEPOSIT_ONLY' || v.deposit_unit_amount !== null)
+    && (v.deposit_unit_amount === null || v.deposit_unit_amount < 1 || v.deposit_unit_amount >= v.unit_amount))) {
+    problem.value = 'DP setiap varian harus minimal Rp1 dan lebih kecil dari harga PO. Sesuaikan persentase atau nominalnya.'
+    return
+  }
   const body = {
     ...form.value,
     starts_at: localInputToIso(form.value.starts_at),
@@ -199,7 +216,7 @@ async function saved() {
     <h3 class="font-semibold">
       Pembayaran pelanggan
     </h3>
-    <div>
+    <div class="grid gap-4 sm:grid-cols-2">
       <UFormField
         label="Skema pembayaran"
         help="Tentukan apakah pelanggan boleh membayar uang muka lalu melunasi sisanya."
@@ -207,6 +224,20 @@ async function saved() {
         <USelect
           v-model="form.payment_scheme"
           :items="[{ value: 'FULL_ONLY', label: 'Bayar penuh saja' }, { value: 'DEPOSIT_ONLY', label: 'Wajib DP' }, { value: 'FULL_OR_DEPOSIT', label: 'Penuh atau DP' }]"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-if="depositAllowed"
+        label="Persentase DP (%)"
+        help="Dihitung dari harga PO setiap SKU sebelum pajak dan biaya lain. Kosongkan untuk mengisi nominal DP per unit."
+      >
+        <UInput
+          v-model.number="depositPercent"
+          type="number"
+          min="0.01"
+          max="99.99"
+          step="0.01"
           class="w-full"
         />
       </UFormField>
@@ -283,10 +314,18 @@ async function saved() {
             v-if="depositAllowed"
             label="DP/unit (Rp)"
           >
+            <p
+              v-if="percentSelected"
+              class="py-2 text-sm font-medium"
+            >
+              {{ formatRupiah(depositFor(line)) }}
+            </p>
             <UInput
+              v-else
               v-model.number="line.deposit_unit_amount"
               type="number"
               min="1"
+              :required="form.payment_scheme === 'DEPOSIT_ONLY'"
               class="w-full"
             />
           </UFormField>
@@ -327,6 +366,13 @@ async function saved() {
         @click="lines.push({ sku: '', min_qty: 1, max_qty: 1 })"
       />
     </fieldset>
+    <p
+      v-if="problem"
+      class="text-sm text-error"
+      role="alert"
+    >
+      {{ problem }}
+    </p>
     <div class="flex justify-end gap-2">
       <UButton
         variant="outline"

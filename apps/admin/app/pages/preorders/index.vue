@@ -112,6 +112,12 @@ const columns = computed(() => [
           :label="`Lihat kampanye ${item.name}`"
           icon="i-lucide-eye"
         />
+        <AdminRowAction
+          v-if="['DRAFT', 'SCHEDULED'].includes(item.status) && can('preorders.campaign.manage') && can('preorders.campaign.update')"
+          :to="{ path: `/preorders/${item.number}`, query: { edit: '1' } }"
+          :label="`Ubah kampanye ${item.name}`"
+          icon="i-lucide-pencil"
+        />
       </template>
     </InventoryListTable>
     <USlideover

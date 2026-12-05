@@ -9,7 +9,8 @@ type Step = { action: string, from: string[], label: string, icon: string }
 definePageMeta({ permission: 'preorders.campaign.view', key: route => route.fullPath })
 const { can } = useAdminAuth()
 const { may } = useProcurement()
-const number = String(useRoute().params.number)
+const route = useRoute()
+const number = String(route.params.number)
 const base = `${inventoryApi}/preorder-campaigns/${encodeURIComponent(number)}`
 const { data, status, refresh } = useFetch<Detail>(base, inventoryFetch)
 const row = computed(() => data.value?.data)
@@ -45,6 +46,9 @@ const available = computed(() => row.value ? steps.filter(s => s.from.includes(r
 const canEdit = computed(() => !!row.value && ['DRAFT', 'SCHEDULED'].includes(row.value.status) && can('preorders.campaign.manage') && can('preorders.campaign.update'))
 
 const editing = ref(false)
+watch(canEdit, (allowed) => {
+  if (allowed && route.query.edit === '1') editing.value = true
+}, { immediate: true })
 const pending = ref<Step>()
 const reason = ref('')
 const note = ref('')
