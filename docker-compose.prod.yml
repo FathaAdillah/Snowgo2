@@ -72,6 +72,7 @@ x-api-env: &api-env
 
 x-api: &api
   image: ${SNOWEGO_API_IMAGE:?}
+  pull_policy: ${SNOWEGO_IMAGE_PULL_POLICY:-missing}
   environment: *api-env
   networks: [internal]
   restart: unless-stopped
@@ -112,10 +113,12 @@ services:
   storefront:
     <<: *nitro
     image: ${SNOWEGO_STOREFRONT_IMAGE:?}
+    pull_policy: ${SNOWEGO_IMAGE_PULL_POLICY:-missing}
 
   admin:
     <<: *nitro
     image: ${SNOWEGO_ADMIN_IMAGE:?}
+    pull_policy: ${SNOWEGO_IMAGE_PULL_POLICY:-missing}
 
   api-nginx:
     image: nginx:1.28-alpine

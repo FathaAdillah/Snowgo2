@@ -50,6 +50,14 @@ Ambil `Digest:` tingkat teratas masing-masing hasil. Isi `SNOWEGO_API_IMAGE`, `S
 | S3 | `S3_ENDPOINT` harus dapat dijangkau aplikasi; `S3_DOWNLOAD_ENDPOINT` adalah origin HTTPS S3 yang dapat dijangkau browser (**bukan** URL bucket); `S3_PUBLIC_URL` adalah URL dasar media katalog. Cocokkan region dan path-style dengan penyedia. |
 | SMTP dan integrasi | Isi `MAIL_HOST`, `MAIL_PORT`, `MAIL_FROM_ADDRESS`, serta username/password jika relay memerlukannya. Opsional: OAuth Google dengan callback `APP_URL` + `/api/v1/auth/google/callback`; Kunci RajaOngkir hanya untuk backend; lihat [pengaturan ongkir](10-DEPLOYMENT.md#pengiriman-rajaongkir). |
 
+### Opsi deploy setelah image GHCR terbit
+
+Untuk deployment yang mengikuti rilis otomatis, isi `SNOWEGO_API_IMAGE`, `SNOWEGO_ADMIN_IMAGE`, dan `SNOWEGO_STOREFRONT_IMAGE` dengan referensi GHCR masing-masing bertag `:master`. Set `SNOWEGO_IMAGE_PULL_POLICY=always` agar Compose menarik ulang image walaupun tag sudah ada di host. Rilis yang dipasang manual tetap dapat menggunakan digest immutable.
+
+Matikan **AutoDeploy** bawaan Dokploy supaya push Git tidak memicu deploy saat image masih dibangun. Di GitHub Actions, isi variabel `DOKPLOY_URL` (URL HTTPS panel), `DOKPLOY_COMPOSE_ID` (ID resource Compose), dan secret environment `production` bernama `DOKPLOY_API_KEY` dengan izin deploy untuk resource tersebut. Set variabel repository `DOKPLOY_AUTO_DEPLOY=true` untuk mengaktifkan permintaan deploy setelah ketiga image di branch `master` sukses dipublikasikan. Job GitHub melaporkan penerimaan permintaan. Periksa hasil deployment di tab **Deployments** Dokploy.
+
+Aktifkan opsi ini hanya setelah stack produksi siap. Workflow meminta deploy runtime dan tidak menjalankan job migrasi. Untuk rilis yang membutuhkan migrasi, nonaktifkan pemicu otomatis sebelum push dan ikuti urutan rilis di bawah.
+
 ## 4. Perintah Docker dan urutan rilis di Dokploy
 
 **Sebelum menulis ke DB:** ambil backup/checkpoint; untuk upgrade, pastikan migrasi kompatibel dengan kode lama. Jika tidak, aktifkan maintenance di ingress, hentikan penerimaan pekerjaan baru dan beri waktu worker menyelesaikan job, lalu hentikan `horizon` dan `scheduler`. Jangan buka trafik lagi sampai smoke test lulus. Untuk instalasi baru, batasi akses publik selama bootstrap.
