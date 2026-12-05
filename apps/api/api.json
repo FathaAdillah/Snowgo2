@@ -14034,6 +14034,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -20305,6 +20340,41 @@
                                                             },
                                                             "unbilled": {
                                                                 "type": "integer"
+                                                            },
+                                                            "pending_receipts": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "sku": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "outstanding_qty": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "batch_number": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "batch_stage": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "sku",
+                                                                        "outstanding_qty",
+                                                                        "batch_number",
+                                                                        "batch_stage"
+                                                                    ]
+                                                                }
                                                             }
                                                         },
                                                         "required": [
@@ -20607,6 +20677,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -21170,6 +21275,41 @@
                                                             },
                                                             "unbilled": {
                                                                 "type": "integer"
+                                                            },
+                                                            "pending_receipts": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "sku": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "outstanding_qty": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "batch_number": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "batch_stage": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "sku",
+                                                                        "outstanding_qty",
+                                                                        "batch_number",
+                                                                        "batch_stage"
+                                                                    ]
+                                                                }
                                                             }
                                                         },
                                                         "required": [
@@ -21472,6 +21612,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -22014,6 +22189,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -22446,6 +22656,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -22883,6 +23128,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -24252,6 +24532,263 @@
                 }
             }
         },
+        "/admin/shipments/{number}/komerce-sandbox-awb": {
+            "post": {
+                "operationId": "shipping.shipment.komerce-sandbox-awb",
+                "summary": "Komerce sandbox refuses pickup for most couriers and never returns an AWB, so dispatch can\nonly be rehearsed with an operator-declared AWB. Production keeps the provider-issued rule",
+                "tags": [
+                    "KomerceShipping"
+                ],
+                "parameters": [
+                    {
+                        "name": "number",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "awb": {
+                                        "type": "string",
+                                        "pattern": "^[!-~]{1,120}$"
+                                    }
+                                },
+                                "required": [
+                                    "awb"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean",
+                                            "const": true
+                                        },
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "number": {
+                                                    "type": "string"
+                                                },
+                                                "order_number": {
+                                                    "type": "string"
+                                                },
+                                                "customer_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "method": {
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "type": "string"
+                                                },
+                                                "packing_status": {
+                                                    "type": "string"
+                                                },
+                                                "carrier_label": {
+                                                    "type": "string"
+                                                },
+                                                "service_code": {
+                                                    "type": "string"
+                                                },
+                                                "tracking_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "shipping_at_checkout": {
+                                                    "type": "boolean"
+                                                },
+                                                "shipping_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "shipped_at": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "created_at": {
+                                                    "type": "string"
+                                                },
+                                                "provider": {
+                                                    "type": "string"
+                                                },
+                                                "provider_order_no": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_awb": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "provider_order_state": {
+                                                    "type": "string"
+                                                },
+                                                "warehouse_id": {
+                                                    "type": "integer"
+                                                },
+                                                "warehouse_name": {
+                                                    "type": "string"
+                                                },
+                                                "weight_g": {
+                                                    "type": "integer"
+                                                },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
+                                                },
+                                                "items": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "string"
+                                                            },
+                                                            "order_item_id": {
+                                                                "type": "string"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            },
+                                                            "qty": {
+                                                                "type": "integer"
+                                                            },
+                                                            "sku": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "unit_weight_g": {
+                                                                "type": [
+                                                                    "integer",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "order_item_id",
+                                                            "name",
+                                                            "qty",
+                                                            "sku",
+                                                            "unit_weight_g"
+                                                        ]
+                                                    }
+                                                },
+                                                "tracking": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "status": {
+                                                                "type": "string"
+                                                            },
+                                                            "occurred_at": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "status",
+                                                            "occurred_at"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "number",
+                                                "order_number",
+                                                "customer_name",
+                                                "method",
+                                                "status",
+                                                "packing_status",
+                                                "carrier_label",
+                                                "service_code",
+                                                "tracking_number",
+                                                "shipping_at_checkout",
+                                                "shipping_amount",
+                                                "shipped_at",
+                                                "created_at",
+                                                "provider",
+                                                "provider_order_no",
+                                                "provider_awb",
+                                                "provider_order_state",
+                                                "items",
+                                                "tracking"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "request_id": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "request_id"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "An error",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/admin/komerce-pickups": {
             "post": {
                 "operationId": "shipping.komerce.pickup",
@@ -25384,6 +25921,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -48631,6 +49203,9 @@
                                                 "weight_g": {
                                                     "type": "integer"
                                                 },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -49042,6 +49617,9 @@
                                                     "weight_g": {
                                                         "type": "integer"
                                                     },
+                                                    "provider_sandbox": {
+                                                        "type": "boolean"
+                                                    },
                                                     "items": {
                                                         "type": "array",
                                                         "items": {
@@ -49356,6 +49934,9 @@
                                                 "weight_g": {
                                                     "type": "integer"
                                                 },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -49579,6 +50160,9 @@
                                                 },
                                                 "weight_g": {
                                                     "type": "integer"
+                                                },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
                                                 },
                                                 "items": {
                                                     "type": "array",
@@ -49854,6 +50438,9 @@
                                                 "weight_g": {
                                                     "type": "integer"
                                                 },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -50118,6 +50705,9 @@
                                                 "weight_g": {
                                                     "type": "integer"
                                                 },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
+                                                },
                                                 "items": {
                                                     "type": "array",
                                                     "items": {
@@ -50376,6 +50966,9 @@
                                                 },
                                                 "weight_g": {
                                                     "type": "integer"
+                                                },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
                                                 },
                                                 "items": {
                                                     "type": "array",
@@ -50644,6 +51237,9 @@
                                                 },
                                                 "weight_g": {
                                                     "type": "integer"
+                                                },
+                                                "provider_sandbox": {
+                                                    "type": "boolean"
                                                 },
                                                 "items": {
                                                     "type": "array",
@@ -58213,6 +58809,41 @@
                                                             },
                                                             "unbilled": {
                                                                 "type": "integer"
+                                                            },
+                                                            "pending_receipts": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "sku": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "outstanding_qty": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "batch_number": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "batch_stage": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "sku",
+                                                                        "outstanding_qty",
+                                                                        "batch_number",
+                                                                        "batch_stage"
+                                                                    ]
+                                                                }
                                                             }
                                                         },
                                                         "required": [
@@ -58770,6 +59401,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [
@@ -59394,6 +60060,41 @@
                                                         },
                                                         "unbilled": {
                                                             "type": "integer"
+                                                        },
+                                                        "pending_receipts": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "sku": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "outstanding_qty": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "batch_number": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "batch_stage": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "sku",
+                                                                    "outstanding_qty",
+                                                                    "batch_number",
+                                                                    "batch_stage"
+                                                                ]
+                                                            }
                                                         }
                                                     },
                                                     "required": [

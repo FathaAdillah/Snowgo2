@@ -2213,6 +2213,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/shipments/{number}/komerce-sandbox-awb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Komerce sandbox refuses pickup for most couriers and never returns an AWB, so dispatch can
+         *     only be rehearsed with an operator-declared AWB. Production keeps the provider-issued rule
+         */
+        post: operations["shipping.shipment.komerce-sandbox-awb"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/shipments/{number}/tracking-events": {
         parameters: {
             query?: never;
@@ -8528,6 +8548,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -8621,6 +8647,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -8732,6 +8764,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -9072,6 +9110,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -9358,6 +9402,12 @@ export interface operations {
                             } | null;
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             charge_consents: {
@@ -9496,6 +9546,12 @@ export interface operations {
                             } | null;
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             charge_consents: {
@@ -9657,6 +9713,12 @@ export interface operations {
                             } | null;
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             charge_consents: {
@@ -9912,6 +9974,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -9993,6 +10061,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -10159,6 +10233,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -18027,6 +18102,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -18112,6 +18188,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -18177,6 +18254,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -18250,6 +18328,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -18325,6 +18404,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -18383,6 +18463,87 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "shipping.shipment.komerce-sandbox-awb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    awb: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            carrier_label: string;
+                            created_at: string;
+                            customer_name: string | null;
+                            items: {
+                                id: string;
+                                name: string;
+                                order_item_id: string;
+                                qty: number;
+                                sku: string | null;
+                                unit_weight_g: number | null;
+                            }[];
+                            method: string;
+                            number: string;
+                            order_number: string;
+                            packing_status: string;
+                            provider: string;
+                            provider_awb: string | null;
+                            provider_order_no: string | null;
+                            provider_order_state: string;
+                            provider_sandbox?: boolean;
+                            service_code: string;
+                            shipped_at: string | null;
+                            shipping_amount: number;
+                            shipping_at_checkout: boolean;
+                            status: string;
+                            tracking: {
+                                occurred_at: string;
+                                status: string;
+                            }[];
+                            tracking_number: string | null;
+                            warehouse_id?: number;
+                            warehouse_name?: string;
+                            weight_g?: number;
+                        };
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            403: components["responses"]["AuthorizationException"];
+            /** @description An error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            422: components["responses"]["ValidationException"];
+        };
+    };
     "shipping.shipment.track": {
         parameters: {
             query?: never;
@@ -18433,6 +18594,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
@@ -24008,6 +24170,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -24101,6 +24269,12 @@ export interface operations {
                         data: {
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             currency: string;
@@ -24481,6 +24655,12 @@ export interface operations {
                             } | null;
                             balance_preview?: {
                                 billable: number;
+                                pending_receipts?: {
+                                    batch_number: string | null;
+                                    batch_stage: string | null;
+                                    outstanding_qty: number;
+                                    sku: string | null;
+                                }[];
                                 unbilled: number;
                             };
                             charge_consents: {
@@ -27494,6 +27674,7 @@ export interface operations {
                             provider_awb: string | null;
                             provider_order_no: string | null;
                             provider_order_state: string;
+                            provider_sandbox?: boolean;
                             service_code: string;
                             shipped_at: string | null;
                             shipping_amount: number;
