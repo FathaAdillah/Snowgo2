@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('admin')->name('inventory.')->middleware([StaffOrigin::class, 'auth:web', EnsureIdentity::class.':staff'])->group(function () {
     Route::get('procurement-stock', [StockController::class, 'procurement'])->middleware('can:inventory.stock.view')->name('procurement-stock.index');
     Route::get('warehouses', [WarehouseController::class, 'index'])->middleware('can:inventory.warehouse.view')->name('warehouses.index');
+    Route::get('warehouse-locations', [WarehouseController::class, 'locations'])->middleware('throttle:45,1')->name('warehouses.locations');
     Route::get('stock-reservations', [ReservationController::class, 'index'])->middleware('can:inventory.reservation.view')->name('reservations.index');
     Route::get('stock-reservations/{id}', [ReservationController::class, 'show'])->whereNumber('id')->middleware('can:inventory.reservation.view')->name('reservations.show');
     Route::get('warehouses/{id}', [WarehouseController::class, 'show'])->whereNumber('id')->middleware('can:inventory.warehouse.view')->name('warehouses.show');

@@ -10,6 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 uses(DatabaseTruncation::class);
@@ -77,6 +78,27 @@ it('archives empty warehouses without losing history and changes the single acti
     $api('POST', 'stock-receipts', ['warehouse_id' => $w] + $this->receipt)->assertNotFound();
     $api('POST', 'stock-receipts', ['warehouse_id' => $w2] + $this->receipt)->assertOk();
     $api('PATCH', "warehouses/$w2", ['active' => false])->assertConflict();
+});
+
+it('creates a warehouse from a verified RajaOngkir selection on an empty region directory', function () {
+    $api = $this->api;
+    $api('GET', 'warehouse-locations?q=Pabean')->assertForbidden();
+    $this->actor->givePermissionTo('inventory.warehouse.create');
+    DB::table('regions')->delete();
+    config(['services.rajaongkir.cost_key' => 'test']);
+    Http::fake(['*/domestic-destination*' => Http::response(['data' => [
+        ['id' => 99, 'label' => 'Pabean Cantikan, Surabaya', 'province_name' => 'Jawa Timur',
+            'city_name' => 'Surabaya', 'district_name' => 'Pabean Cantikan', 'subdistrict_name' => 'Bongkaran', 'zip_code' => '60161'],
+    ]])]);
+    $api('GET', 'warehouse-locations?q=Pabean')->assertOk()->assertJsonPath('data.0.id', '99');
+    $api('POST', 'warehouses', $this->warehouse + ['rajaongkir_search_id' => '99'])->assertUnprocessable();
+    $body = $this->warehouse;
+    unset($body['district_code']);
+    $api('POST', 'warehouses', $body + ['rajaongkir_search_id' => '404'])->assertUnprocessable();
+    $api('POST', 'warehouses', $body + ['rajaongkir_search_id' => '99', 'latitude' => -7.22, 'longitude' => 112.73])
+        ->assertCreated()->assertJsonPath('data.district_name', 'Pabean Cantikan')
+        ->assertJsonPath('data.latitude', -7.22)->assertJsonPath('data.longitude', 112.73);
+    $this->assertDatabaseHas('regions', ['code' => 'ID', 'active' => true]);
 });
 
 it('stores validated warehouse sender contacts and exposes the matching delivery region', function () {

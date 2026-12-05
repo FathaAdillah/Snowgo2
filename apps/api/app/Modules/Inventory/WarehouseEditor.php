@@ -2,6 +2,7 @@
 
 namespace App\Modules\Inventory;
 
+use App\Modules\Customers\Addresses\ShippingLocations;
 use App\Modules\Foundation\Audit\Journal;
 use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
@@ -25,15 +26,19 @@ final class WarehouseEditor
         if ($id !== null && ! $active && DB::table('inventory_levels')->where('warehouse_id', $id)->where('on_hand', '>', 0)->exists()) {
             throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'A warehouse with stock cannot be archived.');
         }
-        if (isset($input['district_code']) || $active) {
+        if (isset($input['rajaongkir_search_id'])) {
+            $location = ShippingLocations::resolve(['scope' => 'domestic', 'search_id' => $input['rajaongkir_search_id']]);
+            $input['district_id'] = ShippingLocations::district($location);
+            unset($input['rajaongkir_search_id']);
+        } elseif (isset($input['district_code']) || $active) {
             $district = DB::table('regions')->where(['active' => true, 'kind' => 'DISTRICT']);
             $district = isset($input['district_code']) ? $district->where('code', $input['district_code']) : $district->where('id', $current?->district_id);
             $input['district_id'] = $district->sharedLock()->value('id') ?? throw ValidationException::withMessages(['district_code' => 'Select an active district.']);
             unset($input['district_code']);
-            if ($current && $input['district_id'] !== $current->district_id
-                && ! array_key_exists('latitude', $input) && ! array_key_exists('longitude', $input)) {
-                $input['latitude'] = $input['longitude'] = null;
-            }
+        }
+        if ($current && isset($input['district_id']) && $input['district_id'] !== $current->district_id
+            && ! array_key_exists('latitude', $input) && ! array_key_exists('longitude', $input)) {
+            $input['latitude'] = $input['longitude'] = null;
         }
 
         $others = DB::table('warehouses')->where('active', true)->when($id !== null, fn ($q) => $q->where('id', '<>', $id));

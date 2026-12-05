@@ -2697,6 +2697,22 @@ export interface paths {
         patch: operations["catalog.variants.update"];
         trace?: never;
     };
+    "/admin/warehouse-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["inventory.warehouses.locations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/warehouses": {
         parameters: {
             query?: never;
@@ -21588,6 +21604,70 @@ export interface operations {
             422: components["responses"]["ValidationException"];
         };
     };
+    "inventory.warehouses.locations": {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RajaOngkir warehouse locations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            id: string;
+                            name: string;
+                            zip: string;
+                        }[];
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: true;
+                    };
+                };
+            };
+            401: components["responses"]["AuthenticationException"];
+            /** @description Warehouse write permission required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        meta: {
+                            request_id: string;
+                        };
+                        /** @constant */
+                        success: false;
+                    };
+                };
+            };
+            422: components["responses"]["ValidationException"];
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     "inventory.warehouses.index": {
         parameters: {
             query?: {
@@ -21659,11 +21739,12 @@ export interface operations {
                     active: boolean;
                     address: string;
                     code: string;
-                    district_code: string;
+                    district_code?: string;
                     is_default: boolean;
                     latitude?: number | null;
                     longitude?: number | null;
                     name: string;
+                    rajaongkir_search_id?: string;
                     /** Format: email */
                     sender_email?: string | null;
                     sender_phone?: string | null;
@@ -21845,6 +21926,7 @@ export interface operations {
                     latitude?: number | null;
                     longitude?: number | null;
                     name?: string;
+                    rajaongkir_search_id?: string;
                     /** Format: email */
                     sender_email?: string | null;
                     sender_phone?: string | null;

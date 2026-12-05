@@ -102,7 +102,12 @@ final class ShippingLocations
     /** @param array<string,string> $location */
     public static function district(array $location): int
     {
-        $parent = DB::table('regions')->where(['code' => 'ID', 'active' => true])->value('id') ?? throw ValidationException::withMessages(['location' => 'Indonesia belum aktif pada wilayah toko.']);
+        $country = DB::table('regions')->where(['code' => 'ID', 'kind' => 'COUNTRY']);
+        if (! $country->exists()) {
+            DB::table('regions')->insertOrIgnore(['code' => 'ID', 'name' => 'Indonesia', 'kind' => 'COUNTRY']);
+        }
+        $parent = $country->where('active', true)->sharedLock()->value('id')
+            ?? throw ValidationException::withMessages(['location' => 'Indonesia belum aktif pada wilayah toko.']);
         foreach (['province', 'city', 'district'] as $level) {
             $kind = strtoupper($level);
             $name = $location[$level];

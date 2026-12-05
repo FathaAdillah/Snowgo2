@@ -2,6 +2,7 @@
 
 namespace App\Modules\Inventory\Http;
 
+use App\Modules\Customers\Addresses\ShippingLocations;
 use App\Modules\Inventory\InventoryData as Data;
 use App\Modules\Inventory\WarehouseEditor;
 use App\Support\Http\ApiInput;
@@ -15,6 +16,17 @@ use Illuminate\Http\Request;
 final class WarehouseController
 {
     private const ONE = 'array{success:bool,message:string,data:'.Data::WAREHOUSE.',meta:array{request_id:string}}';
+
+    #[Response(200, 'RajaOngkir warehouse locations', type: 'array{success:bool,message:string,data:list<array{id:string,name:string,zip:string}>,meta:array{request_id:string}}')]
+    #[Response(403, 'Warehouse write permission required', type: ApiResponse::ERROR_SCHEMA)]
+    public function locations(Request $request): JsonResponse
+    {
+        abort_unless($request->user()?->canAny(['inventory.warehouse.create', 'inventory.warehouse.update']), 403);
+        $data = $request->validate(['q' => 'required|string|min:2|max:80']);
+        ApiInput::fields($request, $data);
+
+        return ApiResponse::success(ShippingLocations::options('domestic', '', $data['q']));
+    }
 
     #[Response(200, 'Warehouses', type: 'array{success:bool,message:string,data:list<'.Data::WAREHOUSE.'>,meta:'.Data::META.'}')]
     public function index(Request $request): JsonResponse
@@ -52,7 +64,9 @@ final class WarehouseController
     public function create(Request $request, WarehouseEditor $editor): JsonResponse
     {
         $data = $request->validate(['code' => 'required|string|max:32|'.Data::CODE, 'name' => 'required|string|max:120',
-            'district_code' => 'required|string|max:48|'.Data::CODE, 'address' => 'required|string|max:255',
+            'district_code' => 'required_without:rajaongkir_search_id|prohibits:rajaongkir_search_id|string|max:48|'.Data::CODE,
+            'rajaongkir_search_id' => ['sometimes', 'required', 'string', 'regex:/^\d{1,18}$/D'],
+            'address' => 'required|string|max:255',
             'sender_phone' => ['sometimes', 'nullable', 'string', 'max:32', 'regex:/^\\+?[0-9][0-9 ()-]{5,30}$/'],
             'sender_email' => 'sometimes|nullable|email:rfc|max:254',
             'latitude' => 'sometimes|nullable|numeric|between:-90,90',
@@ -73,7 +87,9 @@ final class WarehouseController
     public function update(Request $request, WarehouseEditor $editor, int $id): JsonResponse
     {
         $data = $request->validate(['code' => 'sometimes|required|string|max:32|'.Data::CODE, 'name' => 'sometimes|required|string|max:120',
-            'district_code' => 'sometimes|required|string|max:48|'.Data::CODE, 'address' => 'sometimes|required|string|max:255',
+            'district_code' => 'sometimes|required|prohibits:rajaongkir_search_id|string|max:48|'.Data::CODE,
+            'rajaongkir_search_id' => ['sometimes', 'required', 'string', 'regex:/^\d{1,18}$/D'],
+            'address' => 'sometimes|required|string|max:255',
             'sender_phone' => ['sometimes', 'nullable', 'string', 'max:32', 'regex:/^\\+?[0-9][0-9 ()-]{5,30}$/'],
             'sender_email' => 'sometimes|nullable|email:rfc|max:254',
             'latitude' => 'sometimes|nullable|numeric|between:-90,90',
