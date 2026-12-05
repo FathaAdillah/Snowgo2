@@ -42,6 +42,7 @@ async function planSaved() {
 // --- Detail paket (slideover)
 const selected = ref<Package>()
 const tracking = ref('')
+const sandboxAwb = ref('')
 const nextStatus = ref('IN_TRANSIT')
 const eventTime = ref('')
 const eventNote = ref('')
@@ -104,6 +105,7 @@ function select(row: Package) {
   eventNote.value = eventTime.value = ''
   reason.value = quote.value = ''
   tracking.value = row.provider_awb ?? ''
+  sandboxAwb.value = ''
 }
 // Refresh the local history, not the external courier, while its tracking panel is open.
 watch(() => selected.value?.number, (number, _, cleanup) => {
@@ -193,6 +195,17 @@ async function saved(response?: unknown) {
     toast.add(pickupSelection.value.length
       ? { title: uncertain ? 'Ada hasil pickup yang belum pasti. Periksa rincian pengajuan di halaman ini.' : `${scheduled.size} paket terjadwal; ${pickupSelection.value.length} pengajuan ditolak Komerce. Lihat rincian hasil.`, color: 'warning' }
       : { title: 'Pickup dijadwalkan. Buka paket untuk mencetak label, lalu tunggu kurir datang sebelum konfirmasi serah terima.', color: 'success' })
+  }
+  if (action.value?.url.includes('/komerce-sandbox-awb')) {
+    const updated = (response as { data?: Package } | undefined)?.data
+    if (updated) {
+      // Keep the slideover open so handover can be confirmed right after the AWB is recorded.
+      select(updated)
+      toast.add({ title: 'AWB sandbox tercatat. Konfirmasi serah terima bisa langsung dilakukan.', color: 'success' })
+    }
+    action.value = undefined
+    await refresh()
+    return
   }
   selected.value = action.value = undefined
   await refresh()
@@ -435,6 +448,24 @@ async function saved(response?: unknown) {
               <strong class="tabular-nums">{{ formatNumber(selected.weight_g) }} g</strong>
             </div>
           </div>
+          <div class="space-y-2">
+            <p class="text-sm">
+              <span class="font-medium">AWB / Nomor resi:</span>
+              {{ selected.provider_awb || selected.tracking_number || 'Belum tersedia' }}
+            </p>
+            <p
+              v-if="selected.provider_sandbox"
+              class="text-sm text-muted"
+            >
+              Label resmi Komerce tidak tersedia di sandbox.
+            </p>
+            <UButton
+              v-if="selected.status !== 'CANCELLED' && selected.provider === 'KOMERCE' && selected.provider_order_no && selected.provider_awb && !selected.provider_sandbox && can('shipping.label.print')"
+              label="Cetak label"
+              variant="outline"
+              @click="printLabel(selected)"
+            />
+          </div>
           <div
             v-if="selected.status === 'PENDING'"
             class="space-y-3"
@@ -451,7 +482,9 @@ async function saved(response?: unknown) {
               color="neutral"
               variant="soft"
             >
-              {{ selected.provider_awb ? 'AWB tersedia · cetak label sebelum kurir datang' : selected.provider_order_no ? 'Order pengiriman dibuat · jadwalkan pickup' : 'Belum ada order pengiriman' }}
+              {{ selected.provider_awb
+                ? (selected.provider_sandbox ? 'AWB sandbox tercatat · label provider tidak tersedia di sandbox' : 'AWB tersedia · cetak label sebelum kurir datang')
+                : selected.provider_order_no ? 'Order pengiriman dibuat · jadwalkan pickup' : 'Belum ada order pengiriman' }}
             </UBadge>
             <div class="flex flex-wrap gap-2">
               <UButton
@@ -468,12 +501,6 @@ async function saved(response?: unknown) {
                 v-if="selected.provider === 'KOMERCE' && selected.provider_order_state === 'CREATED' && selected.packing_status === 'READY_FOR_DISPATCH' && can('shipping.pickup.create')"
                 label="Jadwalkan pickup"
                 @click="schedulePackage(selected)"
-              />
-              <UButton
-                v-if="selected.provider === 'KOMERCE' && selected.provider_order_no && selected.provider_awb && can('shipping.label.print')"
-                label="Cetak label"
-                variant="outline"
-                @click="printLabel(selected)"
               />
               <UButton
                 v-if="can('orders.packing.manage') && stages[selected.packing_status]"
@@ -510,6 +537,29 @@ async function saved(response?: unknown) {
             >
               {{ quote }}
             </p>
+            <div
+              v-if="selected.provider === 'KOMERCE' && selected.provider_sandbox && !selected.provider_awb && selected.provider_order_state === 'CREATED' && can('shipping.awb.create')"
+              class="space-y-2 rounded-lg border border-warning/40 bg-warning/5 p-3"
+            >
+              <p class="text-sm font-medium">
+                AWB sandbox
+              </p>
+              <p class="text-sm text-muted">
+                Sandbox Komerce menolak pickup tanpa menerbitkan AWB. Catat AWB uji unik di bawah supaya serah terima bisa dilatih; nomor ini tercatat di audit dan jalur produksi tetap hanya menerima AWB terbitan provider.
+              </p>
+              <UFormField label="AWB sandbox">
+                <UInput
+                  v-model="sandboxAwb"
+                  placeholder="mis. AWB-SANDBOX-0001"
+                  class="w-full"
+                />
+              </UFormField>
+              <UButton
+                label="Catat AWB sandbox"
+                :disabled="!sandboxAwb.trim()"
+                @click="ask(`shipments/${selected.number}/komerce-sandbox-awb`, { awb: sandboxAwb.trim() }, `Catat AWB sandbox ${sandboxAwb.trim()} untuk ${selected.number}? Nomor ini bukan AWB terbitan Komerce.`)"
+              />
+            </div>
             <div
               v-if="allowed('dispatch') && selected.packing_status === 'READY_FOR_DISPATCH' && (selected.provider !== 'KOMERCE' || !!selected.provider_awb)"
               class="space-y-2"

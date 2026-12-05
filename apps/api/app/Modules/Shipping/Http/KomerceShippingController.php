@@ -17,8 +17,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 final class KomerceShippingController
@@ -107,9 +107,11 @@ final class KomerceShippingController
                 $grams = 0;
                 foreach (DB::table('shipments')->whereIn('number', $data['shipment_numbers'])->orderBy('id')->pluck('number') as $number) {
                     [$order, $shipment] = Packages::lock($number);
-                    if ($shipment->status !== 'PENDING' || $shipment->provider !== 'KOMERCE' || $shipment->provider_order_no === null
+                    if (
+                        $shipment->status !== 'PENDING' || $shipment->provider !== 'KOMERCE' || $shipment->provider_order_no === null
                         || ! in_array($shipment->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
-                        || ($shipment->provider_order_state === 'AWB_ISSUED' && ! $shipment->provider_awb)) {
+                        || ($shipment->provider_order_state === 'AWB_ISSUED' && ! $shipment->provider_awb)
+                    ) {
                         throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'Semua paket harus memiliki order Komerce yang siap pickup.');
                     }
                     if ($warehouse !== null && $warehouse !== $shipment->warehouse_id) {
@@ -172,15 +174,21 @@ final class KomerceShippingController
                 }
             }
             $results = [];
+            $sandboxHint = config('services.komerce.env') === 'production' ? ''
+                : ' Lingkungan sandbox Komerce sering tidak menerbitkan AWB; buka detail paket untuk mencatat AWB sandbox, lalu catat serah terima.';
             foreach ($shipments as $orderNo => $shipment) {
                 $result = $pickupResults[$orderNo] ?? null;
                 $awb = $shipment['provider_awb'];
-                if ($shipment['provider_order_state'] === 'CREATED'
+                if (
+                    $shipment['provider_order_state'] === 'CREATED'
                     && is_array($result) && ($result['status'] ?? null) === 'success'
-                    && is_string($result['awb'] ?? null) && preg_match('/\A[!-~]{1,120}\z/', trim($result['awb']))) {
+                    && is_string($result['awb'] ?? null) && preg_match('/\A[!-~]{1,120}\z/', trim($result['awb']))
+                ) {
                     $awb = trim($result['awb']);
                     $delivery->saveAwbIssued($shipment['id'], $awb, $actor->id, [
-                        'pickup_date' => $data['pickup_date'], 'pickup_time' => $data['pickup_time'], 'pickup_vehicle' => $data['pickup_vehicle'],
+                        'pickup_date' => $data['pickup_date'],
+                        'pickup_time' => $data['pickup_time'],
+                        'pickup_vehicle' => $data['pickup_vehicle'],
                     ]);
                 } elseif ($shipment['provider_order_state'] === 'CREATED') {
                     $rejected = is_array($result) && ($result['status'] ?? null) === 'failed' && blank($result['awb'] ?? null);
@@ -188,23 +196,65 @@ final class KomerceShippingController
                         'shipment_number' => $shipment['number'],
                         'status' => $rejected ? 'FAILED' : 'UNCERTAIN',
                         'code' => $rejected ? 'PROVIDER_PICKUP_REJECTED' : 'PROVIDER_PICKUP_UNCERTAIN',
-                        'message' => $rejected
+                        'message' => ($rejected
                             ? (filled($result['message'] ?? null)
                                 ? 'Komerce menolak pengajuan pickup tanpa menerbitkan AWB. Periksa rincian penolakan di dashboard provider; label belum tersedia.'
                                 : 'Komerce mengembalikan status failed tanpa AWB. Respons provider tidak merinci penyebabnya. Pengajuan pickup belum berhasil; label belum tersedia.')
-                            : 'Respons pickup Komerce belum memastikan hasil pengajuan. Periksa detail order di dashboard Komerce sebelum mengajukan ulang agar pickup tidak ganda.',
+                            : 'Respons pickup Komerce belum memastikan hasil pengajuan. Periksa detail order di dashboard Komerce sebelum mengajukan ulang agar pickup tidak ganda.').$sandboxHint,
                     ];
 
                     continue;
                 }
                 // Scheduling produces an AWB; inventory leaves only on explicit physical handover.
-                $results[] = ['shipment_number' => $shipment['number'], 'status' => 'SCHEDULED', 'tracking_number' => $awb,
-                    'message' => 'Pickup terjadwal dan AWB tersedia. Cetak label sebelum kurir datang; konfirmasikan serah terima setelah paket benar-benar diserahkan.'];
+                $results[] = [
+                    'shipment_number' => $shipment['number'],
+                    'status' => 'SCHEDULED',
+                    'tracking_number' => $awb,
+                    'message' => 'Pickup terjadwal dan AWB tersedia. Cetak label sebelum kurir datang; konfirmasikan serah terima setelah paket benar-benar diserahkan.',
+                ];
             }
 
             $scheduled = count(array_filter($results, fn ($row) => $row['status'] === 'SCHEDULED'));
 
             return fn () => ApiResponse::success($results, "$scheduled dari ".count($results).' paket berhasil dijadwalkan.');
+        })->header('Cache-Control', 'private, no-store');
+    }
+
+    /**
+     * Komerce sandbox refuses pickup for most couriers and never returns an AWB, so dispatch can
+     * only be rehearsed with an operator-declared AWB. Production keeps the provider-issued rule.
+     */
+    #[ApiDocumentationResponse(200, type: ShipmentController::ONE)]
+    public function recordSandboxAwb(Request $request, string $number, KomerceDelivery $delivery): JsonResponse
+    {
+        $data = $request->validate(['awb' => ['required', 'string', 'regex:/\A[!-~]{1,120}\z/']]);
+        ApiInput::fields($request, $data);
+        if (config('services.komerce.env') === 'production') {
+            throw new ApiProblem(409, 'SANDBOX_ONLY', 'AWB manual hanya tersedia di lingkungan sandbox Shipping Delivery.');
+        }
+        $actor = $request->user();
+
+        return app(IdempotentMutation::class)->runPrepared($request, fn () => $this->authorize($request, ['shipping.shipment.view', 'shipping.awb.create']), function () use ($data, $number, $actor, $delivery): Closure {
+            [, $shipment] = Packages::lock($number);
+            $awb = mb_strtoupper(trim($data['awb']));
+            if (
+                $shipment->provider !== 'KOMERCE' || $shipment->status !== 'PENDING' || $shipment->provider_order_no === null
+                || ! in_array($shipment->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
+                || ($shipment->provider_awb !== null && $shipment->provider_awb !== $awb)
+            ) {
+                throw new ApiProblem(409, 'INVALID_STATE_TRANSITION', 'AWB sandbox hanya untuk paket Komerce yang order pengirimannya sudah dibuat dan belum memakai AWB lain.');
+            }
+            if (
+                DB::table('shipments')->where('carrier_id', $shipment->carrier_id)->where('id', '<>', $shipment->id)
+                    ->where(fn ($query) => $query->where('tracking_number', $awb)->orWhere('provider_awb', $awb))->exists()
+            ) {
+                throw new ApiProblem(409, 'AWB_TAKEN', 'Nomor resi sudah dipakai paket lain. Gunakan AWB sandbox yang unik.');
+            }
+            if ($shipment->provider_awb === null) {
+                $delivery->saveAwbIssued($shipment->id, $awb, $actor->id, ['source' => 'SANDBOX_MANUAL']);
+            }
+
+            return fn () => ApiResponse::success(Packages::detail($number));
         })->header('Cache-Control', 'private, no-store');
     }
 

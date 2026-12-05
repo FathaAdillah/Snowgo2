@@ -21,6 +21,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Concurrency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Feature\Checkout\PreparesCheckout;
 
@@ -85,11 +86,34 @@ it('dispatches one RTS unit once after packing and isolates buyer shipment detai
 it('uses the catalog SKU weight when an order has no weight snapshot', function () {
     Http::preventStrayRequests();
     DB::transaction(function () {
-        $group = ['method' => 'REQUEST_ORDER', 'term' => 'FULL', 'subtotal_amount' => 100, 'total_amount' => 100,
-            'shipping_amount' => 0, 'tax_amount' => 0, 'discount_amount' => 0, 'due_now_amount' => 100, 'initial_tax' => 0,
-            'campaign_terms' => null, 'lines' => [['variant_id' => DB::table('product_variants')->value('id'), 'sku_snapshot' => 'A1',
-                'product_snapshot' => 'Album', 'term' => 'FULL', 'qty' => 1, 'received_qty' => 1, 'unit_amount' => 100,
-                'initial_unit_amount' => 100, 'initial_line_amount' => 100, 'tax_amount' => 0, 'initial_tax' => 0, 'weight_g' => null]]];
+        $group = [
+            'method' => 'REQUEST_ORDER',
+            'term' => 'FULL',
+            'subtotal_amount' => 100,
+            'total_amount' => 100,
+            'shipping_amount' => 0,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'due_now_amount' => 100,
+            'initial_tax' => 0,
+            'campaign_terms' => null,
+            'lines' => [
+                [
+                    'variant_id' => DB::table('product_variants')->value('id'),
+                    'sku_snapshot' => 'A1',
+                    'product_snapshot' => 'Album',
+                    'term' => 'FULL',
+                    'qty' => 1,
+                    'received_qty' => 1,
+                    'unit_amount' => 100,
+                    'initial_unit_amount' => 100,
+                    'initial_line_amount' => 100,
+                    'tax_amount' => 0,
+                    'initial_tax' => 0,
+                    'weight_g' => null,
+                ],
+            ],
+        ];
         $address = ['district_id' => $this->district, 'line1' => 'Street', 'recipient' => 'Buyer', 'phone' => '090', 'postal_code' => '12345', 'region_snapshot' => []];
         $due = now()->addDay()->toISOString();
         $order = app(CheckoutOrders::class)->create(null, $this->buyer->id, $group, $address, $due, null);
@@ -222,8 +246,12 @@ it('ships separated units together with one freight share and refunds the return
 
     ($this->login)($this->buyer);
     DB::table('reason_codes')->insert(['domain' => 'returns', 'code' => 'DAMAGED', 'label' => 'Damaged item']);
-    $claim = ($this->write)('returns', ['order_number' => $order->number, 'shipment_number' => $number, 'reason_code' => 'DAMAGED',
-        'items' => array_map(fn ($line) => ['shipment_item_id' => $line['id'], 'qty' => $line['qty']], $combined['items'])])->assertCreated()->json('data.number');
+    $claim = ($this->write)('returns', [
+        'order_number' => $order->number,
+        'shipment_number' => $number,
+        'reason_code' => 'DAMAGED',
+        'items' => array_map(fn ($line) => ['shipment_item_id' => $line['id'], 'qty' => $line['qty']], $combined['items']),
+    ])->assertCreated()->json('data.number');
     expect(DB::table('return_items')->orderBy('unit_coverage')->pluck('unit_coverage')->all())->toBe(['{[0,1)}', '{[2,3)}']);
     DB::table('returns')->where('number', $claim)->update(['status' => 'ACCEPTED']);
     DB::table('return_items')->update(['accepted_qty' => 1, 'disposition' => 'NO_RECEIPT']);
@@ -283,9 +311,14 @@ it('schedules pickup and allows labels before physical handover without moving s
         'eta_max_days' => $shipment->eta_max_days,
         'tracking_number' => 'AWB-RECOVERY',
     ]);
-    Http::fake(['*pickup/request*' => Http::response(['meta' => ['status' => 'success'], 'data' => [
-        ['order_no' => 'KOM-ORDER-1', 'status' => 'success', 'awb' => 'AWB-RECOVERY'],
-    ]])]);
+    Http::fake([
+        '*pickup/request*' => Http::response([
+            'meta' => ['status' => 'success'],
+            'data' => [
+                ['order_no' => 'KOM-ORDER-1', 'status' => 'success', 'awb' => 'AWB-RECOVERY'],
+            ],
+        ]),
+    ]);
     $pickup = [
         'shipment_numbers' => [$shipment->number],
         'pickup_date' => now()->addHours(3)->format('Y-m-d'),
@@ -310,17 +343,26 @@ it('schedules pickup and allows labels before physical handover without moving s
     $this->postJson('/api/v1/admin/komerce-pickups', $pickup, ['Idempotency-Key' => 'pickup-awb-retry'])
         ->assertOk()->assertJsonPath('data.0.status', 'SCHEDULED')->assertJsonPath('data.0.tracking_number', 'AWB-RECOVERY');
     Http::assertSentCount(1);
-    Http::fake(['*orders/print-label*' => Http::response([
-        'meta' => ['status' => 'success'], 'data' => ['base_64' => base64_encode("%PDF-1.4\nfixture label\n%%EOF")],
-    ])]);
+    Http::fake([
+        '*orders/print-label*' => Http::response([
+            'meta' => ['status' => 'success'],
+            'data' => ['base_64' => base64_encode("%PDF-1.4\nfixture label\n%%EOF")],
+        ]),
+    ]);
     $this->get('/api/v1/admin/shipment-labels?numbers%5B%5D='.$shipment->number.'&page=page_1')
         ->assertOk()->assertHeader('Content-Type', 'application/pdf');
     $this->assertDatabaseHas('shipments', ['number' => $shipment->number, 'status' => 'PENDING', 'shipped_at' => null]);
-    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/dispatches',
-        ['service_code' => $shipment->service_code, 'tracking_number' => 'WRONG-AWB'], ['Idempotency-Key' => 'handover-wrong-awb'])
+    $this->postJson(
+        '/api/v1/admin/shipments/'.$shipment->number.'/dispatches',
+        ['service_code' => $shipment->service_code, 'tracking_number' => 'WRONG-AWB'],
+        ['Idempotency-Key' => 'handover-wrong-awb']
+    )
         ->assertConflict()->assertJsonPath('code', 'PROVIDER_AWB_REQUIRED');
-    $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/dispatches',
-        ['service_code' => $shipment->service_code, 'tracking_number' => 'AWB-RECOVERY'], ['Idempotency-Key' => 'handover-confirmed'])
+    $this->postJson(
+        '/api/v1/admin/shipments/'.$shipment->number.'/dispatches',
+        ['service_code' => $shipment->service_code, 'tracking_number' => 'AWB-RECOVERY'],
+        ['Idempotency-Key' => 'handover-confirmed']
+    )
         ->assertOk();
 
     $this->assertDatabaseHas('shipments', [
@@ -379,9 +421,11 @@ it('marks explicit Komerce refusals failed so a normal retry can create an order
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
     DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
-    Http::fake(['*orders/store*' => Http::sequence()
-        ->push($invalidResponse)
-        ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED']])]);
+    Http::fake([
+        '*orders/store*' => Http::sequence()
+            ->push($invalidResponse)
+            ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED']]),
+    ]);
 
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'malformed-order-response'])
         ->assertStatus(502)->assertJsonPath('code', 'PROVIDER_ORDER_FAILED');
@@ -401,9 +445,11 @@ it('keeps a successful Komerce response without order number uncertain and cache
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    Http::fake(['*orders/store*' => Http::sequence()
-        ->push(['meta' => ['status' => 'success'], 'data' => []])
-        ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-ACKNOWLEDGED']])]);
+    Http::fake([
+        '*orders/store*' => Http::sequence()
+            ->push(['meta' => ['status' => 'success'], 'data' => []])
+            ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-ACKNOWLEDGED']]),
+    ]);
 
     $request = fn (array $body, string $key) => $this->postJson(
         '/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders',
@@ -460,9 +506,11 @@ it('marks Komerce 4xx refusals failed and permits retry', function () {
     ]);
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null);
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    Http::fake(['*orders/store*' => Http::sequence()
-        ->push(['meta' => ['message' => 'Create Order failed', 'status' => 'error'], 'data' => 'Insufficent Balance'], 422)
-        ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED-4XX']])]);
+    Http::fake([
+        '*orders/store*' => Http::sequence()
+            ->push(['meta' => ['message' => 'Create Order failed', 'status' => 'error'], 'data' => 'Insufficent Balance'], 422)
+            ->push(['meta' => ['status' => 'success'], 'data' => ['order_no' => 'KOM-RETRIED-4XX']]),
+    ]);
 
     $this->postJson('/api/v1/admin/shipments/'.$shipment->number.'/komerce-orders', [], ['Idempotency-Key' => 'order-4xx'])
         ->assertStatus(502)->assertJsonPath('message', 'Saldo Shipping Delivery sandbox tidak mencukupi. Periksa saldo akun Komerce; order pengiriman belum dibuat.');
@@ -498,8 +546,12 @@ it('rejects Komerce AWB creation until a shipment is dispatch-ready and paid', f
 it('uses warehouse sender contacts ahead of environment defaults for an AWB', function () {
     $shipment = komerceReadyShipment($this, state: 'NONE', orderNo: null, cashback: 2500);
     komerceMapShipmentRegions($shipment, $this->staff->id);
-    DB::table('warehouses')->where('id', $shipment->warehouse_id)->update(['sender_phone' => '+628123456789', 'sender_email' => 'warehouse@example.test',
-        'latitude' => -7.3092114, 'longitude' => 112.6837008]);
+    DB::table('warehouses')->where('id', $shipment->warehouse_id)->update([
+        'sender_phone' => '+628123456789',
+        'sender_email' => 'warehouse@example.test',
+        'latitude' => -7.3092114,
+        'longitude' => 112.6837008,
+    ]);
     config(['services.komerce.shipper_phone' => '0215550100', 'services.komerce.shipper_email' => 'fallback@example.test']);
     $this->travelTo(now('UTC')->startOfDay()->addHours(20));
     config(['app.timezone' => 'Asia/Jakarta']);
@@ -539,10 +591,31 @@ it('blocks AWB requests for simulation or missing sender configuration before co
 
 it('moves a fully received and paid sourced order into packing without dispatching it', function () {
     DB::transaction(function () {
-        $g = ['method' => 'REQUEST_ORDER', 'term' => 'FULL', 'subtotal_amount' => 200, 'total_amount' => 200, 'shipping_amount' => 0,
-            'tax_amount' => 0, 'discount_amount' => 0, 'due_now_amount' => 200, 'initial_tax' => 0, 'campaign_terms' => null,
-            'lines' => [['product_snapshot' => 'Photobook', 'term' => 'FULL', 'qty' => 2, 'unit_amount' => 100,
-                'initial_unit_amount' => 100, 'tax_amount' => 0, 'initial_tax' => 0, 'received_qty' => 1, 'weight_g' => 600]]];
+        $g = [
+            'method' => 'REQUEST_ORDER',
+            'term' => 'FULL',
+            'subtotal_amount' => 200,
+            'total_amount' => 200,
+            'shipping_amount' => 0,
+            'tax_amount' => 0,
+            'discount_amount' => 0,
+            'due_now_amount' => 200,
+            'initial_tax' => 0,
+            'campaign_terms' => null,
+            'lines' => [
+                [
+                    'product_snapshot' => 'Photobook',
+                    'term' => 'FULL',
+                    'qty' => 2,
+                    'unit_amount' => 100,
+                    'initial_unit_amount' => 100,
+                    'tax_amount' => 0,
+                    'initial_tax' => 0,
+                    'received_qty' => 1,
+                    'weight_g' => 600,
+                ],
+            ],
+        ];
         $address = ['district_id' => $this->district, 'line1' => 'Street', 'recipient' => 'Buyer', 'phone' => '090', 'postal_code' => '12345', 'region_snapshot' => []];
         $due = now()->addDay()->toISOString();
         $created = app(CheckoutOrders::class)->create(null, $this->buyer->id, $g, $address, $due, null);
@@ -570,19 +643,58 @@ it('moves a fully received and paid sourced order into packing without dispatchi
 });
 
 it('returns Komerce labels as PDF bytes', function () {
-    Illuminate\Support\Facades\Storage::fake('private');
+    Storage::fake('private');
     $shipment = komerceReadyShipment($this);
     DB::table('shipments')->where('id', $shipment->id)->update(['provider_awb' => 'AWB-LABEL', 'provider_order_state' => 'AWB_ISSUED']);
     DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
-    Http::fake(['*orders/print-label*' => Http::response([
-        'meta' => ['status' => 'success'],
-        'data' => ['base_64' => base64_encode("%PDF-1.4\nfixture label\n%%EOF")],
-    ])]);
+    Http::fake([
+        '*orders/print-label*' => Http::response([
+            'meta' => ['status' => 'success'],
+            'data' => ['base_64' => base64_encode("%PDF-1.4\nfixture label\n%%EOF")],
+        ]),
+    ]);
 
     $this->get('/api/v1/admin/shipment-labels?numbers%5B%5D='.$shipment->number.'&page=page_1')
         ->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertSee('%PDF-1.4', false);
-    Illuminate\Support\Facades\Storage::disk('private')->assertExists('generated/shipment_labels/'.hash('sha256', "%PDF-1.4\nfixture label\n%%EOF").'.pdf');
+    Storage::disk('private')->assertExists('generated/shipment_labels/'.hash('sha256', "%PDF-1.4\nfixture label\n%%EOF").'.pdf');
     Http::assertSentCount(1);
+});
+
+it('rehearses dispatch with an operator AWB only in sandbox', function () {
+    config(['services.komerce.env' => 'sandbox']);
+    $shipment = komerceReadyShipment($this);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
+
+    $this->postJson(
+        '/api/v1/admin/shipments/'.$shipment->number.'/komerce-sandbox-awb',
+        ['awb' => 'awb-sandbox-1'],
+        ['Idempotency-Key' => 'sandbox-awb']
+    )->assertOk()
+        ->assertJsonPath('data.provider_awb', 'AWB-SANDBOX-1')->assertJsonPath('data.provider_order_state', 'AWB_ISSUED');
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'provider_awb' => 'AWB-SANDBOX-1', 'provider_order_state' => 'AWB_ISSUED']);
+    expect(DB::table('audit_logs')->where('action', 'KomercePickupScheduled')->where('subject_id', $shipment->id)->exists())->toBeTrue();
+
+    $this->postJson(
+        '/api/v1/admin/shipments/'.$shipment->number.'/dispatches',
+        ['service_code' => $shipment->service_code, 'tracking_number' => 'AWB-SANDBOX-1'],
+        ['Idempotency-Key' => 'sandbox-handover']
+    )
+        ->assertOk();
+    $this->assertDatabaseHas('shipments', ['id' => $shipment->id, 'status' => 'PICKED_UP', 'tracking_number' => 'AWB-SANDBOX-1']);
+});
+
+it('refuses an operator AWB outside sandbox', function () {
+    config(['services.komerce.env' => 'production']);
+    $shipment = komerceReadyShipment($this);
+    DB::table('provider_modes')->updateOrInsert(['key' => 'shipping'], ['value' => 'rajaongkir', 'revision' => 2]);
+
+    $this->postJson(
+        '/api/v1/admin/shipments/'.$shipment->number.'/komerce-sandbox-awb',
+        ['awb' => 'AWB-PROD'],
+        ['Idempotency-Key' => 'prod-awb']
+    )->assertConflict()->assertJsonPath('code', 'SANDBOX_ONLY');
+
+    expect(DB::table('shipments')->where('id', $shipment->id)->value('provider_awb'))->toBeNull();
 });
 
 it('requires pickup scheduling before printing labels without consulting tracking history', function () {
@@ -592,9 +704,12 @@ it('requires pickup scheduling before printing labels without consulting trackin
         ->assertConflict()->assertJsonPath('code', 'PICKUP_REQUIRED_FOR_LABEL');
     Http::assertNothingSent();
     DB::table('shipments')->where('id', $shipment->id)->update(['provider_awb' => 'AWB-LABEL', 'provider_order_state' => 'AWB_ISSUED']);
-    Http::fake(['*orders/print-label*' => Http::response([
-        'meta' => ['status' => 'success'], 'data' => ['base_64' => base64_encode('not a PDF')],
-    ])]);
+    Http::fake([
+        '*orders/print-label*' => Http::response([
+            'meta' => ['status' => 'success'],
+            'data' => ['base_64' => base64_encode('not a PDF')],
+        ]),
+    ]);
     $this->getJson('/api/v1/admin/shipment-labels?numbers%5B%5D='.$shipment->number.'&page=page_1')
         ->assertStatus(502)->assertJsonPath('code', 'PROVIDER_LABEL_UNAVAILABLE');
 });
@@ -608,12 +723,21 @@ it('validates pickup vehicle weight limits and preserves per-package results in 
     $copy['provider_order_no'] = 'KOM-ORDER-2';
     $copy['weight_g'] = 4000;
     DB::table('shipments')->insert($copy);
-    $pickup = ['shipment_numbers' => [$shipment->number, 'SHP-BULK-2'],
-        'pickup_date' => now()->addHours(3)->format('Y-m-d'), 'pickup_time' => now()->addHours(3)->format('H:i'), 'pickup_vehicle' => 'Motor'];
-    Http::fake(['*pickup/request*' => Http::response(['meta' => ['status' => 'success'], 'data' => [
-        ['order_no' => $shipment->provider_order_no, 'status' => 'success', 'awb' => 'AWB-BULK-1'],
-        ['order_no' => 'KOM-ORDER-2', 'status' => 'failed'],
-    ]])]);
+    $pickup = [
+        'shipment_numbers' => [$shipment->number, 'SHP-BULK-2'],
+        'pickup_date' => now()->addHours(3)->format('Y-m-d'),
+        'pickup_time' => now()->addHours(3)->format('H:i'),
+        'pickup_vehicle' => 'Motor',
+    ];
+    Http::fake([
+        '*pickup/request*' => Http::response([
+            'meta' => ['status' => 'success'],
+            'data' => [
+                ['order_no' => $shipment->provider_order_no, 'status' => 'success', 'awb' => 'AWB-BULK-1'],
+                ['order_no' => 'KOM-ORDER-2', 'status' => 'failed'],
+            ],
+        ]),
+    ]);
     $this->postJson('/api/v1/admin/komerce-pickups', $pickup, ['Idempotency-Key' => 'bulk-motor'])
         ->assertUnprocessable()->assertJsonValidationErrors('pickup_vehicle');
     $pickup['pickup_vehicle'] = 'Mobil';
@@ -633,15 +757,27 @@ it('validates pickup vehicle weight limits and preserves per-package results in 
 
 it('distinguishes an explicit sandbox pickup refusal from an incomplete response and caches the result', function () {
     $shipment = komerceReadyShipment($this);
-    Http::fake(['*pickup/request*' => Http::sequence()
-        ->push(['meta' => ['status' => 'success', 'code' => 201], 'data' => [
-            ['order_no' => $shipment->provider_order_no, 'status' => 'failed', 'awb' => ''],
-        ]])
-        ->push(['meta' => ['status' => 'success', 'code' => 201], 'data' => [
-            ['order_no' => $shipment->provider_order_no, 'status' => 'success', 'awb' => '   '],
-        ]])]);
-    $pickup = ['shipment_numbers' => [$shipment->number], 'pickup_date' => now()->addHours(3)->format('Y-m-d'),
-        'pickup_time' => now()->addHours(3)->format('H:i'), 'pickup_vehicle' => 'Motor'];
+    Http::fake([
+        '*pickup/request*' => Http::sequence()
+            ->push([
+                'meta' => ['status' => 'success', 'code' => 201],
+                'data' => [
+                    ['order_no' => $shipment->provider_order_no, 'status' => 'failed', 'awb' => ''],
+                ],
+            ])
+            ->push([
+                'meta' => ['status' => 'success', 'code' => 201],
+                'data' => [
+                    ['order_no' => $shipment->provider_order_no, 'status' => 'success', 'awb' => '   '],
+                ],
+            ]),
+    ]);
+    $pickup = [
+        'shipment_numbers' => [$shipment->number],
+        'pickup_date' => now()->addHours(3)->format('Y-m-d'),
+        'pickup_time' => now()->addHours(3)->format('H:i'),
+        'pickup_vehicle' => 'Motor',
+    ];
     $this->postJson('/api/v1/admin/komerce-pickups', $pickup, ['Idempotency-Key' => 'refused-pickup'])
         ->assertOk()->assertJsonPath('data.0.status', 'FAILED')->assertJsonPath('data.0.code', 'PROVIDER_PICKUP_REJECTED')
         ->assertJsonPath('message', '0 dari 1 paket berhasil dijadwalkan.');
@@ -650,8 +786,13 @@ it('distinguishes an explicit sandbox pickup refusal from an incomplete response
     Http::assertSentCount(1);
     $this->postJson('/api/v1/admin/komerce-pickups', $pickup, ['Idempotency-Key' => 'incomplete-pickup'])
         ->assertOk()->assertJsonPath('data.0.status', 'UNCERTAIN')->assertJsonPath('data.0.code', 'PROVIDER_PICKUP_UNCERTAIN');
-    $this->assertDatabaseHas('shipments', ['number' => $shipment->number, 'status' => 'PENDING',
-        'provider_order_state' => 'CREATED', 'provider_awb' => null, 'shipped_at' => null]);
+    $this->assertDatabaseHas('shipments', [
+        'number' => $shipment->number,
+        'status' => 'PENDING',
+        'provider_order_state' => 'CREATED',
+        'provider_awb' => null,
+        'shipped_at' => null,
+    ]);
     expect(DB::table('inventory_movements')->where('type', 'SALE')->count())->toBe(0);
 });
 
@@ -834,11 +975,20 @@ it('maps Komerce delivery history statuses and deduplicates webhook retries', fu
     $orderNo = DB::table('shipments')->where('id', $shipment->id)->value('provider_order_no');
     expect(fn () => app(Tracking::class)->append($shipment->number, 'manual:override', 'DELIVERED', now(), null))
         ->toThrow(ApiProblem::class);
-    Http::fake(['*history-airway-bill*' => Http::response(['meta' => ['status' => 'success'], 'data' => ['history' => [[
-        'status' => $raw,
-        'date' => now()->subMinute()->toISOString(),
-        'desc' => 'Fixture '.$raw,
-    ]]]])]);
+    Http::fake([
+        '*history-airway-bill*' => Http::response([
+            'meta' => ['status' => 'success'],
+            'data' => [
+                'history' => [
+                    [
+                        'status' => $raw,
+                        'date' => now()->subMinute()->toISOString(),
+                        'desc' => 'Fixture '.$raw,
+                    ],
+                ],
+            ],
+        ]),
+    ]);
     $payload = ['order_no' => $orderNo, 'cnote' => $awb, 'status' => $raw];
     $this->postJson('/api/v1/webhooks/komerce/delivery', $payload)->assertOk();
     $this->postJson('/api/v1/webhooks/komerce/delivery', $payload)->assertOk();
@@ -878,11 +1028,20 @@ it('runs the Komerce tracking poll schedule for active shipments', function () {
         'raw_status' => 'Dijemput',
         'applied' => true,
     ]);
-    Http::fake(['*history-airway-bill*' => Http::response(['meta' => ['status' => 'success'], 'data' => ['history' => [[
-        'status' => 'Dikirim',
-        'date' => now()->subMinute()->toISOString(),
-        'desc' => 'Poll fixture',
-    ]]]])]);
+    Http::fake([
+        '*history-airway-bill*' => Http::response([
+            'meta' => ['status' => 'success'],
+            'data' => [
+                'history' => [
+                    [
+                        'status' => 'Dikirim',
+                        'date' => now()->subMinute()->toISOString(),
+                        'desc' => 'Poll fixture',
+                    ],
+                ],
+            ],
+        ]),
+    ]);
     $event = collect(app(Schedule::class)->events())
         ->first(fn ($scheduled) => $scheduled->description === 'shipping:poll-komerce-tracking');
 
@@ -937,8 +1096,14 @@ function komerceReadyShipment(
         'service_id' => $service,
         'price' => 10000,
         'handling_fee' => 0,
-        'provider_details' => json_encode(['shipping_name' => 'KOMERCE_TEST', 'shipping_type' => 'REG', 'shipping_cost' => 10000,
-            'shipping_cashback' => $cashback, 'service_fee' => 0, 'simulation' => $simulation]),
+        'provider_details' => json_encode([
+            'shipping_name' => 'KOMERCE_TEST',
+            'shipping_type' => 'REG',
+            'shipping_cost' => 10000,
+            'shipping_cashback' => $cashback,
+            'service_fee' => 0,
+            'simulation' => $simulation,
+        ]),
         'fetched_at' => now(),
         'amount' => 10000,
         'eta_min_days' => 1,
@@ -1110,8 +1275,17 @@ it('limits claims to delivered shipment units, restocks once and waits for a del
     // A declined financial resolution still permits CS to arrange a replacement.
     $return = DB::table('returns')->where('number', $number)->sole();
     DB::table('returns')->where('id', $return->id)->update(['resolution' => 'REFUND']);
-    $refundId = DB::table('refunds')->insertGetId(['number' => 'RFD-DECLINED', 'return_id' => $return->id, 'order_id' => $o->id,
-        'requested_by' => $this->staff->id, 'reason_id' => $return->reason_id, 'kind' => 'ITEM', 'requested_amount' => 1, 'cancel_order' => false, 'status' => 'UNDER_REVIEW']);
+    $refundId = DB::table('refunds')->insertGetId([
+        'number' => 'RFD-DECLINED',
+        'return_id' => $return->id,
+        'order_id' => $o->id,
+        'requested_by' => $this->staff->id,
+        'reason_id' => $return->reason_id,
+        'kind' => 'ITEM',
+        'requested_amount' => 1,
+        'cancel_order' => false,
+        'status' => 'UNDER_REVIEW',
+    ]);
     ($this->write)("$case/resolutions", ['resolution' => 'REPLACEMENT', 'note' => 'Exchange'])->assertConflict();
     DB::table('refunds')->where('id', $refundId)->update(['status' => 'REJECTED']);
     $decision = ['resolution' => 'REPLACEMENT', 'note' => 'Exchange'];

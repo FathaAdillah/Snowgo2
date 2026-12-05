@@ -179,6 +179,15 @@ test('package actions follow packing, order, pickup, label and physical handover
       assert.equal(page.state.selected.value, undefined)
     }
   }
+  for (const [overrides, expected] of [
+    [{ status: 'PICKED_UP' }, ['Cetak label']],
+    [{ status: 'CANCELLED' }, []],
+    [{ status: 'PICKED_UP', provider_sandbox: true }, []]
+  ]) {
+    const shipment = { ...base, ...stages[3][0], ...overrides }
+    const page = await render('components/ShippingPackageList', grants, { rows: [shipment], selected: shipment })
+    assert.deepEqual(workflowActions.filter(label => page.buttons[label]), expected)
+  }
   const scheduled = { ...base, ...stages[3][0] }
   const reader = await render('components/ShippingPackageList', ['shipping.shipment.view'], { rows: [scheduled], selected: scheduled })
   assert.deepEqual(workflowActions.filter(label => reader.buttons[label]), [])

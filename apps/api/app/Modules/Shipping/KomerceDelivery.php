@@ -28,7 +28,7 @@ final class KomerceDelivery
             if ($shipment->provider_order_state === 'CREATING') {
                 throw new ApiProblem(409, 'PROVIDER_REQUEST_IN_PROGRESS', 'Permintaan order Komerce sebelumnya masih perlu direkonsiliasi.');
             }
-            if ($shipment->provider_order_state === 'UNCERTAIN' && ! $acknowledgeUncertain) {
+            if ($shipment->provider_order_state === 'UNCERTAIN' && !$acknowledgeUncertain) {
                 throw new ApiProblem(409, 'PROVIDER_ORDER_UNCERTAIN', 'Periksa dashboard Komerce untuk memastikan order belum dibuat sebelum mencoba ulang.');
             }
             $payload = $this->orderPayload($order, $shipment);
@@ -57,14 +57,16 @@ final class KomerceDelivery
         });
     }
 
-    /** @param array{pickup_date:string,pickup_time:string,pickup_vehicle:string} $schedule */
+    /** @param array{pickup_date?:string,pickup_time?:string,pickup_vehicle?:string,source?:string} $schedule */
     public function saveAwbIssued(int $shipment, string $awb, int $actor, array $schedule): void
     {
         DB::transaction(function () use ($shipment, $awb, $actor, $schedule) {
             $row = DB::table('shipments')->where('id', $shipment)->lockForUpdate()->firstOrFail();
-            if ($row->provider !== 'KOMERCE' || $row->status !== 'PENDING'
-                || ! in_array($row->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
-                || ($row->provider_awb !== null && $row->provider_awb !== $awb)) {
+            if (
+                $row->provider !== 'KOMERCE' || $row->status !== 'PENDING'
+                || !in_array($row->provider_order_state, ['CREATED', 'AWB_ISSUED'], true)
+                || ($row->provider_awb !== null && $row->provider_awb !== $awb)
+            ) {
                 throw Packages::invalid();
             }
             DB::table('shipments')->where('id', $shipment)->update([
@@ -72,8 +74,14 @@ final class KomerceDelivery
                 'provider_order_state' => 'AWB_ISSUED',
             ]);
             if ($row->provider_order_state === 'CREATED') {
-                app(Journal::class)->audit('KomercePickupScheduled', Subject::Shipment, $shipment, $actor,
-                    ['provider_order_state' => 'CREATED'], ['provider_order_state' => 'AWB_ISSUED', 'awb' => $awb] + $schedule);
+                app(Journal::class)->audit(
+                    'KomercePickupScheduled',
+                    Subject::Shipment,
+                    $shipment,
+                    $actor,
+                    ['provider_order_state' => 'CREATED'],
+                    ['provider_order_state' => 'AWB_ISSUED', 'awb' => $awb] + $schedule
+                );
             }
         });
     }
@@ -82,7 +90,7 @@ final class KomerceDelivery
     {
         DB::transaction(function () use ($shipment, $actor) {
             $row = DB::table('shipments')->where('id', $shipment)->lockForUpdate()->first();
-            if (! $row || $row->provider_order_no !== null || $row->provider_order_state !== 'CREATING') {
+            if (!$row || $row->provider_order_no !== null || $row->provider_order_state !== 'CREATING') {
                 return;
             }
             DB::table('shipments')->where('id', $shipment)->update(['provider_order_state' => 'FAILED']);
@@ -94,7 +102,7 @@ final class KomerceDelivery
     {
         DB::transaction(function () use ($shipment, $actor) {
             $row = DB::table('shipments')->where('id', $shipment)->lockForUpdate()->first();
-            if (! $row || $row->provider_order_no !== null || $row->provider_order_state !== 'CREATING') {
+            if (!$row || $row->provider_order_no !== null || $row->provider_order_state !== 'CREATING') {
                 return;
             }
             DB::table('shipments')->where('id', $shipment)->update(['provider_order_state' => 'UNCERTAIN']);
@@ -117,10 +125,10 @@ final class KomerceDelivery
         $receiverDestination = json_decode($address->region_snapshot, true)['komerce_destination_id'] ?? DB::table('komerce_destinations')->where('region_id', $address->district_id)->value('destination_id');
         $phone = $warehouse->sender_phone ?: config('services.komerce.shipper_phone');
         $email = $warehouse->sender_email ?: config('services.komerce.shipper_email');
-        if (! $shipperDestination) {
+        if (!$shipperDestination) {
             throw new ApiProblem(409, 'KOMERCE_SENDER_INCOMPLETE', 'Wilayah gudang belum dipetakan ke Shipping Delivery. Buka Inventori → Gudang → Petakan wilayah kirim.');
         }
-        if (! $receiverDestination) {
+        if (!$receiverDestination) {
             throw new ApiProblem(409, 'KOMERCE_RECEIVER_INCOMPLETE', 'Wilayah penerima belum dipetakan ke Shipping Delivery. Lengkapi melalui Pengiriman → Wilayah & Pemetaan.');
         }
         if (blank($phone) || blank($email)) {
@@ -131,9 +139,17 @@ final class KomerceDelivery
         }
         $items = DB::table('shipment_items as l')->join('order_items as i', 'i.id', '=', 'l.order_item_id')
             ->leftJoin('product_variants as v', 'v.id', '=', 'i.variant_id')->where('l.shipment_id', $shipment->id)
-            ->orderBy('i.id')->get(['l.qty', 'i.product_snapshot', 'i.variant_snapshot', 'i.unit_amount', DB::raw('coalesce(i.weight_g, v.weight_g) as weight_g'),
-                'v.length_mm', 'v.width_mm', 'v.height_mm']);
-        $details = $items->map(fn ($item) => [
+            ->orderBy('i.id')->get([
+                    'l.qty',
+                    'i.product_snapshot',
+                    'i.variant_snapshot',
+                    'i.unit_amount',
+                    DB::raw('coalesce(i.weight_g, v.weight_g) as weight_g'),
+                    'v.length_mm',
+                    'v.width_mm',
+                    'v.height_mm'
+                ]);
+        $details = $items->map(fn($item) => [
             'product_name' => $item->product_snapshot,
             'product_variant_name' => $item->variant_snapshot ?: $item->product_snapshot,
             'product_price' => (int) $item->unit_amount,
@@ -161,7 +177,7 @@ final class KomerceDelivery
             'receiver_name' => $address->recipient,
             'receiver_phone' => $address->phone,
             'receiver_destination_id' => (int) $receiverDestination,
-            'receiver_address' => trim($address->line1.' '.($address->line2 ?? '').' '.$address->postal_code),
+            'receiver_address' => trim($address->line1 . ' ' . ($address->line2 ?? '') . ' ' . $address->postal_code),
             'receiver_email' => $userEmail,
             'shipping' => $provider['shipping_name'] ?? $shipment->carrier_label,
             'shipping_type' => $provider['shipping_type'] ?? $provider['service_name'] ?? $shipment->service_code,
@@ -175,6 +191,6 @@ final class KomerceDelivery
             'insurance_value' => 0,
             'order_details' => $details,
         ] + ($warehouse->latitude !== null && $warehouse->longitude !== null
-            ? ['origin_pin_point' => $warehouse->latitude.','.$warehouse->longitude] : []);
+            ? ['origin_pin_point' => $warehouse->latitude . ',' . $warehouse->longitude] : []);
     }
 }

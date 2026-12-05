@@ -7,6 +7,7 @@ use App\Modules\Foundation\Audit\Subject;
 use App\Modules\Foundation\Outbox\Outbox;
 use App\Modules\Inventory\StockReservations;
 use App\Modules\Invoicing\BalanceInvoices;
+use App\Modules\Invoicing\OrderInvoices;
 use App\Modules\Returns\ReturnInspection;
 use App\Support\Http\ApiProblem;
 use Illuminate\Support\Carbon;
@@ -33,6 +34,9 @@ final class Packages
             ->first(['s.id', 's.number', 'o.number as order_number', 'cp.display_name as customer_name', 'o.selling_method as method', 'o.shipping_at_checkout', 's.status', 's.packing_status', 's.carrier_label', 's.service_code', 's.shipping_amount', 's.tracking_number', 's.shipped_at', 's.created_at', 's.provider', 's.provider_order_no', 's.provider_awb', 's.provider_order_state', 's.warehouse_id', 'w.name as warehouse_name', 's.weight_g']) ?? abort(404);
         if ($owner !== null) {
             unset($s->warehouse_id, $s->warehouse_name, $s->weight_g);
+        } else {
+            // Staff need to know a manual AWB is a sandbox stand-in, never a provider-issued one.
+            $s->provider_sandbox = config('services.komerce.env') !== 'production';
         }
         $id = $s->id;
         unset($s->id);
@@ -63,8 +67,10 @@ final class Packages
         foreach ($lines as $line) {
             $i = $items[$line['order_item_id']];
             $qty = (int) $line['qty'];
-            if (! $rts && DB::table('procurement_receipt_lines as r')->join('procurement_batch_items as bi', 'bi.id', '=', 'r.batch_item_id')
-                ->where('bi.order_item_id', $i->id)->where('r.warehouse_id', '<>', $warehouse->id)->exists()) {
+            if (
+                ! $rts && DB::table('procurement_receipt_lines as r')->join('procurement_batch_items as bi', 'bi.id', '=', 'r.batch_item_id')
+                    ->where('bi.order_item_id', $i->id)->where('r.warehouse_id', '<>', $warehouse->id)->exists()
+            ) {
                 throw new ApiProblem(409, 'QUANTITY_CONFLICT', 'Pilih gudang yang menerima barang pesanan ini.');
             }
             $end = min($i->qty - $i->cancelled_qty, $rts ? $i->qty : $i->received_qty);
@@ -83,7 +89,8 @@ final class Packages
                 )
                 SELECT lower(span) AS start, upper(span) - lower(span) AS length FROM choices
                 ORDER BY held, (upper(span) - lower(span) >= ?) DESC, lower(span)",
-                [$end, $rts ? '{}' : self::unpaidUnits($i), $i->id, $qty]);
+                [$end, $rts ? '{}' : self::unpaidUnits($i), $i->id, $qty]
+            );
             foreach ($freeRanges as $range) {
                 $take = min($range->length, $remaining);
                 $rows[] = ['order_item_id' => $i->id, 'public_id' => (string) Str::ulid(), 'coverage_start' => $range->start, 'qty' => $take];
@@ -176,7 +183,7 @@ final class Packages
     /** @return array<string,mixed> */
     public static function quote(string $order, string $number): array
     {
-        [$o,$s] = self::lock($number);
+        [$o, $s] = self::lock($number);
         abort_unless($o->number === $order, 404);
         if ($o->shipping_at_checkout || $o->selling_method === 'READY_TO_SHIP' || $s->shipping_amount === 0 || DB::table('shipping_quotes')->where('shipment_id', $s->id)->whereNotNull('used_at')->exists()) {
             throw self::invalid();
@@ -200,7 +207,7 @@ final class Packages
     /** @param array<string,mixed> $d */
     public static function act(string $number, string $action, array $d, int $actor): string
     {
-        [$o,$s] = self::lock($number);
+        [$o, $s] = self::lock($number);
         if (isset($d['order_number']) && $d['order_number'] !== $o->number) {
             abort(404);
         }
@@ -226,8 +233,10 @@ final class Packages
         if (! $tracking || $s->service_code !== $d['service_code']) {
             throw self::invalid();
         }
-        if ($s->provider === 'KOMERCE' && $s->provider_order_no !== null
-            && (! $s->provider_awb || $tracking !== mb_strtoupper(trim($s->provider_awb)))) {
+        if (
+            $s->provider === 'KOMERCE' && $s->provider_order_no !== null
+            && (! $s->provider_awb || $tracking !== mb_strtoupper(trim($s->provider_awb)))
+        ) {
             throw new ApiProblem(409, 'PROVIDER_AWB_REQUIRED', 'Gunakan AWB yang diterbitkan Komerce setelah penjadwalan pickup untuk mencatat serah terima.');
         }
         DB::select('SELECT pg_advisory_xact_lock(hashtextextended(?,0))', ["tracking:$s->carrier_id:$tracking"]);
@@ -277,10 +286,12 @@ final class Packages
         if ($shipment->provider_order_state === 'CREATING') {
             throw new ApiProblem(409, 'PROVIDER_REQUEST_IN_PROGRESS', 'Permintaan order Komerce sebelumnya masih perlu direkonsiliasi.');
         }
-        if (DB::scalar("WITH RECURSIVE billed AS (
+        if (
+            DB::scalar("WITH RECURSIVE billed AS (
             SELECT i.id,i.status FROM invoices i JOIN order_charge_consents c ON c.invoice_id=i.id JOIN shipping_quotes q ON q.id=c.quote_id WHERE q.shipment_id=?
             UNION ALL SELECT i.id,i.status FROM invoices i JOIN billed b ON i.replaces_invoice_id=b.id
-        ) SELECT EXISTS(SELECT FROM billed WHERE status!='VOID')", [$shipment->id])) {
+        ) SELECT EXISTS(SELECT FROM billed WHERE status!='VOID')", [$shipment->id])
+        ) {
             throw self::invalid();
         }
 
@@ -329,7 +340,8 @@ final class Packages
             range_agg(int8range(l.coverage_start::bigint, l.coverage_start::bigint + l.covered_qty)), '{}'::int8multirange))
             FROM invoice_items l JOIN invoices i ON i.id = l.invoice_id
             WHERE l.order_item_id = ? AND i.purpose = 'BALANCE' AND i.status = 'PAID' AND l.coverage_start IS NOT NULL",
-            [$feeRanges, '{'.implode(',', $chargeable).'}', $item->id]);
+            [$feeRanges, '{'.implode(',', $chargeable).'}', $item->id]
+        );
     }
 
     private static function currentInvoiceStatus(int $id): ?string
@@ -340,24 +352,28 @@ final class Packages
 
     public static function requireDispatchReady(object $order, object $shipment): bool
     {
-        if (! app(\App\Modules\Invoicing\OrderInvoices::class)->fullyPaid($order)) {
+        if (! app(OrderInvoices::class)->fullyPaid($order)) {
             throw new ApiProblem(409, 'ORDER_NOT_FULLY_PAID', 'Pengiriman baru dapat diproses setelah seluruh tagihan pesanan lunas.');
         }
         $rts = $order->selling_method === 'READY_TO_SHIP';
-        if ($shipment->packing_status !== 'READY_FOR_DISPATCH' || DB::table('order_transition_holds')->where('order_id', $order->id)
-            ->when($shipment->replacement_return_id, fn ($q) => $q->where(fn ($hold) => $hold->where('kind', '!=', 'DISPUTE')
-                ->orWhereNotIn('source_ref', DB::table('returns')->where(['order_id' => $order->id, 'status' => 'ACCEPTED'])->whereIn('resolution', ['REPLACEMENT', 'SHIP_MISSING_ITEM'])->select('number'))))->exists()
-            || ! DB::table('invoices')->where(['order_id' => $order->id, 'status' => 'PAID'])->whereIn('purpose', ['FULL_PAYMENT', 'DEPOSIT'])->exists()) {
+        if (
+            $shipment->packing_status !== 'READY_FOR_DISPATCH' || DB::table('order_transition_holds')->where('order_id', $order->id)
+                ->when($shipment->replacement_return_id, fn ($q) => $q->where(fn ($hold) => $hold->where('kind', '!=', 'DISPUTE')
+                    ->orWhereNotIn('source_ref', DB::table('returns')->where(['order_id' => $order->id, 'status' => 'ACCEPTED'])->whereIn('resolution', ['REPLACEMENT', 'SHIP_MISSING_ITEM'])->select('number'))))->exists()
+            || ! DB::table('invoices')->where(['order_id' => $order->id, 'status' => 'PAID'])->whereIn('purpose', ['FULL_PAYMENT', 'DEPOSIT'])->exists()
+        ) {
             throw self::invalid();
         }
         if (! $rts && $shipment->replacement_return_id === null) {
             foreach (DB::table('shipment_items')->where('shipment_id', $shipment->id)->get(['order_item_id', 'coverage_start', 'qty']) as $line) {
                 $item = DB::table('order_items')->where('id', $line->order_item_id)->firstOrFail();
-                if (DB::scalar('SELECT int8range(?, ?) && ?::int8multirange', [
-                    $line->coverage_start,
-                    $line->coverage_start + $line->qty,
-                    self::unpaidUnits($item),
-                ])) {
+                if (
+                    DB::scalar('SELECT int8range(?, ?) && ?::int8multirange', [
+                        $line->coverage_start,
+                        $line->coverage_start + $line->qty,
+                        self::unpaidUnits($item),
+                    ])
+                ) {
                     throw self::invalid();
                 }
             }

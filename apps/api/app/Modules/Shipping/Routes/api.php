@@ -35,6 +35,7 @@ Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdenti
     Route::post('shipments/{number}/dispatches', [ShipmentController::class, 'dispatch'])->middleware(['can:shipping.shipment.view', 'can:shipping.shipment.manage', 'can:shipping.shipment.dispatch'])->name('shipment.dispatch');
     Route::post('shipments/{number}/cancellations', [ShipmentController::class, 'cancel'])->middleware(['can:shipping.shipment.view', 'can:shipping.shipment.manage', 'can:shipping.shipment.cancel'])->name('shipment.cancel');
     Route::post('shipments/{number}/komerce-orders', [KomerceShippingController::class, 'createOrder'])->middleware(['can:shipping.shipment.view', 'can:shipping.awb.create'])->name('shipment.komerce-order');
+    Route::post('shipments/{number}/komerce-sandbox-awb', [KomerceShippingController::class, 'recordSandboxAwb'])->middleware(['can:shipping.shipment.view', 'can:shipping.awb.create'])->name('shipment.komerce-sandbox-awb');
     Route::post('komerce-pickups', [KomerceShippingController::class, 'pickup'])->middleware(['can:shipping.pickup.create'])->name('komerce.pickup');
     Route::get('shipment-labels', [KomerceShippingController::class, 'labels'])->middleware(['can:shipping.shipment.view', 'can:shipping.label.print'])->name('shipment.labels');
     Route::post('orders/{number}/packing-events', [ShipmentController::class, 'pack'])->middleware(['can:shipping.shipment.view', 'can:orders.packing.manage'])->name('shipment.pack');
