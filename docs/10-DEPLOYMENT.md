@@ -470,13 +470,10 @@ Dashboard Collaborator menyediakan empat jenis API key:
 terhadap header `X-Callback-Api-Key`. Ini bukan API key layanan kelima dan bukan
 secret QRISLY APK. Environment, kontak pengirim, ID asal dan kode kurir bukan API key.
 
-Receiver Shipping Delivery yang ada: `POST {APP_URL}/api/v1/webhooks/komerce/delivery`.
+Receiver Shipping Delivery menerima `POST` dan `PUT` pada `{APP_URL}/api/v1/webhooks/komerce/delivery`.
 Daftarkan URL HTTPS publik aplikasi pada konfigurasi webhook Shipping Delivery
 di akun dan environment yang sama. Localhost tidak dapat dijangkau provider.
 Pendaftaran belum otomatis dan belum dilakukan oleh perubahan dokumentasi ini.
-Dokumen provider menyebut PUT dan memberi contoh PUT ke handler; route aplikasi
-saat ini hanya menerima POST. Pastikan metode aktual konfigurasi provider sebelum
-aktivasi; jika provider mengirim PUT, receiver perlu disesuaikan terlebih dahulu.
 Receiver memakai `order_no` dan `cnote` untuk mengambil ulang history AWB melalui
 API terautentikasi; nilai `status` dari callback tidak langsung mengubah pesanan.
 

@@ -10,7 +10,7 @@ use App\Modules\Shipping\Http\ShippingMasters;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
-Route::post('webhooks/komerce/delivery', DeliveryWebhookController::class)
+Route::match(['post', 'put'], 'webhooks/komerce/delivery', DeliveryWebhookController::class)
     ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)->middleware('throttle:60,1')->name('webhooks.komerce.delivery');
 Route::get('shipments/{number}', [ShipmentController::class, 'show'])->middleware(['auth:web', EnsureIdentity::class.':customer'])->name('shipping.customer');
 Route::prefix('admin')->middleware([StaffOrigin::class, 'auth:web', EnsureIdentity::class.':staff'])->name('shipping.')->group(function () {

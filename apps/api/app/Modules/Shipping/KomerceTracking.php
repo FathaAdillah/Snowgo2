@@ -91,7 +91,14 @@ final class KomerceTracking implements TrackingProvider
                 continue;
             }
             $raw = trim($event['status']);
-            $normalized = match (mb_strtolower($raw)) {
+            $providerStatus = mb_strtolower($raw);
+            $english = match ($providerStatus) {
+                'pickup' => 'PICKED_UP',
+                'process', 'sent' => 'IN_TRANSIT',
+                'delivered', 'received' => 'DELIVERED',
+                default => null,
+            };
+            $normalized = $english ?? match ($providerStatus) {
                 'diajukan' => null,
                 'dijemput' => 'PICKED_UP',
                 'dikirim' => 'IN_TRANSIT',
@@ -110,7 +117,8 @@ final class KomerceTracking implements TrackingProvider
             }
             app(Tracking::class)->append(
                 $shipment->number,
-                'provider:'.hash('sha256', json_encode($event, JSON_THROW_ON_ERROR)),
+                // These aliases were previously recorded as UNKNOWN. Give them a distinct key so a poll can apply them.
+                'provider:'.hash('sha256', json_encode($english === null ? $event : [$event, $english], JSON_THROW_ON_ERROR)),
                 $normalized,
                 $at,
                 null,

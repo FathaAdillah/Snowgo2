@@ -975,22 +975,21 @@ it('maps Komerce delivery history statuses and deduplicates webhook retries', fu
     $orderNo = DB::table('shipments')->where('id', $shipment->id)->value('provider_order_no');
     expect(fn () => app(Tracking::class)->append($shipment->number, 'manual:override', 'DELIVERED', now(), null))
         ->toThrow(ApiProblem::class);
+    $event = ['status' => $raw, 'date' => now()->subMinute()->toISOString(), 'desc' => 'Fixture '.$raw];
+    if ($raw === 'Delivered') {
+        app(Tracking::class)->append($shipment->number, 'provider:'.hash('sha256', json_encode($event, JSON_THROW_ON_ERROR)),
+            'UNKNOWN', now()->subMinute(), null, $event['desc'], $raw);
+    }
     Http::fake([
         '*history-airway-bill*' => Http::response([
             'meta' => ['status' => 'success'],
             'data' => [
-                'history' => [
-                    [
-                        'status' => $raw,
-                        'date' => now()->subMinute()->toISOString(),
-                        'desc' => 'Fixture '.$raw,
-                    ],
-                ],
+                'history' => [$event],
             ],
         ]),
     ]);
     $payload = ['order_no' => $orderNo, 'cnote' => $awb, 'status' => $raw];
-    $this->postJson('/api/v1/webhooks/komerce/delivery', $payload)->assertOk();
+    $this->putJson('/api/v1/webhooks/komerce/delivery', $payload)->assertOk();
     $this->postJson('/api/v1/webhooks/komerce/delivery', $payload)->assertOk();
     $this->assertDatabaseHas('tracking_events', [
         'shipment_id' => $shipment->id,
@@ -1007,6 +1006,9 @@ it('maps Komerce delivery history statuses and deduplicates webhook retries', fu
     'in transit' => ['Dikirim', 'IN_TRANSIT'],
     'delivered' => ['Selesai', 'DELIVERED'],
     'returned' => ['Retur', 'RETURNED'],
+    'sandbox pickup' => ['Pickup', 'PICKED_UP'],
+    'sandbox process' => ['Process', 'IN_TRANSIT'],
+    'sandbox delivered' => ['Delivered', 'DELIVERED'],
 ]);
 
 it('runs the Komerce tracking poll schedule for active shipments', function () {
