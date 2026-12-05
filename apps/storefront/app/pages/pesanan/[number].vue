@@ -156,6 +156,7 @@ async function act(path: string, body: Record<string, unknown>, question: string
               />
             </div>
             <template v-if="parcel.detail">
+              <small class="order-note">Nomor paket {{ parcel.number }}</small>
               <p>Resi <strong>{{ parcel.detail.tracking_number || parcel.detail.provider_awb || 'belum tersedia' }}</strong></p>
               <details
                 v-if="parcel.detail.tracking.length"
@@ -182,7 +183,10 @@ async function act(path: string, body: Record<string, unknown>, question: string
                 Belum ada pembaruan perjalanan dari kurir.
               </p>
             </template>
-            <NuxtLink :to="'/pengiriman/' + parcel.number">Detail paket {{ parcel.number }} →</NuxtLink>
+            <ShipmentReturnForm
+              v-if="parcel.detail?.status === 'DELIVERED' && parcel.detail.items.length"
+              :shipment="parcel.detail"
+            />
           </article>
         </section>
 
@@ -407,8 +411,7 @@ async function act(path: string, body: Record<string, unknown>, question: string
 #tagihan { scroll-margin-top: 16px; }
 .order-disclosure summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 700; }
 .order-timeline { list-style: none; margin: 0; padding: 0; }
-.order-timeline li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 12px; position: relative; padding: 8px 0; }
-.order-timeline li::before { content: ''; z-index: 1; margin-top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--action); }
-.order-timeline li:not(:last-child)::after { content: ''; position: absolute; left: 4px; top: 16px; bottom: -16px; border-inline-start: 2px solid var(--line); }
+.order-timeline li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 12px; padding: 4px 0; }
+.order-timeline li::before { content: ''; margin-top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--action); }
 .order-timeline time { display: block; margin-top: 4px; }
 </style>

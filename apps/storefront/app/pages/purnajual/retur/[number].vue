@@ -29,7 +29,7 @@ const reasonLabel = computed(() => reasons.value?.data.find(item => item.code ==
         <div class="panel stack">
           <h2>{{ r.number }}</h2>
           <p><OrderStatusBadge :value="r.status" /> <span v-if="reasonLabel"> · {{ reasonLabel }}</span></p>
-          <NuxtLink :to="'/pengiriman/' + r.shipment_number">Paket {{ r.shipment_number }}</NuxtLink>
+          <NuxtLink :to="{ path: '/pesanan/' + r.order_number, hash: '#pelacakan' }">Lacak paket pesanan</NuxtLink>
           <p v-if="r.instructions">
             Instruksi toko · {{ r.instructions }}
           </p>
@@ -45,8 +45,8 @@ const reasonLabel = computed(() => reasons.value?.data.find(item => item.code ==
           >Refund {{ r.refund_number }}</NuxtLink>
           <NuxtLink
             v-if="r.replacement_number"
-            :to="'/pengiriman/' + r.replacement_number"
-          >Lacak pengganti</NuxtLink>
+            :to="{ path: '/pesanan/' + r.order_number, hash: '#pelacakan' }"
+          >Lacak paket pengganti {{ r.replacement_number }}</NuxtLink>
         </div>
         <div class="panel stack">
           <h2>Bukti retur</h2>

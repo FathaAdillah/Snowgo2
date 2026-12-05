@@ -52,7 +52,6 @@ input:is([type=checkbox],[type=radio]) { min-height:0; accent-color:var(--action
 .preorder-period { padding:var(--s4); display:grid; gap:var(--s1); border-radius:var(--radius-input); background:var(--ice); }
 .preorder-period p,.preorder-period small { margin:0; }
 .preorder-period .po-terms { background:var(--blush); border-radius:var(--radius-sm); padding:var(--s2); }
-.order-timeline { border-inline-start:2px solid var(--edge); padding-inline-start:var(--s5); display:grid; gap:var(--s3); list-style:circle; }
 .ui-modal { margin:auto; width:min(92vw,32rem); border:1px solid var(--edge); border-radius:var(--radius-dialog); background:var(--sheet); color:var(--ink); }
 .ui-modal::backdrop { background:var(--veil); }
 .support-link { position:fixed; right:var(--s4); bottom:var(--s4); z-index:5; display:inline-flex; align-items:center; gap:var(--s2); min-height:44px; padding:var(--s2) var(--s3); background:var(--sheet); border:1px solid var(--edge); border-radius:var(--pill); box-shadow:var(--shadow); }
