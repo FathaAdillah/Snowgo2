@@ -453,14 +453,8 @@ async function saved(response?: unknown) {
               <span class="font-medium">AWB / Nomor resi:</span>
               {{ selected.provider_awb || selected.tracking_number || 'Belum tersedia' }}
             </p>
-            <p
-              v-if="selected.provider_sandbox"
-              class="text-sm text-muted"
-            >
-              Label resmi Komerce tidak tersedia di sandbox.
-            </p>
             <UButton
-              v-if="selected.status !== 'CANCELLED' && selected.provider === 'KOMERCE' && selected.provider_order_no && selected.provider_awb && !selected.provider_sandbox && can('shipping.label.print')"
+              v-if="selected.status !== 'CANCELLED' && selected.provider === 'KOMERCE' && selected.provider_order_no && selected.provider_awb && can('shipping.label.print')"
               label="Cetak label"
               variant="outline"
               @click="printLabel(selected)"
@@ -483,7 +477,7 @@ async function saved(response?: unknown) {
               variant="soft"
             >
               {{ selected.provider_awb
-                ? (selected.provider_sandbox ? 'AWB sandbox tercatat · label provider tidak tersedia di sandbox' : 'AWB tersedia · cetak label sebelum kurir datang')
+                ? (selected.provider_sandbox ? 'AWB sandbox tercatat' : 'AWB tersedia · cetak label sebelum kurir datang')
                 : selected.provider_order_no ? 'Order pengiriman dibuat · jadwalkan pickup' : 'Belum ada order pengiriman' }}
             </UBadge>
             <div class="flex flex-wrap gap-2">

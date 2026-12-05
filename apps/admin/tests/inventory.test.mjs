@@ -182,7 +182,8 @@ test('package actions follow packing, order, pickup, label and physical handover
   for (const [overrides, expected] of [
     [{ status: 'PICKED_UP' }, ['Cetak label']],
     [{ status: 'CANCELLED' }, []],
-    [{ status: 'PICKED_UP', provider_sandbox: true }, []]
+    [{ status: 'PICKED_UP', provider_sandbox: true }, ['Cetak label']],
+    [{ status: 'PICKED_UP', provider_sandbox: true, provider_awb: null }, []]
   ]) {
     const shipment = { ...base, ...stages[3][0], ...overrides }
     const page = await render('components/ShippingPackageList', grants, { rows: [shipment], selected: shipment })
