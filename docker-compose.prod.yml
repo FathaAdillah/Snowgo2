@@ -162,7 +162,13 @@ services:
 
   migrate:
     <<: *api
-    command: ["php", "artisan", "migrate", "--force", "--no-interaction"]
+    environment:
+      <<: *api-env
+      MIGRATION_SCHEME: ${MIGRATION_SCHEME:-migration}
+      SEED_PROFILE: ${SEED_PROFILE:-master}
+      BOOTSTRAP_SUPER_ADMIN_EMAIL: ${BOOTSTRAP_SUPER_ADMIN_EMAIL:-}
+      FRESH_DATABASE_CONFIRMATION: ${FRESH_DATABASE_CONFIRMATION:-}
+    command: ["php", "artisan", "release:database", "--no-interaction"]
     volumes:
       - operator_logs:/var/www/api/storage/logs
     restart: "no"

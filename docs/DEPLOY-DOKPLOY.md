@@ -61,12 +61,24 @@ Gunakan **Advanced → Command** dan jalankan **Deploy** satu tahap per kali. Si
 | 1. Validasi tanpa mencetak secret | `--profile release config --quiet` |
 | 2. Unduh image termasuk job rilis | `--profile release pull` |
 | 3. Siapkan DB dan Redis; tunggu sehat | `up -d --wait postgres redis` |
-| 4. Terapkan migrasi dengan image kandidat | `--profile release run --rm --no-deps migrate` |
-| 5. Sinkronkan izin per aksi, bukan data demo | `--profile release run --rm --no-deps migrate php artisan db:seed --class=PermissionSeeder --force --no-interaction` |
+| 4. Terapkan migrasi dengan image kandidat dan skema rilis yang dipilih | `--profile release run --rm --no-deps migrate` |
+| 5. Sinkronkan izin per aksi jika tahap 4 memakai mode `migration` | `--profile release run --rm --no-deps migrate php artisan db:seed --class=PermissionSeeder --force --no-interaction` |
 | 6. Jalankan runtime melalui Dokploy | `up -d --wait` **tanpa** `--profile release` |
 | 7. Jika File Mount Nginx berubah/dipulihkan, buat ulang kedua proxy | `up -d --no-deps --force-recreate --wait api-nginx edge` |
 
 Contoh isi lengkap tahap 4 **jika** prefix panel adalah `compose -p snowgo2-prod -f docker-compose.prod.yml`: `compose -p snowgo2-prod -f docker-compose.prod.yml --profile release run --rm --no-deps migrate`. Tahap runtime dan pembuatan ulang proxy harus memakai Compose yang dirender Dokploy agar label domain dan jaringan Traefik ikut diterapkan. Tahap 6 saja tidak mendeteksi perubahan isi file pada path mount yang sama; tahap 7 memasang ulang file dan memproses ulang template edge tanpa membuat ulang DB atau worker. Antisipasi jeda singkat pada kedua domain. Kembalikan kolom Command ke default sesudahnya; AutoDeploy tetap mati. Ulangi urutan ini saat mengganti digest. `restart` saja tidak mengganti image.
+
+Atur `MIGRATION_SCHEME` di **Environment** sebelum menjalankan job tahap 4.
+
+| Mode | Perilaku |
+| --- | --- |
+| `migration` (default) | Terapkan migrasi yang belum dijalankan. |
+| `seeder` | Terapkan migrasi, lalu jalankan profil seeder yang dipilih. |
+| `fresh:seeder` | Hapus semua tabel di database tujuan, migrasi ulang, lalu jalankan profil seeder. Wajib mengisi `FRESH_DATABASE_CONFIRMATION` dengan nama `DB_DATABASE` yang tepat. Gunakan hanya untuk reset yang disengaja dengan backup dan trafik serta worker dihentikan. Kembalikan mode ke `migration` dan kosongkan konfirmasi segera setelah job selesai, termasuk jika job gagal. |
+
+`SEED_PROFILE=master` (default) mengisi permission dan role. `BOOTSTRAP_SUPER_ADMIN_EMAIL` opsional mengantrekan undangan aktivasi untuk alamat baru tanpa password bawaan. Untuk mengirim ulang undangan yang kedaluwarsa, gunakan `staff:invite`. `SEED_PROFILE=tester` menambahkan data master trial serta katalog contoh melalui `TrialDataSeeder`; konfigurasi production-mode membutuhkan `ALLOW_TRIAL_SEED=true` dan hanya digunakan pada database staging/trial.
+
+Untuk volume baru yang memang kosong, gunakan `MIGRATION_SCHEME=seeder` dan `SEED_PROFILE=master`, lalu jalankan tahap 4 sebelum membuka trafik. Mode di atas bekerja pada job rilis dan tidak dijalankan ketika container runtime restart.
 
 **Padanan CLI untuk preflight/job rilis.** Di shell **host Docker tujuan** (bukan console container), gunakan working directory, project, env, dan file Compose efektif yang **sama** dengan deployment Dokploy. Ambil nama/path dari panel atau log deployment; jangan menebak `-p snowego`. Contoh:
 

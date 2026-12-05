@@ -3,6 +3,7 @@
 use App\Modules\Foundation\Files\ScanQueue;
 use App\Modules\Foundation\Outbox\Relay;
 use App\Modules\Identity\Staff\StaffInvitations;
+use App\Modules\Identity\Staff\StaffAccess;
 use App\Modules\Inventory\StockExpiry;
 use App\Modules\Inventory\StockReservations;
 use App\Modules\Invoicing\InvoiceDocuments;
@@ -19,6 +20,7 @@ use App\Modules\Promotions\CheckoutCoupon;
 use App\Modules\RequestOrders\QuotationLifecycle;
 use App\Modules\Shipping\KomerceTracking;
 use Database\Seeders\PermissionSeeder;
+use Database\Seeders\TrialDataSeeder;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -30,6 +32,62 @@ use Illuminate\Validation\Rule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('release:database', function (StaffInvitations $invitations) {
+    $scheme = config('release.migration_scheme');
+    $profile = config('release.seed_profile');
+    $email = trim((string) config('release.super_admin_email'));
+    $fresh = $scheme === 'fresh:seeder';
+    $seed = $scheme !== 'migration';
+
+    if (! in_array($scheme, ['migration', 'seeder', 'fresh:seeder'], true)) {
+        $this->error('MIGRATION_SCHEME must be migration, seeder, or fresh:seeder.');
+
+        return 1;
+    }
+    if ($seed && ! in_array($profile, ['master', 'tester'], true)) {
+        $this->error('SEED_PROFILE must be master or tester.');
+
+        return 1;
+    }
+    if ($seed && $profile === 'tester') {
+        TrialDataSeeder::guard();
+    }
+    if ($seed && $email !== '' && Validator::make(
+        ['email' => $email], ['email' => 'required|email|max:254'],
+    )->fails()) {
+        $this->error('BOOTSTRAP_SUPER_ADMIN_EMAIL must be a valid email address.');
+
+        return 1;
+    }
+    if ($fresh) {
+        $database = DB::connection()->getDatabaseName();
+        if ($database === '' || config('release.fresh_database_confirmation') !== $database) {
+            $this->error('Fresh migration drops all tables. Set FRESH_DATABASE_CONFIRMATION to the target database name.');
+
+            return 1;
+        }
+    }
+
+    $flags = ['--force' => true, '--no-interaction' => true];
+    $exit = $this->call($fresh ? 'migrate:fresh' : 'migrate', $flags);
+    if ($exit !== 0 || ! $seed) {
+        return $exit;
+    }
+
+    $exit = $this->call('db:seed', $flags + [
+        '--class' => $profile === 'tester' ? TrialDataSeeder::class : PermissionSeeder::class,
+    ]);
+    if ($exit !== 0) {
+        return $exit;
+    }
+
+    if ($email !== '' && $invitations->inviteIfMissing(strtolower($email), StaffAccess::SUPER) !== null) {
+        $this->info('Super admin activation email queued.');
+    }
+
+    return 0;
+})->purpose('Apply the configured database migration and seed profile');
 
 Artisan::command('staff:invite {email} {--role=admin}', function (StaffInvitations $invitations) {
     $this->callSilent('db:seed', ['--class' => PermissionSeeder::class, '--force' => true]);
