@@ -34,6 +34,7 @@ async function load(index: number) {
   lastLevel = index
   failure.value = ''
   loading.value = true
+  searched.value = false
   publish()
   const foreign = scope.value === 'international'
   try {
@@ -43,8 +44,8 @@ async function load(index: number) {
     if (rev !== revision) return
     if (searching.value) {
       countries.value = response.data
-      searched.value = true
     } else rows.value[index] = response.data
+    searched.value = true
   } catch (err) {
     if (rev === revision) failure.value = (err as { data?: { message?: string } }).data?.message || 'Daftar wilayah tidak dapat dimuat.'
   } finally {
@@ -93,7 +94,7 @@ onUnmounted(() => revision++)
 </script>
 
 <template>
-  <fieldset class="stack">
+  <fieldset class="stack shipping-address-picker">
     <legend>Tujuan pengiriman</legend>
     <label>Jenis alamat<select
       v-model="scope"
@@ -105,7 +106,7 @@ onUnmounted(() => revision++)
     ><option :value="true">Cari nama wilayah atau kode pos</option><option :value="false">Pilih bertahap dari provinsi</option></select></label>
     <div
       v-if="!searching"
-      class="form-grid"
+      class="form-grid address-region-grid"
     >
       <label
         v-for="(level, i) in levels"
@@ -125,6 +126,13 @@ onUnmounted(() => revision++)
           >{{ r.name }}</option>
         </select>
       </label>
+      <p
+        v-if="searched && !loading && lastLevel < 3 && !rows[lastLevel]?.length"
+        class="address-region-empty"
+        role="status"
+      >
+        {{ labels[lastLevel] }} belum tersedia. Coba pilih wilayah lain atau gunakan pencarian.
+      </p>
     </div>
     <template v-else>
       <p v-if="scope === 'international'">
@@ -171,3 +179,30 @@ onUnmounted(() => revision++)
     </div>
   </fieldset>
 </template>
+
+<style scoped>
+.shipping-address-picker,
+.shipping-address-picker label,
+.shipping-address-picker select {
+  min-inline-size: 0;
+}
+
+.shipping-address-picker select {
+  inline-size: 100%;
+}
+
+.address-region-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+}
+
+@media (min-width: 721px) {
+  .address-region-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.address-region-empty {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+</style>

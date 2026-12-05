@@ -8,11 +8,23 @@ const location = ref<Record<string, string> | null>(null)
 const replacing = ref(false)
 const session = ref(0)
 const { busy, notice, problem, run } = useCustomerAction()
-function open(a?: Address) {
+const recipientInput = useTemplateRef<HTMLInputElement>('recipientInput')
+let opener: HTMLElement | null = null
+async function open(a?: Address) {
+  if (!edit.value) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
   session.value++
   location.value = null
   replacing.value = !a
+  problem.value = notice.value = ''
   edit.value = a ? { ...a } : { id: '', recipient: '', phone: '', line1: '', line2: '', postal_code: '', district_code: '', is_default: false, scope: 'domestic', location_label: '' }
+  await nextTick()
+  recipientInput.value?.focus()
+}
+async function close() {
+  edit.value = undefined
+  await nextTick()
+  opener?.focus()
+  opener = null
 }
 async function save() {
   if (!edit.value || (replacing.value && !location.value)) return
@@ -22,9 +34,9 @@ async function save() {
   const body = { recipient, phone, line1, line2, postal_code, is_default, ...(replacing.value ? { location: location.value } : {}) }
   await run(async () => {
     await customerWrite(id ? '/addresses/' + id : '/addresses', id ? 'PATCH' : 'POST', body)
-    edit.value = undefined
     await refresh()
   }, 'Alamat tersimpan.')
+  if (notice.value) await close()
 }
 async function remove(id: string) {
   if (!window.confirm('Hapus alamat ini?')) return
@@ -75,33 +87,47 @@ async function remove(id: string) {
       Memuat alamat…
     </p>
     <div>
-      <button @click="open()">
+      <BaseButton
+        :disabled="busy"
+        @click="open()"
+      >
         Tambah alamat
-      </button>
+      </BaseButton>
     </div>
     <form
       v-if="edit"
       class="panel stack"
       @submit.prevent="save"
     >
-      <div class="form-grid">
+      <h2>{{ edit.id ? 'Ubah alamat' : 'Tambah alamat' }}</h2>
+      <div class="form-grid address-contact-grid">
         <label>Penerima<input
+          ref="recipientInput"
           v-model="edit.recipient"
           required
+          autocomplete="shipping name"
+          maxlength="120"
         >
         </label>
         <label>Telepon<input
           v-model="edit.phone"
           required
           type="tel"
+          autocomplete="shipping tel"
         >
         </label>
         <label>Jalan dan nomor rumah<input
           v-model="edit.line1"
           required
+          autocomplete="shipping address-line1"
+          maxlength="255"
         >
         </label>
-        <label>Detail tambahan<input v-model="edit.line2">
+        <label>Detail tambahan (opsional)<input
+          v-model="edit.line2"
+          autocomplete="shipping address-line2"
+          maxlength="255"
+        >
         </label>
       </div>
       <ShippingAddressPicker
@@ -119,13 +145,13 @@ async function remove(id: string) {
           Ganti wilayah
         </BaseButton>
       </div>
-      <div class="form-grid">
-        <label>Kode pos<input
-          v-model="edit.postal_code"
-          required
-        >
-        </label>
-      </div>
+      <label class="address-postal">Kode pos<input
+        v-model="edit.postal_code"
+        required
+        autocomplete="shipping postal-code"
+        maxlength="12"
+      >
+      </label>
       <label>
         <span>
           <input
@@ -133,21 +159,31 @@ async function remove(id: string) {
             type="checkbox"
           > Gunakan sebagai alamat utama</span>
       </label>
+      <p
+        v-if="problem"
+        role="alert"
+      >
+        {{ problem }}
+      </p>
       <div class="actions">
-        <button :disabled="busy || (replacing && !location)">
+        <BaseButton
+          type="submit"
+          :loading="busy"
+          :disabled="replacing && !location"
+        >
           Simpan
-        </button>
-        <button
-          type="button"
-          class="subtle"
-          @click="edit = undefined"
+        </BaseButton>
+        <BaseButton
+          tone="secondary"
+          :disabled="busy"
+          @click="close()"
         >
           Batal
-        </button>
+        </BaseButton>
       </div>
     </form>
     <p
-      v-if="problem"
+      v-if="problem && !edit"
       role="alert"
     >
       {{ problem }}
@@ -160,3 +196,20 @@ async function remove(id: string) {
     </p>
   </section>
 </template>
+
+<style scoped>
+.address-contact-grid label,
+.address-contact-grid input {
+  min-inline-size: 0;
+}
+
+@media (min-width: 721px) {
+  .address-contact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.address-postal {
+  max-inline-size: 15rem;
+}
+</style>
