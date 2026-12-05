@@ -197,6 +197,7 @@ const itemColumns = [
               <UFormField
                 v-if="invoice.status === 'ISSUED'"
                 label="Alasan"
+                :hint="canRevise ? 'Pilih Permintaan pelanggan jika pelanggan menghubungi admin untuk meminta perpanjangan.' : undefined"
               >
                 <ReasonSelect
                   v-model="reason"
@@ -222,9 +223,9 @@ const itemColumns = [
               />
               <UButton
                 v-if="canRevise"
-                label="Revisi jatuh tempo"
+                label="Perpanjang jatuh tempo"
                 :disabled="!dueIso || !reason.trim()"
-                @click="action = { method: 'POST', url: `${url}/due-date-revisions`, label: `Ganti ${number} dengan tagihan jatuh tempo ${due}`, body: { due_at: dueIso, reason_code: reason.trim() } }"
+                @click="action = { method: 'POST', url: `${url}/due-date-revisions`, label: `Perpanjang jatuh tempo ${number} hingga ${formatDateTime(dueIso)} dengan menerbitkan invoice pengganti?`, body: { due_at: dueIso, reason_code: reason.trim() } }"
               />
               <UButton
                 v-if="canIssue"
