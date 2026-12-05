@@ -52,6 +52,8 @@ Ambil `Digest:` tingkat teratas masing-masing hasil. Isi `SNOWEGO_API_IMAGE`, `S
 
 ### Opsi deploy setelah image GHCR terbit
 
+Jika resource Dokploy memiliki patch untuk `docker-compose.prod.yml`, konten patch menggantikan file dari Git saat deploy. Saat file produksi berubah, perbarui patch dari versi Git terbaru dan terapkan kembali penyesuaian khusus host, seperti jaringan eksternal MinIO. Pastikan hasil **Preview Compose** memuat nama variabel provider yang relevan dan `pull_policy`. Periksa keberadaan variabel tanpa menyalin nilainya ke log.
+
 Untuk deployment yang mengikuti rilis otomatis, isi `SNOWEGO_API_IMAGE`, `SNOWEGO_ADMIN_IMAGE`, dan `SNOWEGO_STOREFRONT_IMAGE` dengan referensi GHCR masing-masing bertag `:master`. Set `SNOWEGO_IMAGE_PULL_POLICY=always` agar Compose menarik ulang image walaupun tag sudah ada di host. Rilis yang dipasang manual tetap dapat menggunakan digest immutable.
 
 Matikan **AutoDeploy** bawaan Dokploy supaya push Git tidak memicu deploy saat image masih dibangun. Di GitHub Actions, isi variabel `DOKPLOY_URL` (URL HTTPS panel), `DOKPLOY_COMPOSE_ID` (ID resource Compose), dan secret environment `production` bernama `DOKPLOY_API_KEY` dengan izin deploy untuk resource tersebut. Set variabel repository `DOKPLOY_AUTO_DEPLOY=true` untuk mengaktifkan permintaan deploy setelah ketiga image di branch `master` sukses dipublikasikan. Job GitHub melaporkan penerimaan permintaan. Periksa hasil deployment di tab **Deployments** Dokploy.
